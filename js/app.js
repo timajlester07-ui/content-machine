@@ -1,4 +1,4 @@
-/* Wiring: greeting, intro → world, dashboards over the world, keyboard and #hash routing. */
+/* Wiring: greeting, intro → world, voice, dashboards over the world, keyboard and #hash routing. */
 (function () {
   'use strict';
   const CM = window.CM;
@@ -6,11 +6,11 @@
   /* Edit these to make the world yours. pos is [x, z] on the ground; the core sits at z = -40. */
   CM.config = { owner: 'sir' };
   CM.projects = [
-    { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff' },
-    { id: 'speaking', name: 'Speaking', pos: [-16, -33], color: '#ff9db8' },
-    { id: 'content-machine', name: 'Content Machine', pos: [-3.5, -28], color: '#ffd98f' },
-    { id: 'trading-bots', name: 'Trading Bots', pos: [5.5, -24], color: '#43d99a' },
-    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8' },
+    { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
+    { id: 'lifting', name: 'Lifting', pos: [-3.5, -28], color: '#ffc24a', aliases: ['training', 'program', 'road to 1700', 'powerlifting', 'gym'] },
+    { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
+    { id: 'trading-bots', name: 'Trading Bots', pos: [5.5, -24], color: '#43d99a', aliases: ['trader', 'paper trading'] },
+    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@
   let glOk = false;
   let greetTimer = 0;
   let inWorld = false;
+  let spokeGreeting = false;
 
   function greeting(now = new Date()) {
     const h = now.getHours();
@@ -28,6 +29,20 @@
     if (h < 12) return `Good morning, ${o}. Everything is running.`;
     if (h < 17) return `Good afternoon, ${o}. Back at it.`;
     return `Good evening, ${o}. Still building, I see.`;
+  }
+
+  /* The spoken welcome: greeting plus today's training. Needs a click or key press first (browser rule). */
+  function speakWelcome() {
+    if (spokeGreeting) return;
+    spokeGreeting = true;
+    const L = CM.lifting;
+    let line = greeting();
+    if (L) {
+      const s = L.session();
+      line += s.rest ? ` Rest day today. ${L.daysToMeet()} days to Nationals.` : ` Today is ${s.label.replace(' · ', ', ')}: ${s.title}. ${L.daysToMeet()} days to Nationals.`;
+    }
+    CM.voice.speak(line);
+    caption(line);
   }
 
   function typeGreeting() {
@@ -46,6 +61,7 @@
 
   function onLeave() {
     $('intro').classList.add('is-leaving');
+    speakWelcome();
   }
 
   function onWorld() {
@@ -54,9 +70,56 @@
     $('intro').hidden = true;
     $('dock').hidden = false;
     $('hint').hidden = false;
+    $('talk').hidden = false;
     document.body.classList.add('in-world');
   }
 
+  /* ---------- captions + talk button ---------- */
+  let capTimer = 0;
+  function caption(text, who) {
+    const el = $('caption');
+    if (!text) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = `<span class="who">${who === 'you' ? 'You' : 'Jarvis'}</span>${CM.esc(text)}`;
+    clearTimeout(capTimer);
+    capTimer = setTimeout(() => (el.hidden = true), Math.min(14000, 3000 + text.length * 55));
+  }
+
+  async function talk() {
+    if (!CM.voice.canListen) return go('jarvis');
+    const btn = $('talkBtn');
+    btn.setAttribute('aria-pressed', 'true');
+    caption('Listening…', 'you');
+    try {
+      const said = await CM.voice.listen((partial) => partial && caption(partial, 'you'));
+      if (!said) {
+        caption('');
+        return;
+      }
+      caption(said, 'you');
+      const r = await CM.jarvis.ask(said);
+      if (r.text) {
+        caption(r.text);
+        CM.voice.speak(r.text);
+      }
+    } catch (e) {
+      caption(e.message);
+    } finally {
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  function syncVoiceBtn() {
+    const b = $('voiceBtn');
+    b.setAttribute('aria-pressed', String(CM.voice.enabled));
+    b.title = CM.voice.enabled ? 'Jarvis speaks replies. Click to mute.' : 'Jarvis is muted. Click to unmute.';
+    b.querySelector('span').textContent = CM.voice.enabled ? 'Voice on' : 'Muted';
+  }
+
+  /* ---------- dock + meta ---------- */
   function buildDock() {
     $('dock').innerHTML = CM.projects
       .map((p) => `<button type="button" class="dock-btn" data-id="${p.id}" style="--c:${p.color}"><i aria-hidden="true"></i><span>${CM.esc(p.name)}</span><small class="num"></small></button>`)
@@ -71,7 +134,12 @@
   function refreshMeta() {
     for (const p of CM.projects) {
       const mod = CM.panels[p.id];
-      const meta = mod && mod.status ? mod.status() : '';
+      let meta = '';
+      try {
+        meta = mod && mod.status ? mod.status() : '';
+      } catch (e) {
+        meta = '';
+      }
       if (glOk) CM.scene.setMeta(p.id, meta);
       const small = $('dock').querySelector(`[data-id="${p.id}"] small`);
       if (small && small.textContent !== meta) small.textContent = meta;
@@ -80,6 +148,7 @@
     $('clock').textContent = d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ' + CM.fmt.hm(d);
   }
 
+  /* ---------- dashboards ---------- */
   function setHash(id) {
     try {
       history.replaceState(null, '', id ? '#' + id : location.pathname + location.search);
@@ -166,10 +235,23 @@
     setInterval(refreshMeta, 1000);
 
     $('enterBtn').addEventListener('click', () => (glOk ? CM.scene.enter() : onWorld()));
-    $('skipBtn').addEventListener('click', () => (glOk ? CM.scene.skipIntro() : onWorld()));
+    $('skipBtn').addEventListener('click', () => {
+      if (glOk) CM.scene.skipIntro();
+      else onWorld();
+      speakWelcome();
+    });
     $('backBtn').addEventListener('click', close);
+    $('talkBtn').addEventListener('click', talk);
+    $('talkBtn').title = CM.voice.canListen ? 'Talk to Jarvis' : 'Open Jarvis (this browser can’t take voice input, so type)';
+    $('voiceBtn').addEventListener('click', () => {
+      CM.voice.setEnabled(!CM.voice.enabled);
+      syncVoiceBtn();
+    });
+    $('voiceBtn').hidden = !CM.voice.canSpeak;
+    syncVoiceBtn();
 
     document.addEventListener('keydown', (e) => {
+      const typing = e.target.closest && e.target.closest('input, textarea, select');
       if (e.key === 'Escape') {
         if (current) close();
         else if (glOk && CM.scene.mode() === 'intro') CM.scene.enter();
@@ -177,7 +259,10 @@
       }
       if (e.key === 'Enter' && !current && glOk && CM.scene.mode() === 'intro' && !e.target.closest('button')) {
         CM.scene.enter();
+        return;
       }
+      // Hold-free shortcut: press J in the world to talk to Jarvis.
+      if (!typing && !current && inWorld && (e.key === 'j' || e.key === 'J') && !e.metaKey && !e.ctrlKey) talk();
     });
 
     let rt = 0;

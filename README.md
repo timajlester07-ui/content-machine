@@ -1,63 +1,87 @@
-# content-machine
+# Jarvis
 
-A personal command center that runs in the browser. It opens with a particle vortex that collapses into a glowing orb and greets you by time of day ("The weekend, sir. Still building, I see."). Then it drops you into a 3D particle landscape around a glowing core. Every project stands in it as a figure in its own beam of light. Click a figure and the camera flies to it and opens that project's dashboard. Press **Esc** to go back to the world.
-
-## Run it
-
-Open `index.html` in a browser, or serve the folder:
-
-```sh
-npx serve .        # or: python3 -m http.server
-```
-
-`dist/content-machine.html` is the same app bundled into one file you can open or host anywhere. Rebuild it after changes with `node scripts/build.mjs`.
-
-Needs WebGL. Three.js (r128) loads from cdnjs. If WebGL isn't available, the dashboards still work from the bottom dock.
-
-## What's in the world
+A personal command center. It opens with a particle vortex that collapses into a glowing orb, and Jarvis greets you out loud ("The weekend, sir. Still building, I see."). Then it drops you into a 3D particle landscape around a glowing core. Each of your systems stands in it as a figure in a beam of light. Click one and the camera flies in and opens its dashboard. **Esc** goes back to the world. Press **J** or **Talk to Jarvis** to talk.
 
 | Figure | What it does |
 | --- | --- |
-| **Jarvis** | Command console. `status` reports on every system; `open trading bots`, `btc`, `time`, `back`, `help`. |
-| **Trading Bots** | One paper trader at $250 on a simulated fresh-coin feed: $25 a trade, max 3 open, +40% take profit, −20% stop, 2-minute time stop, 1% fees each side. It has an equity curve, open positions, recent trades and a "what it's thinking" log. A **live trading gate** (50 trades, profitable after fees, profit factor ≥ 1.5, drawdown < 25%) must pass before real money. |
-| **BTC 15m Recorder** | Watches 15-minute BTC up/down rounds. It shows the median price from Coinbase, Kraken and Bitstamp, the round's target (the price when the round opened), time left, and the implied Yes price from a volatility model. With 10 minutes left it calls UP (≥ 62%) or DOWN (≤ 38%) and records whether the call hit. It also has a price chart with the target line, a gauge, a particle vortex, a 48-round heatmap and a recorder log. If the exchange APIs can't be reached it switches to a clearly labelled simulated feed with 1×/10×/60× speed. |
-| **Speaking** | Timed drills (30/60/90 s) on random prompts, self-scored 1–5 on Point, Reason, Example, Close, Clarity, Confidence and Concision. It shows your grade per drill, a skill radar, your weakest and strongest skills, and your streak. |
-| **Content Machine** | An idea pipeline (Ideas → Scripting → Filmed → Posted) with a posting streak and a hook writer that drafts opening lines for a topic. |
+| **Jarvis** | Talk or type. Jarvis answers out loud. It knows today's workout, logs lifts ("log bench 300 at RPE 7") and bodyweight ("bodyweight 181.4"), and reads you your TikTok numbers, the BTC price, the trading bot and the days to Nationals. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
+| **Lifting** | Road to 1,700, carried over from the original Jarvis app: six 4-week Ramp blocks, a 7-week Peak and a Taper into USPA Nationals (Jul 7, 2027). It has every session with loads and plates from your maxes (585/345/575), set check-offs, top singles with RPE that feed the estimated total, new maxes at the end of each block, extra exercises, notes, bodyweight with a 7-day average, and nutrition targets that change for training days, the trim, carb-up, weigh-in and meet day. |
+| **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks from today's training. |
+| **Trading Bots** | A $250 paper trader on a simulated fresh-coin feed, with a live-trading gate that has to pass before real money. |
+| **BTC 15m Recorder** | 15-minute BTC up/down rounds. It uses the median of Coinbase, Kraken and Bitstamp, the target, the implied Yes price, its own calls and hit rate, a heatmap and a recorder log. It is live when the exchanges are reachable and a labelled simulation when they aren't. |
 
-All data is saved in your browser's `localStorage` and doesn't leave the machine. Market data in Trading Bots is simulated. BTC prices are live when the exchanges are reachable.
+## Run it (recommended: with the server)
+
+Needs [Node.js](https://nodejs.org) 18 or newer.
+
+```sh
+npm install
+cp .env.example .env      # then fill in what you want (all optional)
+npm start                 # open http://localhost:3000
+```
+
+The server is what makes the data real and shared:
+
+- **Your data is saved on your computer** in `data/store.json`: lifting logs, bodyweight, ideas and settings. Every device that opens Jarvis through the server sees the same record. `data/` is git-ignored, so it never gets pushed.
+- **Live TikTok stats** come from your public profile every 15 minutes, and a follower history point is recorded each day.
+- **Claude answers** open questions to Jarvis once `ANTHROPIC_API_KEY` is in `.env`. It uses `claude-opus-5-5` at low effort so replies are quick enough to speak. Change it with `JARVIS_MODEL`.
+
+### Use it from your phone
+
+Put `HOST=0.0.0.0` and a `JARVIS_PASSCODE` in `.env`, restart, then on your phone (same Wi-Fi) open `http://<your computer's IP>:3000/?key=<passcode>` once. The server refuses to listen on the network without a passcode.
+
+### Connect TikTok for per-video stats
+
+Public profile numbers work with no setup. For views, likes, comments and shares on every video, Jarvis uses TikTok's official API:
+
+1. Create an app at [developers.tiktok.com](https://developers.tiktok.com) and add **Login Kit** with the scopes `user.info.basic`, `user.info.stats` and `video.list`.
+2. Add `http://localhost:3000/api/tiktok/callback` as a redirect URI. If TikTok requires https, run Jarvis behind a tunnel and set `PUBLIC_URL` to that address.
+3. Put `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` in `.env`, restart, open the TikTok dashboard and click **Connect TikTok**.
+
+Until your app is approved, TikTok's sandbox mode lets your own account sign in.
+
+## Run it without the server
+
+Open `index.html`, or the single-file `dist/jarvis.html`. Everything works and saves in that browser. TikTok then shows the last pulled snapshot (marked "Snapshot"), and Jarvis answers its built-in commands but not open questions.
+
+Rebuild the single file after changes with `npm run build`.
+
+## Voice
+
+Jarvis speaks with your browser's built-in voice. It picks a British male voice when one is installed, and **Voice on/Muted** toggles it. Talking to Jarvis uses the browser's speech recognition, which Chrome, Edge and Safari have. Where it isn't available, the talk button opens the Jarvis console so you can type. Browsers only let a page speak after you click or press a key, so the spoken welcome plays when you enter the world.
 
 ## Make it yours
 
 Edit the top of `js/app.js`:
 
-- `CM.config.owner` is what the greeting calls you (`'sir'` by default).
-- `CM.projects` lists the figures. Each has an `id`, a `name`, a `pos: [x, z]` on the ground (the core sits at `z = -40`) and a beam `color`.
+- `CM.config.owner` is what Jarvis calls you (`'sir'`).
+- `CM.projects` lists the figures: `id`, `name`, `pos: [x, z]` on the ground (the core sits at `z = -40`), beam `color`, and `aliases` Jarvis recognizes when you say "open …".
 
-To add a project, add an entry there and register a dashboard in `js/panels/<name>.js`:
+To add a system, add an entry there and register a dashboard in `js/panels/<name>.js`:
 
 ```js
-CM.panels['my-project'] = {
+CM.panels['my-system'] = {
   eyebrow: 'Dashboard',
   sub: 'One line about what this is.',
   status: () => 'shown under the figure',
-  summary: () => 'what Jarvis says on "status"',
+  summary: () => 'what Jarvis says in a status report',
   mount(el) { el.innerHTML = '…'; },
   unmount() {},
 };
 ```
 
-Then add its `<script>` tag to `index.html`.
-
-You can deep-link a dashboard with a hash, for example `index.html#btc-15m`.
+Then add its `<script>` tag to `index.html`. Deep-link any dashboard with a hash, for example `#lifting`.
 
 ## Layout
 
 ```
 index.html          page shell
 css/style.css       all styles
-js/core.js          storage, formatting, chart helpers
+js/core.js          storage (local + server sync), formatting, charts
+js/voice.js         speaking and listening
 js/scene.js         Three.js intro, particle world, figures, camera
-js/app.js           projects config, greeting, routing, keyboard
+js/app.js           systems list, greeting, talk button, routing
 js/panels/*.js      one file per dashboard
+server/server.mjs   data, live TikTok, Claude
 scripts/build.mjs   bundles everything into dist/
 ```

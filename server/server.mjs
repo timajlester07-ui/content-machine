@@ -1,0 +1,338 @@
+// Jarvis server: serves the app and gives it what a browser page can't do on its own.
+//   - Saves your data (lifting logs, ideas, settings) in data/store.json so every device shares it.
+//   - Pulls live TikTok stats from your public profile, and per-video stats from TikTok's
+//     official API once you connect it.
+//   - Answers open questions to Jarvis with Claude, using your Anthropic API key.
+//
+// Run: npm start   (then open http://localhost:3000)
+// Settings live in a .env file next to package.json. See .env.example.
+
+import http from 'node:http';
+import { readFile, writeFile, mkdir, stat, rename } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = path.join(ROOT, 'data');
+
+// ---- .env (tiny parser so the server has no required dependencies) ----
+const envFile = path.join(ROOT, '.env');
+if (existsSync(envFile)) {
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+}
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const HANDLE = process.env.TIKTOK_HANDLE || 'timajlester';
+const PASSCODE = process.env.JARVIS_PASSCODE || '';
+const TIKTOK_KEY = process.env.TIKTOK_CLIENT_KEY || '';
+const TIKTOK_SECRET = process.env.TIKTOK_CLIENT_SECRET || '';
+const MODEL = process.env.JARVIS_MODEL || 'claude-opus-5-5';
+const LOCAL_ONLY = HOST === '127.0.0.1' || HOST === 'localhost';
+
+if (!LOCAL_ONLY && !PASSCODE) {
+  console.error('Refusing to listen on the network without JARVIS_PASSCODE set in .env (your data and Claude usage would be open to anyone on the network).');
+  process.exit(1);
+}
+
+// ---- JSON files ----
+await mkdir(DATA, { recursive: true });
+async function readJSON(name, fallback) {
+  try {
+    return JSON.parse(await readFile(path.join(DATA, name), 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+async function writeJSON(name, value) {
+  const file = path.join(DATA, name);
+  await writeFile(file + '.tmp', JSON.stringify(value, null, 2));
+  await rename(file + '.tmp', file);
+}
+let store = await readJSON('store.json', {});
+
+// ---- Claude (optional) ----
+let claude = null;
+if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
+  try {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    claude = new Anthropic();
+  } catch {
+    console.warn('ANTHROPIC_API_KEY is set but @anthropic-ai/sdk is not installed. Run `npm install` to turn on Claude answers.');
+  }
+}
+
+const JARVIS_SYSTEM = `You are Jarvis, Timaj's personal assistant, with a calm, dry, British butler manner. Address him as "sir".
+Your replies are spoken aloud by a text-to-speech voice, so answer in one to three short sentences of plain speech: no lists, markdown, emoji or URLs.
+Each question comes with live data from his dashboards (training program, TikTok, trading bot, BTC recorder). Use it when it helps, and never invent numbers that are not in it.
+He is a competitive powerlifter in the 181 lb class, training for USPA Nationals. For training advice, be practical and conservative; for anything medical, suggest he check with a professional.
+If he asks you to do something you cannot do from here, say so in one sentence.`;
+
+async function askJarvis({ context, turns }) {
+  const msgs = [];
+  for (const t of Array.isArray(turns) ? turns.slice(-12) : []) {
+    const role = t && t.role === 'assistant' ? 'assistant' : 'user';
+    const content = String((t && t.content) || '').slice(0, 4000);
+    if (!content) continue;
+    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + content;
+    else msgs.push({ role, content });
+  }
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw Object.assign(new Error('No question to answer.'), { status: 400 });
+  const last = msgs[msgs.length - 1];
+  last.content = `Live data:\n${String(context || '').slice(0, 12000)}\n\nHe says: ${last.content}`;
+
+  const res = await claude.beta.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system: JARVIS_SYSTEM,
+    messages: msgs,
+  });
+  if (res.stop_reason === 'refusal') return "I'm afraid I can't help with that one, sir.";
+  const text = res.content
+    .filter((b) => b.type === 'text')
+    .map((b) => b.text)
+    .join(' ')
+    .trim();
+  return text || 'I have nothing useful to add there, sir.';
+}
+
+// ---- TikTok ----
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+const SEED_HISTORY = [
+  { date: '2026-09-22', followers: 1997, likes: 471900 },
+  { date: '2026-11-30', followers: 1997, likes: 472500 },
+];
+let tiktokCache = { at: 0, body: null };
+
+async function fetchPublicProfile() {
+  const r = await fetch(`https://www.tiktok.com/@${encodeURIComponent(HANDLE)}`, {
+    headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: 'text/html' },
+  }).catch(() => {
+    throw new Error("couldn't reach tiktok.com from this computer");
+  });
+  const html = await r.text();
+  const m = html.match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+  if (m) {
+    try {
+      const info = JSON.parse(m[1]).__DEFAULT_SCOPE__?.['webapp.user-detail']?.userInfo;
+      if (info && info.stats) {
+        return {
+          followers: info.stats.followerCount,
+          following: info.stats.followingCount,
+          likes: info.stats.heartCount ?? info.stats.heart,
+          videos: info.stats.videoCount,
+          bio: info.user?.signature || '',
+        };
+      }
+    } catch {
+      /* fall through to the plain search below */
+    }
+  }
+  const num = (k) => {
+    const x = html.match(new RegExp(`"${k}":(\\d+)`));
+    return x ? Number(x[1]) : null;
+  };
+  const followers = num('followerCount');
+  if (followers == null) throw new Error('TikTok did not return profile numbers (it may be showing a login or captcha page). Try again later.');
+  return { followers, following: num('followingCount'), likes: num('heartCount'), videos: num('videoCount') };
+}
+
+async function tiktokToken() {
+  const tok = await readJSON('tiktok-token.json', null);
+  if (!tok) return null;
+  if (Date.now() < tok.expires_at - 60_000) return tok;
+  if (!tok.refresh_token || !TIKTOK_KEY) return null;
+  const r = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_key: TIKTOK_KEY, client_secret: TIKTOK_SECRET, grant_type: 'refresh_token', refresh_token: tok.refresh_token }),
+  });
+  const j = await r.json();
+  if (!j.access_token) return null;
+  const next = { ...j, expires_at: Date.now() + j.expires_in * 1000 };
+  await writeJSON('tiktok-token.json', next);
+  return next;
+}
+
+async function fetchFromApi(tok) {
+  const auth = { authorization: `Bearer ${tok.access_token}` };
+  const u = await fetch('https://open.tiktokapis.com/v2/user/info/?fields=display_name,bio_description,follower_count,following_count,likes_count,video_count', { headers: auth }).then((r) => r.json());
+  const v = await fetch('https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,create_time,share_url,view_count,like_count,comment_count,share_count', {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ max_count: 20 }),
+  }).then((r) => r.json());
+  const user = u?.data?.user;
+  const videos = (v?.data?.videos || []).map((x) => ({
+    title: x.title || (x.video_description || '').slice(0, 90) || 'Untitled',
+    posted: new Date(x.create_time * 1000).toISOString().slice(0, 10),
+    views: x.view_count, likes: x.like_count, comments: x.comment_count, shares: x.share_count,
+    url: x.share_url, source: 'api',
+  }));
+  return { user, videos };
+}
+
+async function getTikTok(force) {
+  if (!force && tiktokCache.body && Date.now() - tiktokCache.at < 15 * 60 * 1000) return tiktokCache.body;
+  const saved = await readJSON('tiktok.json', { history: SEED_HISTORY, videos: [] });
+  let profile = null;
+  let videos = saved.videos || [];
+  let apiConnected = false;
+  const tok = await tiktokToken().catch(() => null);
+  if (tok) {
+    try {
+      const api = await fetchFromApi(tok);
+      if (api.user) {
+        apiConnected = true;
+        profile = { followers: api.user.follower_count, following: api.user.following_count, likes: api.user.likes_count, videos: api.user.video_count, bio: api.user.bio_description, source: 'api' };
+        if (api.videos.length) videos = api.videos;
+      }
+    } catch (e) {
+      console.warn('TikTok API failed, falling back to the public profile:', e.message);
+    }
+  }
+  if (!profile) profile = { ...(await fetchPublicProfile()), source: 'live' };
+  profile.fetchedAt = new Date().toISOString();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const history = (saved.history && saved.history.length ? saved.history : SEED_HISTORY).filter((h) => h.date !== today);
+  history.push({ date: today, followers: profile.followers, likes: profile.likes });
+  history.sort((a, b) => a.date.localeCompare(b.date));
+  await writeJSON('tiktok.json', { profile, history, videos });
+
+  const body = { profile, history, videos, apiConfigured: !!(TIKTOK_KEY && TIKTOK_SECRET), apiConnected };
+  tiktokCache = { at: Date.now(), body };
+  return body;
+}
+
+// ---- HTTP ----
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const PUBLIC = new Set(['index.html', 'css', 'js']);
+
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { 'content-type': isObj ? 'application/json' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+
+async function readBody(req, limit = 1_000_000) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > limit) throw Object.assign(new Error('Too large'), { status: 413 });
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function authed(req) {
+  if (!PASSCODE) return true;
+  const cookie = req.headers.cookie || '';
+  const m = cookie.match(/(?:^|;\s*)jarvis=([^;]+)/);
+  if (!m) return false;
+  const hash = (x) => crypto.createHash('sha256').update(x).digest();
+  return crypto.timingSafeEqual(hash(decodeURIComponent(m[1])), hash(PASSCODE));
+}
+
+async function serveIndex(res) {
+  const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
+  const boot = { data: store, claude: !!claude, handle: HANDLE };
+  const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
+  send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, PUBLIC_URL);
+    const p = url.pathname;
+
+    if (PASSCODE && url.searchParams.get('key') === PASSCODE) {
+      res.writeHead(302, { 'set-cookie': `jarvis=${encodeURIComponent(PASSCODE)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: '/' });
+      return res.end();
+    }
+    if (!authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
+
+    if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
+
+    if (p.startsWith('/api/kv/') && req.method === 'PUT') {
+      const key = decodeURIComponent(p.slice(8));
+      if (!/^[a-z0-9_-]{1,40}$/i.test(key)) return send(res, 400, { error: 'Bad key' });
+      store[key] = JSON.parse(await readBody(req));
+      await writeJSON('store.json', store);
+      return send(res, 200, { ok: true });
+    }
+
+    if (p === '/api/tiktok') {
+      try {
+        return send(res, 200, await getTikTok(url.searchParams.get('force') === '1'));
+      } catch (e) {
+        return send(res, 502, { error: e.message });
+      }
+    }
+
+    if (p === '/api/tiktok/connect') {
+      if (!TIKTOK_KEY) return send(res, 400, 'Set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in .env first. See the README.');
+      const state = crypto.randomBytes(16).toString('hex');
+      await writeJSON('tiktok-state.json', { state, at: Date.now() });
+      const q = new URLSearchParams({ client_key: TIKTOK_KEY, scope: 'user.info.basic,user.info.stats,video.list', response_type: 'code', redirect_uri: `${PUBLIC_URL}/api/tiktok/callback`, state });
+      res.writeHead(302, { location: `https://www.tiktok.com/v2/auth/authorize/?${q}` });
+      return res.end();
+    }
+
+    if (p === '/api/tiktok/callback') {
+      const saved = await readJSON('tiktok-state.json', {});
+      if (!url.searchParams.get('code') || url.searchParams.get('state') !== saved.state) return send(res, 400, 'TikTok sign-in did not complete. Try Connect again.');
+      const r = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_key: TIKTOK_KEY, client_secret: TIKTOK_SECRET, code: url.searchParams.get('code'), grant_type: 'authorization_code', redirect_uri: `${PUBLIC_URL}/api/tiktok/callback` }),
+      });
+      const j = await r.json();
+      if (!j.access_token) return send(res, 502, `TikTok refused the sign-in: ${j.error_description || j.error || 'unknown error'}`);
+      await writeJSON('tiktok-token.json', { ...j, expires_at: Date.now() + j.expires_in * 1000 });
+      tiktokCache = { at: 0, body: null };
+      res.writeHead(302, { location: '/#content' });
+      return res.end();
+    }
+
+    if (p === '/api/jarvis' && req.method === 'POST') {
+      if (!claude) return send(res, 503, { error: 'Add ANTHROPIC_API_KEY to .env and run npm install to turn on Claude answers.' });
+      try {
+        const text = await askJarvis(JSON.parse(await readBody(req, 200_000)));
+        return send(res, 200, { text });
+      } catch (e) {
+        console.error('Jarvis:', e.status || '', e.message);
+        return send(res, e.status === 400 ? 400 : 502, { error: e.status === 429 ? 'Claude is rate limited right now' : e.message });
+      }
+    }
+
+    // Static files: index.html, css/, js/ only.
+    if (p === '/' || p === '/index.html') return serveIndex(res);
+    const rel = path.normalize(decodeURIComponent(p)).replace(/^[/\\]+/, '');
+    if (!PUBLIC.has(rel.split(/[/\\]/)[0]) || rel.includes('..')) return send(res, 404, 'Not found');
+    const file = path.join(ROOT, rel);
+    const s = await stat(file).catch(() => null);
+    if (!s || !s.isFile()) return send(res, 404, 'Not found');
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(await readFile(file));
+  } catch (e) {
+    console.error(e);
+    send(res, e.status || 500, { error: e.status ? e.message : 'Server error' });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Jarvis is running at ${LOCAL_ONLY ? `http://localhost:${PORT}` : PUBLIC_URL}`);
+  console.log(`  Claude answers: ${claude ? `on (${MODEL})` : 'off (add ANTHROPIC_API_KEY to .env, then npm install)'}`);
+  console.log(`  TikTok: live public stats for @${HANDLE}${TIKTOK_KEY ? ', official API configured' : ''}`);
+});

@@ -1,0 +1,15 @@
+{
+  "name": "jarvis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jarvis: a personal command center with lifting, TikTok, trading and BTC dashboards in a particle world.",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  }
+}

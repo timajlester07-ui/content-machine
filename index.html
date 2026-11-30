@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Content Machine</title>
+<title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="A personal command center: a particle world where every project stands in its own beam of light.">
+<meta name="description" content="Jarvis: a personal command center. A particle world where your lifting, TikTok, trading bots and BTC recorder each stand in a beam of light.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="gl" aria-label="Particle world. Each figure is a project; click one to open it."></canvas>
+<canvas id="gl" aria-label="Particle world. Each figure is one of your systems; click one to open it."></canvas>
 <div id="labels" class="labels"></div>
 
 <header class="hud-top">
-  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Content Machine</div>
+  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Jarvis</div>
   <div class="clock num" id="clock"></div>
 </header>
 
@@ -26,8 +26,15 @@
 </section>
 <button class="skip" id="skipBtn" type="button">Skip intro</button>
 
-<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it</p>
-<nav class="dock" id="dock" aria-label="Projects" hidden></nav>
+<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it · press J to talk</p>
+<div class="talk" id="talk" hidden>
+  <p class="caption" id="caption" aria-live="polite" hidden></p>
+  <div class="talk-row">
+    <button class="talk-btn" id="talkBtn" type="button" aria-pressed="false"><span class="talk-orb" aria-hidden="true"></span>Talk to Jarvis</button>
+    <button class="voice-btn" id="voiceBtn" type="button" aria-pressed="true"><span>Voice on</span></button>
+  </div>
+</div>
+<nav class="dock" id="dock" aria-label="Systems" hidden></nav>
 
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-scroll">
@@ -47,10 +54,11 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
+<script src="js/voice.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/panels/trading.js"></script>
 <script src="js/panels/btc.js"></script>
-<script src="js/panels/speaking.js"></script>
+<script src="js/panels/lifting.js"></script>
 <script src="js/panels/content.js"></script>
 <script src="js/panels/jarvis.js"></script>
 <script src="js/app.js"></script>

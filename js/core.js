@@ -4,8 +4,17 @@
   const CM = (window.CM = window.CM || {});
   CM.panels = CM.panels || {};
 
+  /*
+   * Storage. In the browser alone, data lives in localStorage. When the page is served by
+   * server/server.mjs, the server injects window.__JARVIS_SERVER__ with the saved data and
+   * every write is also sent back to the server, so phone and computer share one record.
+   */
+  const SERVER = window.__JARVIS_SERVER__ || null;
+  CM.server = SERVER;
+  const pushTimers = {};
   CM.store = {
     get(key, fallback) {
+      if (SERVER && SERVER.data && Object.prototype.hasOwnProperty.call(SERVER.data, key)) return SERVER.data[key];
       try {
         const raw = localStorage.getItem('cm:' + key);
         return raw == null ? fallback : JSON.parse(raw);
@@ -19,6 +28,17 @@
       } catch (e) {
         /* storage unavailable: keep running in memory */
       }
+      if (!SERVER) return;
+      SERVER.data = SERVER.data || {};
+      SERVER.data[key] = value;
+      clearTimeout(pushTimers[key]);
+      pushTimers[key] = setTimeout(() => {
+        fetch('/api/kv/' + encodeURIComponent(key), {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(value),
+        }).catch(() => {});
+      }, 800);
     },
   };
 
@@ -131,9 +151,13 @@
       y0 = Math.min(y0, o.ref);
       y1 = Math.max(y1, o.ref);
     }
-    if (y1 - y0 < 1e-9) {
-      y0 -= 1;
-      y1 += 1;
+    // Flat data (like a follower count that hasn't moved) gets a visible band instead of
+    // a hairline range whose axis labels would all round to the same number.
+    const minSpan = Math.max(2, Math.abs(y1) * 0.004);
+    if (y1 - y0 < minSpan) {
+      const c = (y0 + y1) / 2;
+      y0 = c - minSpan / 2;
+      y1 = c + minSpan / 2;
     }
     const pad = (y1 - y0) * 0.14;
     y0 = o.yMin != null ? o.yMin : y0 - pad;

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Content Machine</title>
+<title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="A personal command center: a particle world where every project stands in its own beam of light.">
+<meta name="description" content="Jarvis: a personal command center. A particle world where your lifting, TikTok, trading bots and BTC recorder each stand in a beam of light.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -261,7 +261,7 @@ input:focus { border-color: var(--accent); }
 .score-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 
 /* Content Machine */
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 980px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } }
 .col { min-width: 0; background: rgba(17, 17, 19, 0.6); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
@@ -301,14 +301,107 @@ input:focus { border-color: var(--accent); }
   .sheet, .intro { transition: none; }
   .dock, .hint { animation: none; }
 }
+
+/* ---------- talk to Jarvis ---------- */
+.talk {
+  position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r); pointer-events: none;
+}
+.talk > * { pointer-events: auto; }
+.talk-row { display: flex; gap: 8px; align-items: center; }
+.talk-btn {
+  display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(159, 196, 255, 0.45); background: rgba(9, 9, 11, 0.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font: 500 13px var(--f-ui); letter-spacing: 0.02em;
+}
+.talk-orb { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #9fc4ff 45%, #3a5f9e); box-shadow: 0 0 12px #9fc4ff; }
+.talk-btn[aria-pressed='true'] { border-color: #9fc4ff; }
+.talk-btn[aria-pressed='true'] .talk-orb { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.25); box-shadow: 0 0 22px #9fc4ff; } }
+.voice-btn { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(9, 9, 11, 0.6); color: var(--dim); font: 11px var(--f-mono); cursor: pointer; }
+.voice-btn[aria-pressed='true'] { color: var(--ink); }
+.caption {
+  margin: 0; max-width: min(640px, 100%); padding: 10px 14px; border-radius: 10px; text-align: center;
+  background: rgba(9, 9, 11, 0.78); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: 14px; line-height: 1.45; color: #ddd9d0;
+}
+.caption .who { display: block; font: 10px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: #9fc4ff; margin-bottom: 2px; }
+.sheet-open .talk { visibility: hidden; }
+.mic { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(159, 196, 255, 0.5); background: rgba(159, 196, 255, 0.12); cursor: pointer; font-size: 16px; }
+.mic[aria-pressed='true'] { animation: pulse 1s ease-in-out infinite; }
+
+/* ---------- shared bits used by Lifting and TikTok ---------- */
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row.tight { margin-top: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font: 500 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); min-width: 0; flex: 1 1 110px; }
+.field input, .field textarea, .freerow input, .logsingle input, input[type='number'], input[type='date'], textarea {
+  min-width: 0; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; outline: none;
+  font: 14px var(--f-ui); color: var(--ink); text-transform: none; letter-spacing: 0;
+}
+input[type='number'] { font-family: var(--f-mono); }
+textarea { resize: vertical; }
+.mt { margin-top: 14px !important; }
+.big-i { width: 36px; height: 36px; font-size: 18px; }
+.section-h { margin: 10px 0 0; font: 500 11px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.callout { margin: 14px 0 0; padding: 10px 12px; border-left: 2px solid var(--accent); background: rgba(236, 232, 223, 0.04); font-size: 13px; color: #c4c1b9; }
+.src-row .btn { flex: none; }
+.tbl a { color: var(--ink); text-underline-offset: 3px; }
+.card-h a { color: var(--dim); }
+
+/* Lifting */
+.day-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin: 16px 0 4px; }
+.day-h .stack { gap: 2px; }
+.day-h .eyebrow { margin: 0; }
+.ex { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; margin-top: 12px; border-top: 1px solid var(--line); }
+.ex-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ex-h b { font-size: 15px; font-weight: 600; }
+.setrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0d0d0f; }
+.setrow.single { border-color: rgba(255, 194, 74, 0.55); box-shadow: inset 0 0 14px rgba(255, 194, 74, 0.06); }
+.setrow .rmain { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
+.setrow .eyebrow { margin: 0; font-size: 10px; }
+.setrow .fine { margin: 0; overflow-wrap: anywhere; }
+.scheme { font-size: 16px; }
+.chips-set { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-set { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: 600 13px var(--f-mono); cursor: pointer; }
+.chip-set[aria-pressed='true'] { background: var(--accent); color: #111; }
+.setrow.acc .chip-set { border-color: var(--dim); color: var(--dim); }
+.setrow.acc .chip-set[aria-pressed='true'] { background: var(--dim); color: #111; }
+.logsingle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.logsingle label { display: flex; flex-direction: column; gap: 4px; font: 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.free { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); align-items: flex-start; }
+.free > * { width: 100%; }
+.free > .btn { width: auto; }
+.freerow { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto; gap: 6px; align-items: end; }
+.freerow label { display: flex; flex-direction: column; gap: 4px; font: 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); min-width: 0; }
+@media (max-width: 520px) { .freerow { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; } .freerow label.grow { grid-column: 1 / -1; } }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.tile { border-top: 2px solid var(--c); padding-top: 6px; min-width: 0; }
+.tile span { font: 10px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.tile b { display: block; font-size: 20px; font-weight: 500; }
+.bar.goal { height: 8px; border-radius: 4px; }
+#lfBar { background: linear-gradient(90deg, #ff9d2e, #ffc24a); box-shadow: 0 0 10px rgba(255, 157, 46, 0.5); }
+.macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.macros div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.macros .eyebrow { margin: 0; font-size: 9.5px; }
+.macros b { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.cardlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: #c4c1b9; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.check { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: #ffc24a; }
+.idea .fine { margin: -4px 0 8px; }
+@media (max-width: 640px) {
+  .talk { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  .macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
-<canvas id="gl" aria-label="Particle world. Each figure is a project; click one to open it."></canvas>
+<canvas id="gl" aria-label="Particle world. Each figure is one of your systems; click one to open it."></canvas>
 <div id="labels" class="labels"></div>
 
 <header class="hud-top">
-  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Content Machine</div>
+  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Jarvis</div>
   <div class="clock num" id="clock"></div>
 </header>
 
@@ -318,8 +411,15 @@ input:focus { border-color: var(--accent); }
 </section>
 <button class="skip" id="skipBtn" type="button">Skip intro</button>
 
-<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it</p>
-<nav class="dock" id="dock" aria-label="Projects" hidden></nav>
+<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it · press J to talk</p>
+<div class="talk" id="talk" hidden>
+  <p class="caption" id="caption" aria-live="polite" hidden></p>
+  <div class="talk-row">
+    <button class="talk-btn" id="talkBtn" type="button" aria-pressed="false"><span class="talk-orb" aria-hidden="true"></span>Talk to Jarvis</button>
+    <button class="voice-btn" id="voiceBtn" type="button" aria-pressed="true"><span>Voice on</span></button>
+  </div>
+</div>
+<nav class="dock" id="dock" aria-label="Systems" hidden></nav>
 
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-scroll">
@@ -345,8 +445,17 @@ input:focus { border-color: var(--accent); }
   const CM = (window.CM = window.CM || {});
   CM.panels = CM.panels || {};
 
+  /*
+   * Storage. In the browser alone, data lives in localStorage. When the page is served by
+   * server/server.mjs, the server injects window.__JARVIS_SERVER__ with the saved data and
+   * every write is also sent back to the server, so phone and computer share one record.
+   */
+  const SERVER = window.__JARVIS_SERVER__ || null;
+  CM.server = SERVER;
+  const pushTimers = {};
   CM.store = {
     get(key, fallback) {
+      if (SERVER && SERVER.data && Object.prototype.hasOwnProperty.call(SERVER.data, key)) return SERVER.data[key];
       try {
         const raw = localStorage.getItem('cm:' + key);
         return raw == null ? fallback : JSON.parse(raw);
@@ -360,6 +469,17 @@ input:focus { border-color: var(--accent); }
       } catch (e) {
         /* storage unavailable: keep running in memory */
       }
+      if (!SERVER) return;
+      SERVER.data = SERVER.data || {};
+      SERVER.data[key] = value;
+      clearTimeout(pushTimers[key]);
+      pushTimers[key] = setTimeout(() => {
+        fetch('/api/kv/' + encodeURIComponent(key), {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(value),
+        }).catch(() => {});
+      }, 800);
     },
   };
 
@@ -472,9 +592,13 @@ input:focus { border-color: var(--accent); }
       y0 = Math.min(y0, o.ref);
       y1 = Math.max(y1, o.ref);
     }
-    if (y1 - y0 < 1e-9) {
-      y0 -= 1;
-      y1 += 1;
+    // Flat data (like a follower count that hasn't moved) gets a visible band instead of
+    // a hairline range whose axis labels would all round to the same number.
+    const minSpan = Math.max(2, Math.abs(y1) * 0.004);
+    if (y1 - y0 < minSpan) {
+      const c = (y0 + y1) / 2;
+      y0 = c - minSpan / 2;
+      y1 = c + minSpan / 2;
     }
     const pad = (y1 - y0) * 0.14;
     y0 = o.yMin != null ? o.yMin : y0 - pad;
@@ -572,6 +696,137 @@ input:focus { border-color: var(--accent); }
     ctx.beginPath();
     ctx.arc(X(L.x), Y(L.y), 3.2, 0, Math.PI * 2);
     ctx.fill();
+  };
+})();
+</script>
+<script>
+/*
+ * Jarvis's voice. Speaking uses the browser's built-in speech (no keys, works offline), and
+ * prefers a British male voice. Listening uses the browser's speech recognition where it exists
+ * (Chrome, Edge, Safari); elsewhere the mic button stays hidden and you type instead.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const synth = window.speechSynthesis || null;
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const PREFERRED = ['Daniel', 'Google UK English Male', 'Arthur', 'Oliver', 'Microsoft Ryan', 'Microsoft George', 'Reed', 'Rishi', 'Aaron', 'Fred'];
+  let enabled = CM.store.get('voice', true) !== false;
+  let voice = null;
+  let rec = null;
+  const listeners = new Set();
+
+  function pickVoice() {
+    if (!synth) return;
+    const all = synth.getVoices() || [];
+    const en = all.filter((v) => /^en/i.test(v.lang || ''));
+    const score = (v) => {
+      const i = PREFERRED.findIndex((n) => v.name.includes(n));
+      const quality = /premium|enhanced|natural|neural/i.test(v.name) ? 0 : 50;
+      const gb = /en-GB/i.test(v.lang) ? 0 : 20;
+      return (i < 0 ? 99 : i) + quality + gb;
+    };
+    voice = en.slice().sort((a, b) => score(a) - score(b))[0] || all[0] || null;
+  }
+  if (synth) {
+    pickVoice();
+    if (synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice);
+  }
+
+  const emit = (state) => listeners.forEach((fn) => fn(state));
+
+  CM.voice = {
+    canSpeak: !!synth,
+    canListen: !!Rec,
+    get enabled() {
+      return enabled;
+    },
+    setEnabled(v) {
+      enabled = !!v;
+      CM.store.set('voice', enabled);
+      if (!enabled) this.stop();
+      emit({ enabled });
+    },
+    onState(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    /** Speak a line. Browsers only allow this after you've clicked or typed on the page once. */
+    speak(text) {
+      if (!enabled || !synth || !text) return;
+      try {
+        synth.cancel();
+        const clean = String(text).replace(/[*_#`]/g, '').replace(/\s+/g, ' ').trim();
+        // Long answers are split so Chrome doesn't cut them off mid-sentence.
+        const parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+        parts.forEach((p, i) => {
+          const u = new SpeechSynthesisUtterance(p.trim());
+          if (voice) {
+            u.voice = voice;
+            u.lang = voice.lang;
+          }
+          u.rate = 1.02;
+          u.pitch = 0.92;
+          if (i === 0) u.onstart = () => emit({ speaking: true });
+          if (i === parts.length - 1) u.onend = u.onerror = () => emit({ speaking: false });
+          synth.speak(u);
+        });
+      } catch (e) {
+        /* speech unavailable */
+      }
+    },
+    stop() {
+      try {
+        if (synth) synth.cancel();
+      } catch (e) {
+        /* ignore */
+      }
+      emit({ speaking: false });
+    },
+    /** Listen for one sentence. Resolves with the transcript, or '' if nothing was heard. */
+    listen(onPartial) {
+      if (!Rec) return Promise.reject(new Error('Speech recognition is not available in this browser.'));
+      this.stop();
+      if (rec) {
+        try {
+          rec.abort();
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      return new Promise((resolve, reject) => {
+        rec = new Rec();
+        rec.lang = 'en-US';
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        let finalText = '';
+        rec.onresult = (ev) => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const r = ev.results[i];
+            if (r.isFinal) finalText += r[0].transcript;
+            else interim += r[0].transcript;
+          }
+          if (onPartial) onPartial((finalText + interim).trim());
+        };
+        rec.onerror = (ev) => {
+          emit({ listening: false });
+          if (ev.error === 'no-speech' || ev.error === 'aborted') resolve('');
+          else reject(new Error(ev.error === 'not-allowed' ? 'Microphone access was blocked.' : 'Speech recognition failed: ' + ev.error));
+        };
+        rec.onend = () => {
+          emit({ listening: false });
+          resolve(finalText.trim());
+        };
+        emit({ listening: true });
+        try {
+          rec.start();
+        } catch (e) {
+          emit({ listening: false });
+          reject(e);
+        }
+      });
+    },
   };
 })();
 </script>
@@ -1890,508 +2145,961 @@ input:focus { border-color: var(--accent); }
 })();
 </script>
 <script>
-/* Speaking: timed answer drills, self-scored on seven skills. Data stays in this browser. */
+/*
+ * Lifting: Road to 1,700. The program, calendar, estimated-max and nutrition logic are carried
+ * over from the Jarvis app: six 4-week Ramp blocks, a 7-week Peak, a Taper, then USPA Nationals.
+ * Loads come from the maxes saved for each block; top singles feed the estimated total.
+ */
 (function () {
   'use strict';
   const CM = window.CM;
-  const f = CM.fmt;
-  const KEY = 'speaking';
-  const AXES = ['Point', 'Reason', 'Example', 'Close', 'Clarity', 'Confidence', 'Concision'];
-  const TIPS = {
-    Point: 'Say your answer in the first sentence. Everything after supports it.',
-    Reason: 'Give one reason, out loud, starting with "because".',
-    Example: 'Use one specific example: a number, a name, a day.',
-    Close: 'End by repeating the point in fewer words, then stop talking.',
-    Clarity: 'Use short sentences. One idea per sentence.',
-    Confidence: 'Drop "kind of", "I think" and "probably". Say it as fact or not at all.',
-    Concision: 'Cut the warm-up. Start with the point, not the context.',
+  const KEY = 'lifting';
+
+  /* ---------- dates (all in US Eastern, as in the original) ---------- */
+  const DAY = 864e5;
+  const etFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayET = (now = new Date()) => etFormat.format(now);
+  const toUTC = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y, m - 1, d, 12);
   };
-  const PROMPTS = [
-    'Explain what you are building right now and why it matters.',
-    'Convince a skeptic that paper trading before real money is worth the time.',
-    'Describe a mistake you made this month and what changed after it.',
-    'Pitch your content to someone who has never seen it.',
-    'Explain how a 15-minute BTC up/down market works to a friend.',
-    'Argue for or against working on weekends.',
-    'Teach one rule you follow that most people ignore.',
-    'Explain the best decision you made this year.',
-    'Describe your morning routine and defend one part of it.',
-    'Explain why most people quit side projects, and how you avoid it.',
-  ];
-  const GRADES = [
-    [4.7, 'A+'], [4.4, 'A'], [4.1, 'A-'], [3.8, 'B+'], [3.5, 'B'], [3.2, 'B-'],
-    [2.9, 'C+'], [2.6, 'C'], [2.3, 'C-'], [2.0, 'D'], [0, 'F'],
-  ];
-  const letter = (avg) => GRADES.find(([min]) => avg >= min)[1];
+  const fromUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const addDays = (iso, n) => fromUTC(toUTC(iso) + n * DAY);
+  const dayOfWeek = (iso) => new Date(toUTC(iso)).getUTCDay();
+  const daysBetween = (a, b) => Math.round((toUTC(b) - toUTC(a)) / DAY);
+  const fmtDay = (iso, opts = { weekday: 'short', month: 'short', day: 'numeric' }) =>
+    new Date(toUTC(iso)).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
+  const fmtNum = (n) => (n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('en-US'));
 
-  let drills = CM.store.get(KEY, []) || [];
-  let root = null;
-  let phase = 'idle'; // idle | live | score
-  let prompt = PROMPTS[0];
-  let seconds = 60;
-  let endsAt = 0;
-  let timer = 0;
-  let scores = {};
+  /* ---------- calendar ---------- */
+  const PROGRAM_START = '2026-11-30';
+  const PEAK_START = '2027-05-10';
+  const TAPER_START = '2027-06-28';
+  const DEFAULT_LIFT_DAY = '2027-07-07';
 
-  const avgOf = (d) => AXES.reduce((a, k) => a + d.scores[k], 0) / AXES.length;
-  const dayKey = (t) => new Date(t).toDateString();
-
-  function streak() {
-    const days = new Set(drills.map((d) => dayKey(d.t)));
-    let n = 0;
-    const d = new Date();
-    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
-    while (days.has(d.toDateString())) {
-      n++;
-      d.setDate(d.getDate() - 1);
+  function phaseFor(iso, liftDay = DEFAULT_LIFT_DAY, start = PROGRAM_START) {
+    const dow = dayOfWeek(iso);
+    const base = { block: null, week: null, dow };
+    const fromStart = daysBetween(start || PROGRAM_START, iso);
+    if (fromStart < 0) return { ...base, phase: 'pre', label: 'Before Ramp 1' };
+    if (iso === liftDay) return { ...base, phase: 'meet', label: 'Meet day' };
+    if (daysBetween(liftDay, iso) > 0) return { ...base, phase: 'post', label: 'After Nationals' };
+    if (daysBetween(TAPER_START, iso) >= 0) return { ...base, phase: 'taper', label: 'Taper' };
+    const fromPeak = daysBetween(PEAK_START, iso);
+    if (fromPeak >= 0) {
+      const week = Math.floor(fromPeak / 7) + 1;
+      return { ...base, phase: 'peak', week, label: `Peak · Week ${week}` };
     }
-    return n;
+    const block = Math.floor(fromStart / 28) + 1;
+    const week = Math.floor((fromStart % 28) / 7) + 1;
+    return { phase: 'ramp', block, week, dow, label: `Ramp ${block} · Week ${week}` };
   }
 
-  function axisAverages(list) {
-    if (!list.length) return null;
-    const out = {};
-    AXES.forEach((k) => (out[k] = list.reduce((a, d) => a + d.scores[k], 0) / list.length));
-    return out;
+  /* ---------- program ---------- */
+  const PLATES = [45, 25, 10, 5, 2.5];
+  const roundLoad = (lb) => Math.round(lb / 5) * 5;
+  function platesPerSide(lb) {
+    let side = (lb - 45) / 2;
+    if (side <= 0) return 'bar only';
+    const out = [];
+    for (const p of PLATES) {
+      const n = Math.floor(side / p + 1e-9);
+      if (n > 0) {
+        out.push(n > 1 ? `${n}×${p}` : String(p));
+        side -= n * p;
+      }
+    }
+    return out.join(' · ');
+  }
+  function maxesFor(profile, blockKey) {
+    const maxes = (profile && profile.maxes) || {};
+    for (let k = Number(blockKey); k >= 1; k--) {
+      const m = maxes[String(k)];
+      if (m && m.squat && m.bench && m.deadlift) return { squat: +m.squat, bench: +m.bench, deadlift: +m.deadlift };
+    }
+    return { squat: 585, bench: 345, deadlift: 575 };
+  }
+  const w = (a) => a.map(([s, r, p]) => ({ s, r, p }));
+  const same = (s, r, p) => w([[s, r, p], [s, r, p], [s, r, p], [s, r, p]]);
+  const singles = (ps) => ps.map((p) => ({ s: 1, r: 1, p }));
+  const EX = {
+    'pause-squat': { name: 'Pause squat', note: '2 sec pause at the bottom', lift: 'squat' },
+    'bench-1': { name: 'Bench, primary', note: 'Competition pause', lift: 'bench' },
+    'dl-1': { name: 'Deadlift, primary', note: 'Deadlift bar, hook grip', lift: 'deadlift' },
+    'bench-2': { name: 'Bench, secondary', note: 'Close grip or pause', lift: 'bench' },
+    'squat-mod': { name: 'Squat, moderate', note: 'Keep it moderate', lift: 'squat' },
+    'speed-dl': { name: 'Deadlift, speed', note: 'Fast reps, no grinding', lift: 'deadlift' },
+    'bench-3': { name: 'Bench, tertiary', note: 'Incline or close grip', lift: 'bench' },
+    'squat-1': { name: 'Squat, heavy', note: 'Heaviest day', lift: 'squat' },
+    'bench-4': { name: 'Bench, 4th day', note: 'Light and easy', lift: 'bench' },
+  };
+  const ACC = {
+    1: [['acc-row', 'Chest-supported row', 3, '8–12', 'Squat forward lean'], ['acc-abwheel', 'Ab wheel', 3, '8–12', 'Bracing']],
+    2: [['acc-rdl', 'Romanian deadlift', 3, '6–10', 'Deadlift at the knees'], ['acc-pulldown', 'Lat pulldown', 3, '8–12', 'Bar close on deadlift']],
+    3: [['acc-upperback', 'Upper back (rows or pull-aparts)', 3, '10–12', 'All three lifts'], ['acc-jm', 'JM press', 3, '6–10', 'Bench lockout']],
+    4: [['acc-pause-dl', 'Pause deadlift at the knee', 3, 3, 'Deadlift at the knees', 0.7, 'deadlift'], ['acc-backext', 'Back extension', 3, '10–15', 'Lockout, back endurance']],
+    5: [['acc-pin', 'Pin press', 4, 3, 'Bench lockout'], ['acc-pushdown', 'Cable pushdown', 3, '10–20', 'Triceps']],
+  };
+  const PEAK_ACC = { 1: 'acc-row', 2: 'acc-rdl', 3: 'acc-jm', 4: 'acc-backext', 5: 'acc-pin' };
+  const RAMP = {
+    1: [
+      ['pause-squat', [{ kind: 'work', weeks: w([[4, 4, 0.684], [4, 4, 0.718], [4, 3, 0.735], [3, 3, 0.761]]) }]],
+      ['bench-1', [
+        { kind: 'single', weeks: singles([0.87, 0.899, 0.928, 0.957]) },
+        { kind: 'work', weeks: w([[3, 5, 0.783], [3, 4, 0.812], [3, 3, 0.855], [2, 2, 0.899]]) },
+      ]],
+    ],
+    2: [
+      ['dl-1', [
+        { kind: 'single', weeks: singles([0.878, 0.913, 0.948, 0.974]) },
+        { kind: 'work', weeks: w([[3, 4, 0.791], [3, 3, 0.817], [3, 3, 0.843], [2, 2, 0.878]]) },
+      ]],
+      ['bench-2', [{ kind: 'work', weeks: w([[4, 6, 0.681], [4, 5, 0.696], [4, 4, 0.71], [3, 4, 0.681]]) }]],
+    ],
+    3: [['squat-mod', [{ kind: 'work', weeks: w([[3, 5, 0.735], [3, 4, 0.744], [3, 4, 0.744], [3, 3, 0.726]]) }]]],
+    4: [
+      ['speed-dl', [{ kind: 'work', weeks: w([[5, 3, 0.635], [5, 3, 0.652], [5, 3, 0.652], [5, 3, 0.635]]) }]],
+      ['bench-3', [{ kind: 'work', weeks: same(3, 8, 0.623) }]],
+    ],
+    5: [
+      ['squat-1', [
+        { kind: 'single', weeks: singles([0.889, 0.915, 0.949, 0.974]) },
+        { kind: 'work', weeks: w([[3, 3, 0.838], [3, 3, 0.863], [3, 2, 0.897], [2, 2, 0.923]]) },
+      ]],
+      ['bench-4', [{ kind: 'work', weeks: same(3, 6, 0.652) }]],
+    ],
+  };
+  const RAMP_TITLES = {
+    1: 'Pause squat + primary bench',
+    2: 'Primary deadlift + secondary bench',
+    3: 'Moderate squat',
+    4: 'Speed deadlift + tertiary bench',
+    5: 'Heavy squat + 4th-day bench',
+  };
+  const PEAK_SINGLE = [0.9, 0.92, 0.94, 0.96, 0.93, 0.97, 1];
+  const PEAK_BACKOFF = [[3, 3, 0.82], [3, 2, 0.85], [3, 2, 0.87], [2, 2, 0.88], [2, 2, 0.85], [2, 1, 0.9], [1, 1, 0.9]];
+  function peakDay(dow, k) {
+    const single = { s: 1, r: 1, p: PEAK_SINGLE[k - 1], rpeNote: k === 7 ? 'Stop at RPE 9, never grind' : 'RPE 8–9' };
+    const [bs, br, bp] = PEAK_BACKOFF[k - 1];
+    const backoff = { s: bs, r: br, p: bp };
+    const drop = k >= 4 ? 1 : 0;
+    const days = {
+      1: [['pause-squat', [{ kind: 'work', s: 3 - drop, r: 3, p: 0.72 }]], ['bench-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]]],
+      2: [['dl-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]], ['bench-2', [{ kind: 'work', s: 3 - drop, r: 4, p: 0.7 }]]],
+      3: [['squat-mod', [{ kind: 'work', s: 3 - drop, r: 3, p: 0.72 }]]],
+      4: [
+        ...(k <= 4 ? [['speed-dl', [{ kind: 'work', s: 5, r: 3, p: 0.635 }]]] : []),
+        ['bench-3', [k <= 4 ? { kind: 'work', s: 3, r: 8, p: 0.623 } : { kind: 'work', s: 2, r: 5, p: 0.6 }]],
+      ],
+      5: [['squat-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]], ...(k <= 4 ? [['bench-4', [{ kind: 'work', s: 3, r: 6, p: 0.652 }]]] : [])],
+    };
+    return days[dow];
+  }
+  function taperDay(iso, liftDay) {
+    const fixed = {
+      '2027-06-28': [['squat-1', [{ kind: 'single', s: 1, r: 1, p: 0.9, rpeNote: 'Opener' }]], ['bench-1', [{ kind: 'single', s: 1, r: 1, p: 0.9, rpeNote: 'Opener' }]]],
+      '2027-06-29': [['dl-1', [{ kind: 'single', s: 1, r: 1, p: 0.85, rpeNote: 'Skip if anything feels off' }]]],
+      '2027-06-30': [['bench-1', [{ kind: 'work', s: 3, r: 3, p: 0.6 }]]],
+      '2027-07-02': [['squat-1', [{ kind: 'work', s: 2, r: 2, p: 0.65 }]], ['bench-1', [{ kind: 'work', s: 2, r: 2, p: 0.6 }]]],
+    };
+    if (iso === addDays(liftDay, -3)) return [['bench-1', [{ kind: 'work', s: 3, r: 2, p: 0.55 }]]];
+    return fixed[iso] || null;
+  }
+  function buildExercise(exId, rows, maxes) {
+    const meta = EX[exId];
+    return {
+      id: exId, name: meta.name, note: meta.note, lift: meta.lift, optional: false,
+      rows: rows.map((r, i) => {
+        const load = roundLoad(r.p * maxes[meta.lift]);
+        const out = { key: `${exId}-${i}`, kind: r.kind, sets: r.s, reps: r.r, pct: r.p, load, plates: platesPerSide(load) };
+        if (r.rpeNote) out.rpeNote = r.rpeNote;
+        return out;
+      }),
+    };
+  }
+  function buildAccessory([id, name, sets, reps, note, pct, lift], maxes) {
+    const row = { key: `${id}-0`, kind: 'acc', sets, reps };
+    if (pct) {
+      row.pct = pct;
+      row.load = roundLoad(pct * maxes[lift]);
+      row.plates = platesPerSide(row.load);
+    }
+    return { id, name, note, lift: null, optional: true, rows: [row] };
+  }
+  function resolveDay(iso, liftDay, start) {
+    const ph = phaseFor(iso, liftDay, start);
+    const dow = ph.dow;
+    if (ph.phase === 'taper') return { ph, rows: taperDay(iso, liftDay), acc: [] };
+    if (ph.phase === 'ramp' && dow >= 1 && dow <= 5) {
+      const s0 = start || PROGRAM_START;
+      const reentry = iso >= s0 && iso <= addDays(s0, 4);
+      const rows = RAMP[dow].map(([exId, defs]) => [exId, defs.map((d) => {
+        const r = { kind: d.kind, ...d.weeks[ph.week - 1] };
+        if (reentry && d.kind === 'single') {
+          r.p = Math.min(r.p, 0.85);
+          r.rpeNote = 'RPE ≤7';
+        } else if (d.kind === 'single') r.rpeNote = 'RPE 8–9';
+        return r;
+      })]);
+      if (reentry) {
+        for (const [, defs] of rows) {
+          if (defs.some((d) => d.kind === 'single')) defs.forEach((d) => { if (d.kind === 'work') d.s -= 1; });
+        }
+      }
+      return { ph, rows, acc: ACC[dow] };
+    }
+    if (ph.phase === 'peak' && dow >= 1 && dow <= 5) {
+      const acc = ph.week <= 5 ? ACC[dow].filter((a) => a[0] === PEAK_ACC[dow]) : [];
+      return { ph, rows: peakDay(dow, ph.week), acc };
+    }
+    return { ph, rows: null, acc: [] };
+  }
+  const isTrainingDay = (iso, liftDay, start) => !!resolveDay(iso, liftDay, start).rows;
+  function getSession(iso, profile = {}) {
+    const liftDay = profile.liftDay || DEFAULT_LIFT_DAY;
+    const start = profile.programStart || PROGRAM_START;
+    const { ph, rows, acc } = resolveDay(iso, liftDay, start);
+    const base = { date: iso, phase: ph.phase, label: ph.label, block: ph.block, week: ph.week };
+    if (!rows) {
+      const title = ph.phase === 'meet' ? 'USPA Nationals' : ph.phase === 'pre' ? `Ramp 1 starts ${fmtDay(start, { weekday: 'long', month: 'short', day: 'numeric' })}` : 'Rest day';
+      return { ...base, title, rest: true, exercises: [] };
+    }
+    const blockKey = ph.phase === 'ramp' ? String(ph.block) : '7';
+    const maxes = maxesFor(profile, blockKey);
+    const title = ph.phase === 'ramp' ? RAMP_TITLES[ph.dow] : ph.phase === 'peak' ? `Peak: ${RAMP_TITLES[ph.dow]}` : 'Taper';
+    return { ...base, title, rest: false, maxes, exercises: [...rows.map(([id, r]) => buildExercise(id, r, maxes)), ...acc.map((a) => buildAccessory(a, maxes))] };
   }
 
-  function drawRadar(cv, vals) {
+  /* ---------- stats ---------- */
+  function e1rm(wt, reps, rpe) {
+    wt = Number(wt) || 0;
+    reps = Number(reps) || 0;
+    if (!wt || !reps) return 0;
+    const rir = rpe ? Math.max(0, 10 - Number(rpe)) : 0;
+    const total = reps + rir;
+    return total <= 1 ? wt : wt * (1 + total / 30);
+  }
+  function estimatedTotal(profile, lifts, today) {
+    const ph = today ? phaseFor(today, profile.liftDay, profile.programStart) : null;
+    const key = ph && ph.phase === 'ramp' ? String(ph.block) : ph && ph.phase !== 'pre' ? '7' : '1';
+    const best = { ...maxesFor(profile, key) };
+    for (const [iso, doc] of Object.entries(lifts || {})) {
+      const sg = (doc && doc.singles) || {};
+      if (!Object.keys(sg).length) continue;
+      for (const ex of getSession(iso, profile).exercises) {
+        const s = sg[ex.id];
+        if (!s || !ex.lift) continue;
+        const est = Math.round(e1rm(s.w, 1, s.rpe));
+        if (est > best[ex.lift]) best[ex.lift] = est;
+      }
+    }
+    return { ...best, total: best.squat + best.bench + best.deadlift };
+  }
+  function bwAvg7(daily, iso) {
+    const vals = [];
+    for (let i = 0; i < 7; i++) {
+      const d = daily && daily[addDays(iso, -i)];
+      if (d && Number(d.bw) > 0) vals.push(Number(d.bw));
+    }
+    if (!vals.length) return null;
+    return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
+  }
+
+  /* ---------- nutrition ---------- */
+  const MEDICAL_LINE = 'General guidance, not medical advice. Rehearse and supervise any water cut.';
+  const BASE = { water: '~3 L (more on training days)', creatine: 5 };
+  function targetsFor(iso, bw7, liftDay, start) {
+    const ph = phaseFor(iso, liftDay, start);
+    const training = isTrainingDay(iso, liftDay, start);
+    if (iso === addDays(liftDay, -4) || iso === addDays(liftDay, -3)) {
+      return { ...BASE, phase: 'carbup', kcal: '~3,500', protein: 165, fat: 60, carbs: '500–660 g', cards: ['Carb-up: rice, potatoes, pasta, white bread, juice.', 'Low fiber, familiar foods. Nothing new.'] };
+    }
+    if (iso === addDays(liftDay, -1)) {
+      return {
+        ...BASE, phase: 'weighin', kcal: 'after weigh-in', protein: 165, fat: 'low', carbs: '6–10 g/kg over 24 h',
+        cards: ['Weigh-in day. Target: under 181 lb on the scale.', 'Small water cut only if needed.', 'After weigh-in: drink 125–150% of the weight lost, spread over several hours, with sodium.', 'Steady carbs (6–10 g/kg) over the next 24 h. Keep fat and fiber low.', MEDICAL_LINE],
+      };
+    }
+    if (ph.phase === 'meet') {
+      return {
+        ...BASE, phase: 'meet', kcal: 'as needed', protein: 'normal', fat: 'low', carbs: 'high',
+        cards: ['Breakfast you have tested: carbs, a little protein, low fiber.', 'Light meal and fluids 2–3 h before squats.', 'Caffeine 45–60 min before squat warm-ups, if you use it.', 'Between lifts: fast carbs (bananas, rice cakes, gummies) and fluids with electrolytes.', MEDICAL_LINE],
+      };
+    }
+    if (ph.phase === 'peak' && bw7 != null && bw7 > 183) {
+      const trim = ['Slow trim toward 181: 7-day average is above 183.'];
+      return training ? { ...BASE, phase: 'trim', kcal: 2700, protein: 180, fat: 65, carbs: 350, cards: trim } : { ...BASE, phase: 'trim', kcal: 2500, protein: 180, fat: 65, carbs: 300, cards: trim };
+    }
+    return training ? { ...BASE, phase: 'maintenance', kcal: 3000, protein: 165, fat: 75, carbs: 415, cards: [] } : { ...BASE, phase: 'maintenance', kcal: 2800, protein: 165, fat: 75, carbs: 365, cards: [] };
+  }
+
+  /* ---------- state ---------- */
+  // Profile carried over from the Jarvis app on Nov 30, 2026.
+  const SEED = { v: 1, profile: { goal: 1700, liftDay: '2027-07-07', programStart: '2026-11-30', maxes: { 1: { squat: 585, bench: 345, deadlift: 575 } } }, lift: {}, daily: {} };
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = JSON.parse(JSON.stringify(SEED));
+  const save = () => CM.store.set(KEY, st);
+  const P = () => st.profile;
+  const liftDay = () => P().liftDay || DEFAULT_LIFT_DAY;
+
+  /* ---------- public API (Jarvis uses this) ---------- */
+  const LIFT_NAMES = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
+  CM.lifting = {
+    todayISO: todayET,
+    session: (iso) => getSession(iso || todayET(), P()),
+    daysToMeet: () => daysBetween(todayET(), liftDay()),
+    estimate: () => estimatedTotal(P(), st.lift, todayET()),
+    goal: () => Number(P().goal) || 1700,
+    /** Log today's top single. Returns a sentence describing what happened. */
+    logSingle(lift, weight, rpe) {
+      const iso = todayET();
+      const s = getSession(iso, P());
+      const ex = s.exercises.find((e) => e.lift === lift && e.rows.some((r) => r.kind === 'single'));
+      if (!ex) return `Today's session has no top single for ${LIFT_NAMES[lift] || lift}, sir.`;
+      st.lift[iso] = st.lift[iso] || {};
+      st.lift[iso].singles = st.lift[iso].singles || {};
+      st.lift[iso].singles[ex.id] = { w: Number(weight), rpe: rpe != null && rpe !== '' ? Number(rpe) : null };
+      save();
+      if (root) render();
+      const est = Math.round(e1rm(weight, 1, rpe));
+      return `Logged a ${weight} ${LIFT_NAMES[lift].toLowerCase()} single${rpe ? ` at RPE ${rpe}` : ''}. That puts your estimated max at ${est}.`;
+    },
+    logBodyweight(v) {
+      const iso = todayET();
+      st.daily[iso] = st.daily[iso] || {};
+      st.daily[iso].bw = Number(v);
+      save();
+      if (root) render();
+      const avg = bwAvg7(st.daily, iso);
+      return `Bodyweight ${v} logged. Seven-day average ${avg}. You compete at 181.`;
+    },
+    describeToday() {
+      const s = getSession(todayET(), P());
+      if (s.rest) return s.phase === 'meet' ? 'Meet day, sir. Execute the lifts you have already done.' : `${s.title}. No lifting today. Eat, sleep, recover.`;
+      const main = s.exercises
+        .filter((e) => !e.optional)
+        .map((e) => {
+          const top = e.rows.find((r) => r.kind === 'single');
+          const work = e.rows.find((r) => r.kind === 'work');
+          const parts = [];
+          if (top) parts.push(`a top single at ${top.load}`);
+          if (work) parts.push(`${work.sets} sets of ${work.reps} at ${work.load}`);
+          return `${e.name}: ${parts.join(', then ')}`;
+        });
+      return `${s.label.replace(' · ', ', ')}. ${s.title}. ${main.join('. ')}.`;
+    },
+  };
+
+  /* ---------- panel ---------- */
+  let root = null;
+  let day = todayET();
+  const LIFTS = [['squat', 'Squat', '#ffc24a'], ['bench', 'Bench', '#40c8ff'], ['deadlift', 'Deadlift', '#ff9d2e']];
+  const CHECKS = [['protein', 'Protein hit'], ['creatine', 'Creatine'], ['water', 'Water'], ['carbMeal', 'Pre-training carbs']];
+  const esc = CM.esc;
+
+  function multiChart(cv, series) {
     const { ctx, w, h } = CM.canvas(cv);
     ctx.clearRect(0, 0, w, h);
-    const cx = w / 2;
-    const cy = h / 2 + 4;
-    const R = Math.max(30, Math.min(w, h) / 2 - 36);
-    const n = AXES.length;
-    const pt = (i, r) => {
-      const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
-    };
-    ctx.strokeStyle = 'rgba(236,232,223,0.08)';
-    ctx.lineWidth = 1;
-    for (let ring = 1; ring <= 5; ring++) {
-      ctx.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const [x, y] = pt(i % n, (R * ring) / 5);
-        if (i) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-      }
-      ctx.stroke();
-    }
-    ctx.font = '11px ' + CM.FONTS.UI;
-    ctx.fillStyle = '#a9a7a0';
-    ctx.textBaseline = 'middle';
-    AXES.forEach((k, i) => {
-      const [x, y] = pt(i, R);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      const [lx, ly] = pt(i, R + 16);
-      ctx.textAlign = Math.abs(lx - cx) < 4 ? 'center' : lx < cx ? 'right' : 'left';
-      ctx.fillText(k, lx, ly);
-    });
-    if (!vals) {
+    const pts = series.flatMap((s) => s.points);
+    if (!pts.length) {
       ctx.fillStyle = '#8b8a85';
+      ctx.font = '13px ' + CM.FONTS.UI;
       ctx.textAlign = 'center';
-      ctx.font = '12px ' + CM.FONTS.UI;
-      ctx.fillText('Fills in after your first drill', cx, cy);
+      ctx.fillText('Log the weight and RPE of your top singles and the trend shows up here.', w / 2, h / 2);
       return;
     }
-    ctx.beginPath();
-    AXES.forEach((k, i) => {
-      const [x, y] = pt(i, (R * vals[k]) / 5);
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255,157,184,0.18)';
-    ctx.fill();
-    ctx.strokeStyle = '#ff9db8';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    AXES.forEach((k, i) => {
-      const [x, y] = pt(i, (R * vals[k]) / 5);
-      ctx.fillStyle = '#ff9db8';
+    const xs = pts.map((p) => toUTC(p.x));
+    const ys = pts.map((p) => p.y);
+    let x0 = Math.min(...xs);
+    let x1 = Math.max(...xs);
+    if (x1 - x0 < 7 * DAY) x1 = x0 + 7 * DAY;
+    const lo = Math.floor((Math.min(...ys) - 20) / 20) * 20;
+    const hi = Math.ceil((Math.max(...ys) + 20) / 20) * 20;
+    const L = 8, R = 54, T = 10, B = 22;
+    const X = (t) => L + ((t - x0) / (x1 - x0)) * (w - L - R);
+    const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+    ctx.font = '10px ' + CM.FONTS.MONO;
+    for (let i = 0; i <= 4; i++) {
+      const v = lo + ((hi - lo) * i) / 4;
+      const yy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = 'rgba(236,232,223,0.07)';
+      ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(w - R, yy); ctx.stroke();
+      ctx.fillStyle = '#6f6e69'; ctx.textAlign = 'left'; ctx.fillText(Math.round(v), w - R + 8, yy + 3);
+    }
+    for (const s of series) {
+      const p = s.points.slice().sort((a, b) => a.x.localeCompare(b.x));
+      if (!p.length) continue;
+      ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-    });
+      p.forEach((q, i) => (i ? ctx.lineTo(X(toUTC(q.x)), Y(q.y)) : ctx.moveTo(X(toUTC(q.x)), Y(q.y))));
+      ctx.stroke();
+      p.forEach((q, i) => { ctx.beginPath(); ctx.arc(X(toUTC(q.x)), Y(q.y), i === p.length - 1 ? 4 : 2.5, 0, 7); ctx.fill(); });
+    }
+  }
+
+  function render() {
+    if (!root) return;
+    const today = todayET();
+    const profile = P();
+    const session = getSession(day, profile);
+    const log = st.lift[day] || {};
+    const dayDoc = st.daily[day] || {};
+    const est = estimatedTotal(profile, st.lift, today);
+    const goal = Number(profile.goal) || 1700;
+    const left = daysBetween(today, liftDay());
+
+    $('lfLabel').textContent = session.phase === 'pre' ? 'Before Ramp 1' : session.label;
+    $('lfMeet').textContent = left > 0 ? `${left} days to USPA Nationals · ${fmtDay(liftDay())}` : left === 0 ? 'Meet day' : 'Nationals done';
+
+    $('lfDate').value = day;
+    $('lfToday').hidden = day === today;
+    const required = session.exercises.filter((e) => !e.optional).flatMap((e) => e.rows.flatMap((r) => Array.from({ length: r.sets }, (_, i) => `${r.key}-${i}`)));
+    const done = required.filter((k) => log.sets && log.sets[k]).length;
+    $('lfDayTitle').innerHTML = `<span class="eyebrow">${esc(fmtDay(day))}${day === today ? ' · today' : ''}</span><span class="mid">${esc(session.title)}</span>`;
+    $('lfDone').textContent = session.rest ? '' : `${done}/${required.length} sets`;
+    $('lfDone').hidden = session.rest;
+
+    $('lfSession').innerHTML = session.rest
+      ? `<p class="empty">${session.phase === 'meet' ? 'Meet day. Execute the lifts you have already done.' : session.phase === 'pre' ? 'Use the arrows to preview Ramp 1, Week 1.' : 'No lifting today. Eat, sleep, recover.'}</p>`
+      : session.exercises
+          .map((ex) => {
+            const rows = ex.rows
+              .map((r) => {
+                const scheme = r.load ? `${r.sets} × ${r.reps} @ ${r.load}` : `${r.sets} × ${r.reps}`;
+                const sub = r.load ? `${Math.round(r.pct * 100)}% · per side ${r.plates}${r.rpeNote ? ` · ${r.rpeNote}` : ''}` : 'Add weight when every set hits the top of the range';
+                const sg = (log.singles && log.singles[ex.id]) || {};
+                const chips = Array.from({ length: r.sets }, (_, i) => {
+                  const key = `${r.key}-${i}`;
+                  return `<button type="button" class="chip-set" data-set="${key}" aria-pressed="${!!(log.sets && log.sets[key])}" aria-label="${esc(ex.name)} set ${i + 1} of ${r.sets}">${i + 1}</button>`;
+                }).join('');
+                const single = r.kind === 'single'
+                  ? `<div class="logsingle"><label>Hit (lb)<input type="number" inputmode="decimal" step="2.5" data-single="${ex.id}" data-f="w" id="sg-${ex.id}-w" value="${sg.w ?? ''}"></label><label>RPE<input type="number" inputmode="decimal" step="0.5" min="5" max="10" data-single="${ex.id}" data-f="rpe" id="sg-${ex.id}-rpe" value="${sg.rpe ?? ''}"></label></div>`
+                  : '';
+                return `<div class="setrow ${r.kind}"><div class="rmain"><span class="eyebrow">${r.kind === 'single' ? 'Top single' : r.kind === 'acc' ? 'Accessory' : 'Working sets'}</span><span class="scheme num">${scheme}</span><span class="fine num">${esc(sub)}</span></div><div class="chips-set">${chips}</div>${single}</div>`;
+              })
+              .join('');
+            return `<div class="ex"><div class="ex-h"><b>${esc(ex.name)}</b>${ex.optional ? '<span class="tag">optional</span>' : ''}<span class="fine">${esc(ex.note)}</span></div>${rows}</div>`;
+          })
+          .join('');
+
+    const free = Array.isArray(log.free) ? log.free : [];
+    $('lfFree').innerHTML =
+      free
+        .map(
+          (r, i) => `<div class="freerow">
+            <label class="grow">Exercise<input type="text" data-free="${i}" data-f="name" id="fr-${i}-name" value="${esc(r.name || '')}"></label>
+            <label>Sets<input type="number" data-free="${i}" data-f="sets" id="fr-${i}-sets" value="${r.sets ?? ''}"></label>
+            <label>Reps<input type="number" data-free="${i}" data-f="reps" id="fr-${i}-reps" value="${r.reps ?? ''}"></label>
+            <label>lb<input type="number" data-free="${i}" data-f="weight" id="fr-${i}-weight" value="${r.weight ?? ''}"></label>
+            <button type="button" class="icon" data-free-del="${i}" aria-label="Remove ${esc(r.name || 'exercise')}">✕</button></div>`
+        )
+        .join('') || '';
+    $('lfFreeAdd').textContent = session.rest ? '+ Log an exercise' : '+ Extra exercise';
+    $('lfNote').value = log.note || '';
+
+    // New maxes, in the last week of each Ramp block.
+    const ph = phaseFor(day, liftDay(), profile.programStart);
+    const mbox = $('lfMaxes');
+    if (ph.phase === 'ramp' && ph.week === 4) {
+      const nextKey = ph.block === 6 ? '7' : String(ph.block + 1);
+      const nextName = ph.block === 6 ? 'the Peak' : `Ramp ${ph.block + 1}`;
+      const cur = maxesFor(profile, nextKey);
+      const set = (profile.maxes || {})[nextKey];
+      mbox.hidden = false;
+      mbox.innerHTML = `<header class="card-h"><h3>New maxes for ${nextName}</h3></header>
+        <p class="fine">${set ? 'Saved. Every load in the next block uses these.' : 'Use your top singles this week to set them. Leave as is to carry the current maxes forward.'}</p>
+        <div class="row">${LIFTS.map(([k, n]) => `<label class="field">${n}<input type="number" step="5" id="nm-${k}" value="${cur[k]}"></label>`).join('')}
+        <button class="btn primary" type="button" id="nmSave" data-next="${nextKey}">${set ? 'Update maxes' : 'Save maxes'}</button></div>`;
+    } else mbox.hidden = true;
+
+    renderSide();
+  }
+
+  /* Totals, bodyweight, nutrition and the chart. Safe to run while someone is typing in the session. */
+  function renderSide() {
+    if (!root) return;
+    const today = todayET();
+    const profile = P();
+    const session = getSession(day, profile);
+    const dayDoc = st.daily[day] || {};
+    const est = estimatedTotal(profile, st.lift, today);
+    const goal = Number(profile.goal) || 1700;
+    const ph = phaseFor(day, liftDay(), profile.programStart);
+    $('lfTotal').textContent = fmtNum(est.total);
+    $('lfToGo').textContent = est.total >= goal ? 'Goal reached' : `${fmtNum(goal - est.total)} lb to ${fmtNum(goal)}`;
+    $('lfBar').style.width = Math.min(100, (est.total / goal) * 100).toFixed(1) + '%';
+    $('lfTiles').innerHTML = LIFTS.map(([k, n, c]) => `<div class="tile" style="--c:${c}"><span>${n}</span><b class="num">${fmtNum(est[k])}</b></div>`).join('');
+    const avg = bwAvg7(st.daily, day);
+    const t = targetsFor(day, avg, liftDay(), profile.programStart);
+    const nut = dayDoc.nutrition || {};
+    const training = !session.rest;
+    let hits = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = st.daily[addDays(day, -i)];
+      if (d && d.nutrition && d.nutrition.protein) hits++;
+    }
+    if (document.activeElement !== $('lfBw')) $('lfBw').value = dayDoc.bw ?? '';
+    $('lfBwAvg').textContent = avg == null ? 'No weigh-ins this week · class 181' : `7-day avg ${avg} · class 181`;
+    $('lfNutLabel').textContent = t.phase === 'trim' ? 'Nutrition · slow trim' : t.phase === 'maintenance' ? `Nutrition · ${training ? 'training day' : 'rest day'}` : `Nutrition · ${{ carbup: 'carb-up', weighin: 'weigh-in day', meet: 'meet day' }[t.phase]}`;
+    $('lfMacros').innerHTML = [
+      [typeof t.kcal === 'number' ? `${fmtNum(t.kcal)} kcal` : t.kcal, 'Calories'],
+      [typeof t.protein === 'number' ? `${t.protein} g` : t.protein, 'Protein'],
+      [typeof t.carbs === 'number' ? `${t.carbs} g` : t.carbs, 'Carbs'],
+      [typeof t.fat === 'number' ? `${t.fat} g` : t.fat, 'Fat'],
+    ].map(([v, l]) => `<div><span class="eyebrow">${l}</span><b class="num">${esc(v)}</b></div>`).join('');
+    $('lfNutNote').textContent = `Water ${t.water} · Creatine ${t.creatine} g · Protein hit ${hits}/7 days`;
+    $('lfCards').innerHTML = t.cards.map((c) => `<li>${esc(c)}</li>`).join('');
+    $('lfCards').hidden = !t.cards.length;
+    $('lfChecks').innerHTML = CHECKS.filter(([k]) => k !== 'carbMeal' || training)
+      .map(([k, l]) => `<label class="check"><input type="checkbox" id="nut-${k}" data-nut="${k}" ${nut[k] ? 'checked' : ''}>${l}</label>`)
+      .join('');
+
+    const series = LIFTS.map(([k, name, color]) => ({ k, name, color, points: [] }));
+    for (const [iso, doc] of Object.entries(st.lift)) {
+      if (!doc.singles) continue;
+      for (const ex of getSession(iso, profile).exercises) {
+        const got = doc.singles[ex.id];
+        if (!got || !got.w || !ex.lift) continue;
+        series.find((x) => x.k === ex.lift).points.push({ x: iso, y: Math.round(e1rm(got.w, 1, got.rpe)) });
+      }
+    }
+    multiChart($('lfChart'), series);
+
+    $('lfGoal').value = goal;
+    $('lfMeetDate').value = liftDay();
+    $('lfAttempts').hidden = !['peak', 'taper'].includes(ph.phase);
   }
 
   const $ = (id) => root.querySelector('#' + id);
 
-  function renderStats() {
-    const last5 = drills.slice(-5);
-    const lvl = last5.length ? letter(last5.reduce((a, d) => a + d.avg, 0) / last5.length) : '—';
-    const week = drills.filter((d) => Date.now() - d.t < 7 * 864e5).length;
-    const clean = drills.filter((d) => AXES.every((k) => d.scores[k] >= 4)).length;
-    const best = drills.length ? letter(Math.max(...drills.map((d) => d.avg))) : '—';
-    $('spStats').innerHTML = [
-      ['Current level', lvl, 'Average of your last 5 drills'],
-      ['Last 7 days', week, week === 1 ? 'drill' : 'drills'],
-      ['Streak', streak(), 'days in a row'],
-      ['Clean answers', clean, 'Every skill at 4 or higher'],
-      ['Best grade', best, drills.length ? `${drills.length} drills total` : 'No drills yet'],
-    ]
-      .map(([k, v, n]) => `<article class="card stat"><h3>${k}</h3><p class="big num">${v}</p><p class="fine">${n}</p></article>`)
-      .join('');
-
-    const pts = drills.slice(-30).map((d, i) => ({ x: i + 1, y: d.avg }));
-    CM.lineChart($('spChart'), pts, {
-      color: '#ff9db8',
-      yMin: 1,
-      yMax: 5,
-      yTicks: 4,
-      yFmt: (v) => letter(v + 0.001),
-      empty: drills.length === 1 ? 'One drill in. The line starts with your second.' : 'Your grades plot here after your first drill.',
-    });
-    const avgs = axisAverages(last5);
-    drawRadar($('spRadar'), avgs);
-    if (avgs) {
-      const weakest = AXES.slice().sort((a, b) => avgs[a] - avgs[b])[0];
-      const strongest = AXES.slice().sort((a, b) => avgs[b] - avgs[a])[0];
-      $('spWeak').innerHTML = `<p class="mid">${weakest} <span class="fine num">${avgs[weakest].toFixed(1)} / 5</span></p><p class="prose">${TIPS[weakest]}</p>`;
-      $('spStrong').innerHTML = `<p class="mid">${strongest} <span class="fine num">${avgs[strongest].toFixed(1)} / 5</span></p><p class="prose">Keep doing what you're doing here. Use it to carry the weaker parts.</p>`;
-    } else {
-      $('spWeak').innerHTML = '<p class="prose">Your lowest-scoring skill shows here, with one thing to try next time.</p>';
-      $('spStrong').innerHTML = '<p class="prose">Your best skill shows here once you have a drill on record.</p>';
-    }
-    $('spHistory').innerHTML = drills.length
-      ? `<table class="tbl"><thead><tr><th>Date</th><th>Prompt</th><th class="r">Grade</th></tr></thead><tbody>${drills
-          .slice(-8)
-          .reverse()
-          .map((d) => `<tr><td class="num">${new Date(d.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${CM.esc(d.prompt)}</td><td class="r num">${d.grade}</td></tr>`)
-          .join('')}</tbody></table>`
-      : '<p class="empty">Finished drills are listed here.</p>';
+  function onClick(e) {
+    const t = e.target.closest('button');
+    if (!t) return;
+    const doc = (st.lift[day] = st.lift[day] || {});
+    if (t.dataset.set) {
+      doc.sets = doc.sets || {};
+      doc.sets[t.dataset.set] = !doc.sets[t.dataset.set];
+    } else if (t.id === 'lfPrev') day = addDays(day, -1);
+    else if (t.id === 'lfNext') day = addDays(day, 1);
+    else if (t.id === 'lfToday') day = todayET();
+    else if (t.id === 'lfFreeAdd') doc.free = [...(doc.free || []), { name: '', sets: '', reps: '', weight: '' }];
+    else if (t.dataset.freeDel != null) doc.free = (doc.free || []).filter((_, j) => j !== +t.dataset.freeDel);
+    else if (t.id === 'nmSave') {
+      const m = {};
+      const cur = maxesFor(P(), t.dataset.next);
+      for (const [k] of LIFTS) m[k] = Number(root.querySelector('#nm-' + k).value) || cur[k];
+      P().maxes = { ...(P().maxes || {}), [t.dataset.next]: m };
+    } else return;
+    save();
+    render();
   }
 
-  function renderDrill() {
-    const box = $('spDrill');
-    if (phase === 'idle') {
-      box.innerHTML = `
-        <p class="eyebrow">Next prompt</p>
-        <p class="drill-prompt">${CM.esc(prompt)}</p>
-        <div class="row">
-          <button class="btn primary" id="spStart" type="button">Start ${seconds}-second drill</button>
-          <button class="btn" id="spShuffle" type="button">Different prompt</button>
-          <span class="seg" role="group" aria-label="Drill length">${[30, 60, 90]
-            .map((s) => `<button type="button" data-sec="${s}" aria-pressed="${s === seconds}">${s}s</button>`)
-            .join('')}</span>
-        </div>
-        <p class="fine">Answer out loud. Structure it: Point, Reason, Example, Close.</p>`;
-      $('spStart').addEventListener('click', start);
-      $('spShuffle').addEventListener('click', () => {
-        let next = prompt;
-        while (next === prompt) next = PROMPTS[(Math.random() * PROMPTS.length) | 0];
-        prompt = next;
-        renderDrill();
-      });
-      box.querySelectorAll('[data-sec]').forEach((b) =>
-        b.addEventListener('click', () => {
-          seconds = +b.dataset.sec;
-          renderDrill();
-        })
-      );
-    } else if (phase === 'live') {
-      box.innerHTML = `
-        <p class="eyebrow">Speak now</p>
-        <p class="drill-prompt">${CM.esc(prompt)}</p>
-        <div class="drill-live">
-          <p class="timer num" id="spTimer" aria-live="off"></p>
-          <ol class="steps"><li>Point</li><li>Reason</li><li>Example</li><li>Close</li></ol>
-        </div>
-        <div class="row"><button class="btn primary" id="spDone" type="button">I'm done</button><button class="btn" id="spCancel" type="button">Cancel</button></div>`;
-      $('spDone').addEventListener('click', finish);
-      $('spCancel').addEventListener('click', () => {
-        clearInterval(timer);
-        phase = 'idle';
-        renderDrill();
-      });
-      tickTimer();
-    } else {
-      box.innerHTML = `
-        <p class="eyebrow">Score yourself, 1 to 5</p>
-        <p class="drill-prompt small">${CM.esc(prompt)}</p>
-        <div class="scores">${AXES.map(
-          (k) => `<div class="score-row"><span>${k}</span><span class="seg" role="group" aria-label="${k} score">${[1, 2, 3, 4, 5]
-            .map((v) => `<button type="button" data-ax="${k}" data-v="${v}" aria-pressed="${scores[k] === v}">${v}</button>`)
-            .join('')}</span></div>`
-        ).join('')}</div>
-        <div class="row"><button class="btn primary" id="spSave" type="button">Save drill</button><button class="btn" id="spDiscard" type="button">Discard</button>
-        <span class="fine" id="spPreview"></span></div>`;
-      box.querySelectorAll('[data-ax]').forEach((b) =>
-        b.addEventListener('click', () => {
-          scores[b.dataset.ax] = +b.dataset.v;
-          box.querySelectorAll(`[data-ax="${b.dataset.ax}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-          preview();
-        })
-      );
-      $('spSave').addEventListener('click', saveDrill);
-      $('spDiscard').addEventListener('click', () => {
-        phase = 'idle';
-        renderDrill();
-      });
-      preview();
-    }
+  function onChange(e) {
+    const t = e.target;
+    const doc = (st.lift[day] = st.lift[day] || {});
+    const num = (v) => (v === '' ? null : Number(v));
+    if (t.dataset.single) {
+      doc.singles = doc.singles || {};
+      doc.singles[t.dataset.single] = { ...(doc.singles[t.dataset.single] || {}), [t.dataset.f]: num(t.value) };
+    } else if (t.dataset.free != null) {
+      const i = +t.dataset.free;
+      doc.free = doc.free || [];
+      if (!doc.free[i]) return;
+      doc.free[i] = { ...doc.free[i], [t.dataset.f]: t.type === 'number' ? num(t.value) : t.value };
+    } else if (t.dataset.nut) {
+      const d = (st.daily[day] = st.daily[day] || {});
+      d.nutrition = { ...(d.nutrition || {}), [t.dataset.nut]: t.checked };
+    } else if (t.id === 'lfBw') {
+      const d = (st.daily[day] = st.daily[day] || {});
+      d.bw = num(t.value);
+    } else if (t.id === 'lfNote') doc.note = t.value;
+    else if (t.id === 'lfDate' && t.value) day = t.value;
+    else if (t.id === 'lfGoal') P().goal = Number(t.value) || 1700;
+    else if (t.id === 'lfMeetDate' && t.value) P().liftDay = t.value;
+    else return;
+    save();
+    // Re-render after the field the person is typing in loses focus, so their cursor stays put.
+    if (t.type === 'date' || t.id === 'lfGoal') render();
+    else if (t.type === 'checkbox' || t.dataset.single || t.id === 'lfBw') renderSide();
   }
 
-  function preview() {
-    const n = AXES.filter((k) => scores[k]).length;
-    const el = $('spPreview');
-    if (n < AXES.length) el.textContent = `${AXES.length - n} left to score`;
-    else el.textContent = 'Grade: ' + letter(AXES.reduce((a, k) => a + scores[k], 0) / AXES.length);
-    $('spSave').disabled = n < AXES.length;
-  }
-
-  function tickTimer() {
-    const el = root && $('spTimer');
-    if (!el) return;
-    const left = (endsAt - Date.now()) / 1000;
-    el.textContent = f.mmss(Math.ceil(Math.max(0, left)));
-    el.classList.toggle('low', left < 10);
-    if (left <= 0) finish();
-  }
-
-  function start() {
-    phase = 'live';
-    endsAt = Date.now() + seconds * 1000;
-    clearInterval(timer);
-    timer = setInterval(tickTimer, 200);
-    renderDrill();
-  }
-
-  function finish() {
-    clearInterval(timer);
-    phase = 'score';
-    scores = {};
-    if (root) renderDrill();
-  }
-
-  function saveDrill() {
-    const d = { t: Date.now(), prompt, scores: { ...scores } };
-    d.avg = avgOf(d);
-    d.grade = letter(d.avg);
-    drills.push(d);
-    CM.store.set(KEY, drills);
-    phase = 'idle';
-    let next = prompt;
-    while (next === prompt) next = PROMPTS[(Math.random() * PROMPTS.length) | 0];
-    prompt = next;
-    renderDrill();
-    renderStats();
-  }
-
-  prompt = PROMPTS[(Math.random() * PROMPTS.length) | 0];
-
-  CM.panels.speaking = {
-    eyebrow: 'Dashboard · practice',
-    sub: 'Timed answer drills, scored on seven skills. Structure every answer: Point, Reason, Example, Close.',
-    status: () => (drills.length ? `${drills.length} drills · ${letter(drills.slice(-5).reduce((a, d) => a + d.avg, 0) / Math.min(5, drills.length))}` : 'no drills yet'),
-    summary: () =>
-      drills.length
-        ? `${drills.length} speaking drills on record, current level ${letter(drills.slice(-5).reduce((a, d) => a + d.avg, 0) / Math.min(5, drills.length))}, streak ${streak()} days.`
-        : 'No speaking drills yet. Open Speaking to run the first one.',
+  CM.panels.lifting = {
+    eyebrow: 'Road to 1,700 · USPA Nationals',
+    sub: 'Your program from Jarvis: six Ramp blocks, a 7-week Peak and a Taper. Loads come from your maxes; top singles update the estimated total.',
+    status: () => {
+      const s = getSession(todayET(), P());
+      return `${fmtNum(estimatedTotal(P(), st.lift, todayET()).total)} est · ${s.rest ? 'rest day' : s.label}`;
+    },
+    summary: () => {
+      const est = estimatedTotal(P(), st.lift, todayET());
+      return `Estimated total ${fmtNum(est.total)} (squat ${est.squat}, bench ${est.bench}, deadlift ${est.deadlift}), goal ${fmtNum(CM.lifting.goal())}. ${CM.lifting.daysToMeet()} days to USPA Nationals. Today: ${CM.lifting.describeToday()}`;
+    },
     mount(el) {
       root = el;
+      day = todayET();
       el.innerHTML = `
       <div class="grid">
-        <div class="s12 stat-row" id="spStats"></div>
-        <article class="card s7 drill" id="spDrill" aria-live="polite"></article>
-        <article class="card s5"><header class="card-h"><h3>Skill shape</h3><span class="fine">Last 5 drills</span></header>
-          <canvas id="spRadar" style="height:260px;width:100%"></canvas></article>
-        <article class="card s12"><header class="card-h"><h3>Grade per drill</h3><span class="fine">Last 30</span></header>
-          <canvas class="chart" id="spChart" style="height:200px"></canvas></article>
-        <article class="card s4"><header class="card-h"><h3>Where you're weak</h3></header><div id="spWeak"></div></article>
-        <article class="card s4"><header class="card-h"><h3>Where you're strong</h3></header><div id="spStrong"></div></article>
-        <article class="card s4"><header class="card-h"><h3>History</h3></header><div class="tbl-wrap" id="spHistory"></div></article>
+        <article class="card s8">
+          <header class="card-h"><h3 id="lfLabel"></h3><span class="fine num" id="lfMeet"></span></header>
+          <div class="row tight">
+            <button class="icon big-i" type="button" id="lfPrev" aria-label="Previous day">‹</button>
+            <label class="sr" for="lfDate">Session date</label><input type="date" id="lfDate" class="grow">
+            <button class="icon big-i" type="button" id="lfNext" aria-label="Next day">›</button>
+            <button class="btn" type="button" id="lfToday">Today</button>
+          </div>
+          <div class="day-h"><div id="lfDayTitle" class="stack"></div><span class="pill is-on" id="lfDone"></span></div>
+          <div id="lfSession"></div>
+          <div class="free">
+            <div id="lfFree"></div>
+            <button class="btn" type="button" id="lfFreeAdd"></button>
+            <label class="field">Note<textarea id="lfNote" rows="2" placeholder="How it felt, anything to remember"></textarea></label>
+          </div>
+        </article>
+        <div class="s4 stack">
+          <article class="card">
+            <header class="card-h"><h3>Estimated total</h3><span class="fine num" id="lfToGo"></span></header>
+            <p class="big num" id="lfTotal"></p>
+            <div class="bar goal" role="progressbar" aria-label="Progress to goal total"><i id="lfBar"></i></div>
+            <div class="tiles" id="lfTiles"></div>
+          </article>
+          <article class="card" id="lfMaxes" hidden></article>
+          <article class="card">
+            <header class="card-h"><h3>Bodyweight</h3><span class="fine num" id="lfBwAvg"></span></header>
+            <label class="sr" for="lfBw">Bodyweight in pounds</label>
+            <input type="number" id="lfBw" inputmode="decimal" step="0.1" placeholder="lb this morning">
+            <h3 class="mt" id="lfNutLabel"></h3>
+            <div class="macros" id="lfMacros"></div>
+            <p class="fine" id="lfNutNote"></p>
+            <ul class="cardlist" id="lfCards"></ul>
+            <div class="checks" id="lfChecks"></div>
+          </article>
+        </div>
+        <article class="card s8"><header class="card-h"><h3>Top singles · estimated max</h3>
+          <span class="legend">${LIFTS.map(([, n, c]) => `<i class="sw" style="--c:${c}"></i>${n}`).join(' ')}</span></header>
+          <canvas class="chart" id="lfChart" style="height:220px"></canvas></article>
+        <article class="card s4"><header class="card-h"><h3>Settings</h3></header>
+          <div class="row tight">
+            <label class="field">Goal total<input type="number" id="lfGoal" inputmode="decimal"></label>
+            <label class="field">Nationals lifting day<input type="date" id="lfMeetDate"></label>
+          </div>
+          <p class="fine" id="lfAttempts" hidden>Attempts: opener about 90–93% (a fast triple), second 96–98%, third 100–103% of your best training single.</p>
+        </article>
       </div>`;
-      renderDrill();
-      renderStats();
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      render();
     },
     unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+      }
       root = null;
     },
-    resize() {
-      if (root) renderStats();
-    },
+    resize: render,
   };
 })();
 </script>
 <script>
-/* Content Machine: ideas move through Scripting and Filmed to Posted, with a hook writer. */
+/*
+ * TikTok · Make Powerlifting Fly. Stats for @timajlester.
+ * With the server running, stats come live from the public profile (and per-video numbers from
+ * TikTok's official API once connected). Without it, the panel shows the last pulled snapshot and
+ * says so. The idea pipeline is seeded from the Quiet Plates training idea bank.
+ */
 (function () {
   'use strict';
   const CM = window.CM;
+  const HANDLE = 'timajlester';
   const KEY = 'content';
-  const STAGES = ['Ideas', 'Scripting', 'Filmed', 'Posted'];
-  const HOOKS = [
-    (t) => `I built ${t} over a weekend. Here's what broke.`,
-    (t) => `Nobody talks about this part of ${t}.`,
-    (t) => `${cap(t)} after 30 days: the real numbers.`,
-    (t) => `Stop doing ${t} the hard way.`,
-    (t) => `3 rules I follow for ${t}.`,
-    (t) => `Watch me build ${t} from zero.`,
-    (t) => `The ${t} setup I wish I had a year ago.`,
-    (t) => `POV: you finally automate ${t}.`,
-    (t) => `I let a bot handle ${t} for a week.`,
-    (t) => `Just having fun. Building ${t}.`,
+
+  // Real numbers, each with where it came from.
+  const SNAPSHOT = {
+    profile: {
+      followers: 1997, following: 219, likes: 472500, videos: null,
+      bio: 'Make powerlifting fly 👟 Code: TimajLester @Thavages · 20 yr powerlifter · 180lbs · 585/340/575',
+      fetchedAt: '2026-11-30T00:00:00Z', source: 'snapshot',
+    },
+    history: [
+      { date: '2026-09-22', followers: 1997, likes: 471900 },
+      { date: '2026-11-30', followers: 1997, likes: 472500 },
+    ],
+    videos: [
+      { title: '"Women don\'t care abt looks, they care abt how much you bench"', posted: '2025-03-07', views: 2300000, likes: 20100, comments: 145, saves: 1047, source: 'review' },
+      { title: '"3 things stopping you from gaining muscle" (photo carousel)', posted: '2024-06-26', views: 76000, likes: 1236, comments: 6, saves: 25, source: 'review' },
+    ],
+  };
+
+  const IDEAS = [
+    ['1,505 total, one shift away', 'Cold open on the lift, reveal the retail shift right before it, cut to a track that matches the intensity', 'Music-driven edit'],
+    ['Bar path breakdown', '"Your bar path is costing you pounds." Slow-mo side angle, one lift, one fix', 'Talking + b-roll'],
+    ['PR attempt, no cap', 'Raw, unedited attempt and real reaction. Post it even if you miss', 'Straight video'],
+    ["What's actually in my stack", '"I read every label so you don\'t have to." Tag @Thavages, mention the code', 'Talking + photo'],
+    ['Bodybuilding vs. powerlifting', '"These are not the same sport." Three quick contrasts', 'Talking'],
+    ['Bulking on a college budget', '"This is what $40 of bulking food looks like"', 'Photo/video'],
+    ['The set that almost broke me', 'On-screen text for what you were thinking rep by rep, music swells on the last rep', 'Music-driven edit'],
+    ['Why powerlifting looks boring on camera', '"If you\'ve never watched a meet, this is for you." The mission-statement video', 'Talking'],
   ];
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const STAGES = ['Ideas', 'Filming', 'Edited', 'Posted'];
   const uid = () => Math.random().toString(36).slice(2, 9);
 
-  function seed() {
-    const now = Date.now();
-    const day = 864e5;
-    return [
-      { title: 'Build-in-public: a tour of my command center', stage: 2 },
-      { title: 'BTC 15m recorder: what hundreds of rounds taught me', stage: 1 },
-      { title: 'The four rules my paper-trading bot follows', stage: 0 },
-      { title: 'Speaking drills: Point, Reason, Example, Close', stage: 0 },
-      { title: 'Weekend build session, sped up', stage: 3, posted: now - day },
-      { title: 'Why I paper trade before real money', stage: 3, posted: now - 3 * day },
-    ].map((x, i) => ({ id: uid(), created: now - (10 - i) * day, example: true, ...x }));
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 2) {
+    st = { v: 2, items: IDEAS.map(([title, hook, format], i) => ({ id: uid(), title, hook, format, stage: 0, created: Date.now() - (8 - i) * 1000 })) };
   }
-
-  let items = CM.store.get(KEY, null) || seed();
+  let tk = CM.store.get('tiktok', null) || JSON.parse(JSON.stringify(SNAPSHOT));
+  const save = () => CM.store.set(KEY, st);
   let root = null;
   let hooks = [];
-  const save = () => CM.store.set(KEY, items);
+  let refreshing = false;
+  let note = '';
 
-  function streak() {
-    const days = new Set(items.filter((i) => i.posted).map((i) => new Date(i.posted).toDateString()));
-    let n = 0;
-    const d = new Date();
-    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
-    while (days.has(d.toDateString())) {
-      n++;
-      d.setDate(d.getDate() - 1);
+  /* ---------- live stats through the server ---------- */
+  async function refresh(force) {
+    if (!CM.server || refreshing) return;
+    refreshing = true;
+    note = '';
+    if (root) render();
+    try {
+      const r = await fetch('/api/tiktok' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'TikTok request failed');
+      tk = { ...tk, ...j };
+      if (!j.videos || !j.videos.length) tk.videos = tk.videos && tk.videos.length ? tk.videos : SNAPSHOT.videos;
+      CM.store.set('tiktok', tk);
+    } catch (e) {
+      note = `Couldn't refresh: ${e.message}. Showing the last numbers.`;
     }
-    return n;
+    refreshing = false;
+    if (root) render();
+  }
+  if (CM.server) {
+    refresh(false);
+    setInterval(() => refresh(false), 15 * 60 * 1000);
   }
 
+  /* ---------- helpers ---------- */
+  const trim0 = (x) => x.replace(/\.0$/, '');
+  const compact = (n) => (n == null ? '—' : n >= 1e6 ? trim0((n / 1e6).toFixed(1)) + 'M' : n >= 1e4 ? trim0((n / 1e3).toFixed(1)) + 'K' : n.toLocaleString('en-US'));
+  const dateShort = (iso) => new Date(iso + (iso.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const esc = CM.esc;
   const $ = (id) => root.querySelector('#' + id);
+
+  function liftingHooks() {
+    const L = CM.lifting;
+    if (!L) return [];
+    const est = L.estimate();
+    const days = L.daysToMeet();
+    const s = L.session();
+    return [
+      `${days} days to USPA Nationals. Here's day 1 of the plan.`,
+      `${est.squat}/${est.bench}/${est.deadlift}. Road to ${L.goal().toLocaleString('en-US')} starts now.`,
+      s.rest ? 'Rest day on the road to 1,700. This is what recovery actually looks like.' : `Today: ${s.title.toLowerCase()}. Come lift with me.`,
+    ];
+  }
+  const TEMPLATES = [
+    (t) => `Nobody talks about this part of ${t}.`,
+    (t) => `I've been powerlifting for years. Here's what I wish I knew about ${t}.`,
+    (t) => `Stop doing ${t} the hard way.`,
+    (t) => `3 rules I follow for ${t}.`,
+    (t) => `The ${t} mistake I see every day at the gym.`,
+    (t) => `Watch me fix ${t} in one cue.`,
+    (t) => `If you've never watched a meet, ${t} is why it matters.`,
+  ];
 
   function render() {
     if (!root) return;
-    const pipeline = items.filter((i) => i.stage < 3).length;
-    const week = items.filter((i) => i.posted && Date.now() - i.posted < 7 * 864e5).length;
-    $('cmStats').innerHTML = [
-      ['In the pipeline', pipeline, 'Not posted yet'],
-      ['Posted this week', week, 'Last 7 days'],
-      ['Posting streak', streak(), 'days in a row'],
-      ['Total posted', items.filter((i) => i.stage === 3).length, 'All time'],
-    ]
-      .map(([k, v, n]) => `<article class="card stat"><h3>${k}</h3><p class="big num">${v}</p><p class="fine">${n}</p></article>`)
-      .join('');
+    const p = tk.profile || {};
+    const h = (tk.history || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const first = h[0];
+    const live = p.source === 'live' || p.source === 'api';
 
-    $('cmBoard').innerHTML = STAGES.map((name, s) => {
-      const list = items.filter((i) => i.stage === s);
-      return `<section class="col" aria-label="${name}">
-        <header class="col-h"><h3>${name}</h3><span class="fine num">${list.length}</span></header>
-        ${s === 0 ? `<form class="add" id="cmAdd"><label class="sr" for="cmNew">New idea</label><input id="cmNew" placeholder="New idea…" autocomplete="off" maxlength="140"><button class="btn" type="submit">Add</button></form>` : ''}
+    const src = $('ttSrc');
+    src.textContent = live ? 'Live' : 'Snapshot';
+    src.className = 'pill ' + (live ? 'is-on' : 'is-warn');
+    $('ttSrcNote').textContent = live
+      ? `Pulled from tiktok.com/@${HANDLE} ${new Date(p.fetchedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.${tk.apiConnected ? ' Per-video stats from TikTok’s API.' : ''}`
+      : `Last pulled ${dateShort(p.fetchedAt.slice(0, 10))} from your public profile. Run the Jarvis server to keep these live.`;
+    $('ttRefresh').hidden = !CM.server;
+    $('ttRefresh').disabled = refreshing;
+    $('ttRefresh').textContent = refreshing ? 'Refreshing…' : 'Refresh';
+    $('ttConnect').hidden = !(CM.server && tk.apiConfigured && !tk.apiConnected);
+    $('ttNote').textContent = note;
+    $('ttNote').hidden = !note;
+
+    const delta = (k) => (first && p[k] != null ? p[k] - first[k] : null);
+    const dl = (v) => (v == null ? '' : `${v >= 0 ? '+' : ''}${compact(v)} since ${dateShort(first.date)}`);
+    $('ttStats').innerHTML = [
+      ['Followers', compact(p.followers), dl(delta('followers'))],
+      ['Total likes', compact(p.likes), dl(delta('likes'))],
+      ['Following', compact(p.following), ''],
+      ['Videos', p.videos != null ? compact(p.videos) : '—', p.videos != null ? '' : 'Shows with the server running'],
+    ].map(([k, v, n]) => `<article class="card stat"><h3>${k}</h3><p class="big num">${v}</p><p class="fine num">${esc(n)}</p></article>`).join('');
+
+    CM.lineChart($('ttChart'), h.map((x) => ({ x: Date.parse(x.date + 'T12:00:00Z'), y: x.followers })), {
+      color: '#ff4f7b',
+      xFmt: (v) => new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      yFmt: (v) => compact(Math.round(v)),
+      empty: 'Follower history builds as Jarvis checks your profile.',
+    });
+    $('ttHistNote').textContent = `${h.length} check-in${h.length === 1 ? '' : 's'} so far. With the server running, Jarvis records one a day.`;
+
+    $('ttBio').textContent = p.bio || '';
+    const vids = (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0));
+    $('ttVideos').innerHTML = `<thead><tr><th>Video</th><th>Posted</th><th class="r">Views</th><th class="r">Likes</th><th class="r">Comments</th><th class="r">Engagement</th></tr></thead><tbody>${vids
+      .map((v) => {
+        const eng = v.views ? (((v.likes || 0) + (v.comments || 0) + (v.shares || 0) + (v.saves || 0)) / v.views) * 100 : null;
+        const title = v.url && /^https:\/\//.test(v.url) ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title)}</a>` : esc(v.title);
+        return `<tr><td>${title}</td><td class="num">${v.posted ? dateShort(v.posted) : '—'}</td><td class="r num">${compact(v.views)}</td><td class="r num">${compact(v.likes)}</td><td class="r num">${compact(v.comments)}</td><td class="r num">${eng == null ? '—' : eng.toFixed(1) + '%'}</td></tr>`;
+      })
+      .join('')}</tbody>`;
+    $('ttVidNote').textContent = tk.apiConnected
+      ? 'Your 20 most recent videos, from TikTok’s API.'
+      : 'From your video reviews. Connect TikTok’s API on the server to pull every video automatically.';
+
+    // Pipeline
+    const pipeline = st.items.filter((i) => i.stage < 3).length;
+    $('ttPipeN').textContent = `${pipeline} in the pipeline · ${st.items.filter((i) => i.stage === 3).length} posted`;
+    $('ttBoard').innerHTML = STAGES.map((name, s) => {
+      const list = st.items.filter((i) => i.stage === s);
+      return `<section class="col" aria-label="${name}"><header class="col-h"><h3>${name}</h3><span class="fine num">${list.length}</span></header>
+        ${s === 0 ? '<form class="add" id="ttAdd"><label class="sr" for="ttNew">New idea</label><input id="ttNew" placeholder="New idea…" autocomplete="off" maxlength="140"><button class="btn" type="submit">Add</button></form>' : ''}
         <ul class="cards">${
           list
             .map(
-              (i) => `<li class="idea">
-              <p>${CM.esc(i.title)}</p>
-              <div class="idea-f">
-                ${i.example ? '<span class="tag">Example</span>' : ''}
-                ${i.posted ? `<span class="fine num">${new Date(i.posted).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : ''}
-                <span class="spacer"></span>
-                ${s > 0 ? `<button class="icon" type="button" data-act="back" data-id="${i.id}" aria-label="Move back to ${STAGES[s - 1]}">←</button>` : ''}
-                ${s < 3 ? `<button class="icon" type="button" data-act="fwd" data-id="${i.id}" aria-label="Move to ${STAGES[s + 1]}">→</button>` : ''}
-                <button class="icon" type="button" data-act="del" data-id="${i.id}" aria-label="Delete">✕</button>
-              </div></li>`
+              (i) => `<li class="idea"><p>${esc(i.title)}</p>${i.hook ? `<p class="fine">${esc(i.hook)}</p>` : ''}
+              <div class="idea-f">${i.format ? `<span class="tag">${esc(i.format)}</span>` : ''}<span class="spacer"></span>
+              ${s > 0 ? `<button class="icon" type="button" data-act="back" data-id="${i.id}" aria-label="Move back to ${STAGES[s - 1]}">←</button>` : ''}
+              ${s < 3 ? `<button class="icon" type="button" data-act="fwd" data-id="${i.id}" aria-label="Move to ${STAGES[s + 1]}">→</button>` : ''}
+              <button class="icon" type="button" data-act="del" data-id="${i.id}" aria-label="Delete">✕</button></div></li>`
             )
             .join('') || '<li class="empty">Nothing here.</li>'
         }</ul></section>`;
     }).join('');
 
-    $('cmAdd').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const v = $('cmNew').value.trim();
-      if (!v) return;
-      items.push({ id: uid(), title: v, stage: 0, created: Date.now() });
-      save();
-      render();
-      $('cmNew').focus();
-    });
-
-    $('cmHooks').innerHTML = hooks.length
-      ? hooks.map((h, i) => `<li><span>${CM.esc(h)}</span><button class="btn small" type="button" data-hook="${i}">Add to ideas</button></li>`).join('')
-      : '<li class="empty">Type a topic and the writer drafts five opening lines.</li>';
+    $('ttHooks').innerHTML = hooks.length
+      ? hooks.map((x, i) => `<li><span>${esc(x)}</span><button class="btn small" type="button" data-hook="${i}">Add to ideas</button></li>`).join('')
+      : '<li class="empty">Pick a topic, or leave it blank for hooks from today’s training.</li>';
   }
 
   function onClick(e) {
-    const b = e.target.closest('button[data-act], button[data-hook]');
+    const b = e.target.closest('button');
     if (!b) return;
+    if (b.id === 'ttRefresh') return refresh(true);
+    if (b.id === 'ttConnect') {
+      window.location.href = '/api/tiktok/connect';
+      return;
+    }
     if (b.dataset.hook != null) {
-      items.push({ id: uid(), title: hooks[+b.dataset.hook], stage: 0, created: Date.now() });
+      st.items.push({ id: uid(), title: hooks[+b.dataset.hook], stage: 0, created: Date.now() });
       hooks.splice(+b.dataset.hook, 1);
-    } else {
-      const it = items.find((i) => i.id === b.dataset.id);
+    } else if (b.dataset.act) {
+      const it = st.items.find((i) => i.id === b.dataset.id);
       if (!it) return;
-      if (b.dataset.act === 'del') items = items.filter((i) => i !== it);
+      if (b.dataset.act === 'del') st.items = st.items.filter((i) => i !== it);
       if (b.dataset.act === 'fwd') it.stage = Math.min(3, it.stage + 1);
       if (b.dataset.act === 'back') it.stage = Math.max(0, it.stage - 1);
       if (it.stage === 3 && !it.posted) it.posted = Date.now();
-      if (it.stage < 3) delete it.posted;
-    }
+    } else return;
     save();
     render();
   }
 
-  CM.panels['content-machine'] = {
-    eyebrow: 'Dashboard · pipeline',
-    sub: 'Ideas in, posts out. Move each idea through the pipeline and keep the posting streak alive. Saved in this browser.',
-    status: () => `${items.filter((i) => i.stage < 3).length} in pipeline`,
-    summary: () => {
-      const by = STAGES.map((s, i) => `${items.filter((x) => x.stage === i).length} ${s.toLowerCase()}`).join(', ');
-      return `Content pipeline: ${by}. Posting streak ${streak()} days.`;
+  function onSubmit(e) {
+    e.preventDefault();
+    if (e.target.id === 'ttAdd') {
+      const v = $('ttNew').value.trim();
+      if (!v) return;
+      st.items.push({ id: uid(), title: v, stage: 0, created: Date.now() });
+      save();
+      render();
+      $('ttNew').focus();
+    } else if (e.target.id === 'ttHookForm') {
+      const t = $('ttTopic').value.trim();
+      const pool = t ? TEMPLATES.map((fn) => fn(t)) : liftingHooks();
+      hooks = pool.sort(() => Math.random() - 0.5).slice(0, 5);
+      render();
+    }
+  }
+
+  CM.tiktok = {
+    stats: () => tk.profile || {},
+    describe() {
+      const p = tk.profile || {};
+      const top = (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0))[0];
+      return `You have ${compact(p.followers)} followers and ${compact(p.likes)} total likes on TikTok${p.source === 'live' || p.source === 'api' ? '' : ', as of the last check'}.${top ? ` Your biggest video is ${top.title} with ${compact(top.views)} views.` : ''}`;
     },
+  };
+
+  CM.panels.content = {
+    eyebrow: `TikTok · @${HANDLE}`,
+    sub: 'Make powerlifting fly. Your TikTok numbers, your best videos, and the ideas you are filming next.',
+    status: () => `${compact((tk.profile || {}).followers)} followers`,
+    summary: () => `${CM.tiktok.describe()} ${st.items.filter((i) => i.stage < 3).length} content ideas in the pipeline.`,
     mount(el) {
       root = el;
       el.innerHTML = `
+      <div class="src-row">
+        <span class="pill" id="ttSrc"></span><span class="fine" id="ttSrcNote"></span>
+        <button class="btn small" type="button" id="ttRefresh">Refresh</button>
+        <button class="btn small primary" type="button" id="ttConnect">Connect TikTok for per-video stats</button>
+      </div>
+      <p class="fine down" id="ttNote" hidden></p>
       <div class="grid">
-        <div class="s12 stat-row four" id="cmStats"></div>
-        <div class="s12 board" id="cmBoard"></div>
+        <div class="s12 stat-row four" id="ttStats"></div>
+        <article class="card s8"><header class="card-h"><h3>Followers over time</h3><span class="fine" id="ttHistNote"></span></header>
+          <canvas class="chart" id="ttChart" style="height:220px"></canvas></article>
+        <article class="card s4"><header class="card-h"><h3>Profile</h3>
+          <a class="fine" href="https://www.tiktok.com/@${HANDLE}" target="_blank" rel="noopener">tiktok.com/@${HANDLE}</a></header>
+          <p class="prose" id="ttBio"></p>
+          <p class="fine">Mission: get people who have never watched a meet to find the sport compelling, then keep them with real education.</p></article>
+        <article class="card s12"><header class="card-h"><h3>Top videos</h3><span class="fine" id="ttVidNote"></span></header>
+          <div class="tbl-wrap"><table class="tbl" id="ttVideos"></table></div>
+          <p class="callout">Your biggest post (2.3M views) had no call to action. On the next one that takes off, pin a comment pointing to coaching and your @Thavages code.</p></article>
+        <div class="s12 card-h"><h3 class="section-h">Content pipeline</h3><span class="fine num" id="ttPipeN"></span></div>
+        <div class="s12 board" id="ttBoard"></div>
         <article class="card s12"><header class="card-h"><h3>Hook writer</h3></header>
-          <form class="row" id="cmHookForm">
-            <label class="sr" for="cmTopic">Topic</label>
-            <input id="cmTopic" class="grow" placeholder="Topic, for example: a trading bot" maxlength="80" autocomplete="off" value="a personal command center">
+          <form class="row" id="ttHookForm">
+            <label class="sr" for="ttTopic">Topic</label>
+            <input id="ttTopic" class="grow" placeholder="Topic, like bench lockout (leave blank for today’s training)" maxlength="80" autocomplete="off">
             <button class="btn primary" type="submit">Write hooks</button>
           </form>
-          <ul class="hooks" id="cmHooks"></ul></article>
+          <ul class="hooks" id="ttHooks"></ul></article>
       </div>`;
       el.addEventListener('click', onClick);
-      $('cmHookForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const t = $('cmTopic').value.trim() || 'this';
-        hooks = HOOKS.slice()
-          .sort(() => Math.random() - 0.5)
-          .slice(0, 5)
-          .map((fn) => fn(t));
-        render();
-      });
+      el.addEventListener('submit', onSubmit);
       render();
     },
     unmount() {
-      if (root) root.removeEventListener('click', onClick);
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('submit', onSubmit);
+      }
       root = null;
     },
+    resize: render,
   };
 })();
 </script>
 <script>
-/* Jarvis: a command console over every system in the world. Runs entirely in the page. */
+/*
+ * Jarvis: answers out loud. Known commands (today's session, logging a single or bodyweight,
+ * TikTok, BTC, trading, opening any system) run instantly in the page. Anything else goes to
+ * Claude: through the Jarvis server when it's running with an Anthropic key, or through
+ * claude.ai when the page is open there. With neither, Jarvis says what it can do.
+ */
 (function () {
   'use strict';
   const CM = window.CM;
   const f = CM.fmt;
   let root = null;
   const history = [];
+  let thinking = false;
+  let samplePromise = null;
 
-  function say(who, text) {
+  const owner = () => CM.config.owner;
+
+  function push(who, text) {
     history.push({ who, text, t: Date.now() });
     if (history.length > 80) history.shift();
     render();
@@ -2400,65 +3108,177 @@ input:focus { border-color: var(--accent); }
   function findProject(q) {
     q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
     if (!q) return null;
+    const words = q.split(/\s+/).filter((x) => x.length > 2);
     return (
-      CM.projects.find((p) => p.id !== 'jarvis' && (p.name.toLowerCase() === q || p.id === q)) ||
-      CM.projects.find((p) => p.id !== 'jarvis' && (p.name.toLowerCase().includes(q) || q.split(' ').some((w) => w.length > 2 && p.name.toLowerCase().includes(w))))
+      CM.projects.find((p) => p.id !== 'jarvis' && (p.name.toLowerCase() === q || p.id === q || (p.aliases || []).includes(q))) ||
+      CM.projects.find((p) => p.id !== 'jarvis' && words.some((x) => p.name.toLowerCase().includes(x) || (p.aliases || []).some((a) => a.includes(x))))
     );
   }
 
-  function answer(raw) {
-    const q = raw.trim();
+  function context() {
+    const now = new Date();
+    const lines = [
+      `Now: ${now.toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}.`,
+      'About the owner: Timaj Lester, 20-year-old competitive powerlifter (181 lb class), college student, TikTok creator @timajlester ("Make powerlifting fly"), training for USPA Nationals on the "Road to 1,700" program.',
+    ];
+    for (const p of CM.projects) {
+      const mod = CM.panels[p.id];
+      if (p.id !== 'jarvis' && mod && mod.summary) {
+        try {
+          lines.push(`${p.name}: ${mod.summary()}`);
+        } catch (e) {
+          /* skip a panel that can't summarize */
+        }
+      }
+    }
+    return lines.join('\n');
+  }
+
+  async function askClaude(question) {
+    const turns = history
+      .filter((m) => m.who === 'you' || m.who === 'jarvis')
+      .slice(-10)
+      .map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.text }));
+    // The question itself is already the last turn in history.
+    if (CM.server && CM.server.claude) {
+      const r = await fetch('/api/jarvis', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ context: context(), turns }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Jarvis server error');
+      return j.text;
+    }
+    if (!samplePromise) samplePromise = window.claude && window.claude.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+    const sample = await samplePromise;
+    if (!sample) return null;
+    const rules = `You are Jarvis, a personal assistant with a calm, dry, British butler manner. Address the user as "${owner()}". Your replies are read aloud, so answer in one to three short spoken sentences, with no lists, markdown or emoji. Use the live data below when it helps; never invent numbers that are not in it. If asked to do something you cannot do, say so briefly.\n\nLive data:\n${context()}`;
+    const fixed = turns[0] && turns[0].role === 'assistant' ? turns.slice(1) : turns;
+    try {
+      const { text } = await sample([{ role: 'user', content: rules }, ...fixed], { cache: false, modelTier: 'quick' });
+      return text;
+    } catch (e) {
+      if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) {
+        samplePromise = Promise.resolve(null);
+        return null;
+      }
+      if (e.code === 'rate_limited') return `I'm being asked too much at once, ${owner()}. Try again in a moment.`;
+      throw new Error(e.message || e.code);
+    }
+  }
+
+  /** Answer one message. Resolves with { text, open? }. Also records both sides in the console. */
+  async function ask(raw) {
+    const q = String(raw || '').trim();
+    if (!q) return { text: '' };
+    push('you', q);
     const l = q.toLowerCase();
-    const owner = CM.config.owner;
-    if (!q) return;
-    say('you', q);
-    if (/^(help|\?|commands)/.test(l)) {
-      return say('jarvis', 'Try: "status", "open trading bots", "btc", "speaking", "content", "time", "back", or "clear".');
+    const say = (text, open) => {
+      push('jarvis', text);
+      return { text, open };
+    };
+    const L = CM.lifting;
+
+    if (/^(help|\?|commands|what can you do)/.test(l)) {
+      return say('Ask me for a status report, today\'s workout, your TikTok numbers, or the BTC price. You can log a lift, like "log squat 520 at RPE 8", or your bodyweight. Say "open" and a name to go there.');
     }
     if (l === 'clear') {
       history.length = 0;
-      return render();
+      render();
+      return { text: '' };
     }
-    if (/^(back|exit|close|world)/.test(l)) {
-      say('jarvis', `Back to the world, ${owner}.`);
-      return setTimeout(() => CM.app.close(), 400);
+    if (/^(back|exit|close|go back|world)\b/.test(l)) {
+      setTimeout(() => CM.app.close(), 400);
+      return say(`Back to the world, ${owner()}.`);
     }
-    if (/time|date|day/.test(l) && l.length < 30) {
+    // Logging a top single: "log squat 520 at 8", "I hit 340 on bench rpe 9"
+    const lift = /\bsquat/.test(l) ? 'squat' : /\bbench/.test(l) ? 'bench' : /\bdead ?lift|\bdl\b/.test(l) ? 'deadlift' : null;
+    if (L && lift && /\b(log|hit|did|got|pulled|made|top single)\b/.test(l)) {
+      const nums = (l.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      const rpeM = l.match(/(?:rpe|at)\s*(\d+(?:\.\d+)?)/);
+      const rpe = rpeM && +rpeM[1] <= 10 ? +rpeM[1] : null;
+      const weight = nums.find((n) => n >= 45);
+      if (weight) return say(L.logSingle(lift, weight, rpe), null);
+    }
+    const bw = l.match(/(?:body ?weight|weighed(?: in)?|weigh(?:-| )?in|\bbw\b)\D{0,12}(\d{2,3}(?:\.\d+)?)/);
+    if (L && bw) return say(L.logBodyweight(+bw[1]));
+    if (L && /\b(today|workout|training|session|what am i (lifting|doing))\b/.test(l) && !/tiktok|post|film/.test(l)) {
+      return say(L.describeToday());
+    }
+    if (L && /\b(total|1,?700|estimate|maxes)\b/.test(l)) {
+      const e = L.estimate();
+      return say(`Your estimated total is ${e.total.toLocaleString('en-US')}: squat ${e.squat}, bench ${e.bench}, deadlift ${e.deadlift}. That leaves ${Math.max(0, L.goal() - e.total)} pounds to ${L.goal().toLocaleString('en-US')}.`);
+    }
+    if (L && /\b(nationals|meet|how long until|days (left|until|to))\b/.test(l)) {
+      return say(`${L.daysToMeet()} days until USPA Nationals, ${owner()}.`);
+    }
+    if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
+      return say(CM.tiktok.describe());
+    }
+    if (/\b(btc|bitcoin)\b/.test(l) && !/^open/.test(l) && CM.panels['btc-15m']) return say(CM.panels['btc-15m'].summary());
+    if (/\b(trading|bot|paper)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) return say(CM.panels['trading-bots'].summary());
+    if (/\b(time|date|what day)\b/.test(l) && l.length < 30) {
       const d = new Date();
-      return say('jarvis', `It's ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} on ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
+      return say(`It's ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} on ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
     }
-    if (/status|report|everything|how are we|summary/.test(l)) {
-      const lines = CM.projects
-        .filter((p) => p.id !== 'jarvis' && CM.panels[p.id] && CM.panels[p.id].summary)
-        .map((p) => `${p.name}: ${CM.panels[p.id].summary()}`);
-      return say('jarvis', `Here's where things stand, ${owner}.\n` + lines.join('\n'));
+    if (/\b(status|report|everything|how are we|summary|brief me|briefing)\b/.test(l)) {
+      const parts = [CM.app.greeting()];
+      if (L) parts.push(L.describeToday());
+      if (CM.tiktok) parts.push(CM.tiktok.describe());
+      if (CM.btc && CM.btc.price) parts.push(`Bitcoin is at ${f.usd0(CM.btc.price)}.`);
+      return say(parts.join(' '));
     }
-    const open = l.match(/^(open|show|go to|launch)\s+(.+)/);
-    const target = findProject(open ? open[2] : l);
-    if (target) {
-      const panel = CM.panels[target.id];
-      if (!open && panel && panel.summary) return say('jarvis', panel.summary() + ` Say "open ${target.name.toLowerCase()}" to go there.`);
-      say('jarvis', `Opening ${target.name}.`);
-      return setTimeout(() => CM.app.open(target.id), 350);
+    const open = l.match(/^(?:jarvis,?\s*)?(open|show|go to|launch|take me to)\s+(.+)/);
+    if (open) {
+      const target = findProject(open[2]);
+      if (target) {
+        setTimeout(() => CM.app.open(target.id), 450);
+        return say(`Opening ${target.name}.`, target.id);
+      }
     }
-    if (/^(hi|hello|hey|yo|good (morning|evening|afternoon))/.test(l)) return say('jarvis', CM.app.greeting());
-    if (/thank/.test(l)) return say('jarvis', `Anytime, ${owner}.`);
-    say('jarvis', `I don't have a command for that yet. Type "help" to see what I can do.`);
+    if (/^(hi|hello|hey|yo|good (morning|evening|afternoon)|jarvis\??$)/.test(l)) return say(CM.app.greeting());
+    if (/thank/.test(l)) return say(`Anytime, ${owner()}.`);
+
+    thinking = true;
+    render();
+    try {
+      const text = await askClaude(q);
+      thinking = false;
+      if (text) return say(text);
+      return say('I don\'t have a command for that yet. Run the Jarvis server with an Anthropic key, or open me on claude.ai, and I can answer anything. Say "help" to hear what I can do now.');
+    } catch (e) {
+      thinking = false;
+      return say(`I couldn't reach Claude just now: ${e.message}.`);
+    }
   }
 
   function render() {
     if (!root) return;
     const log = root.querySelector('#jvLog');
-    log.innerHTML = history
-      .map((m) => `<li class="msg ${m.who}"><span class="who">${m.who === 'you' ? 'You' : 'Jarvis'} · <time class="num">${f.hm(m.t)}</time></span><p>${CM.esc(m.text).replace(/\n/g, '<br>')}</p></li>`)
-      .join('');
+    log.innerHTML =
+      history
+        .map((m) => `<li class="msg ${m.who}"><span class="who">${m.who === 'you' ? 'You' : 'Jarvis'} · <time class="num">${f.hm(m.t)}</time></span><p>${CM.esc(m.text).replace(/\n/g, '<br>')}</p></li>`)
+        .join('') + (thinking ? '<li class="msg jarvis"><span class="who">Jarvis</span><p class="fine">Thinking…</p></li>' : '');
     log.scrollTop = log.scrollHeight;
+    const v = root.querySelector('#jvVoice');
+    if (v) {
+      v.setAttribute('aria-pressed', String(CM.voice.enabled));
+      v.textContent = CM.voice.enabled ? 'Voice on' : 'Voice off';
+    }
   }
+
+  async function handle(text) {
+    const r = await ask(text);
+    if (r.text) CM.voice.speak(r.text);
+  }
+
+  CM.jarvis = { ask, context };
 
   CM.panels.jarvis = {
     eyebrow: 'Assistant',
-    sub: 'Ask for a status report, open any system, or check the time. Everything runs inside this page.',
-    status: () => 'online',
+    sub: 'Talk or type. Jarvis knows your training, your TikTok, your bots and the BTC rounds, and answers out loud.',
+    status: () => (CM.voice && CM.voice.enabled ? 'voice on' : 'online'),
     mount(el) {
       root = el;
       el.innerHTML = `
@@ -2466,12 +3286,14 @@ input:focus { border-color: var(--accent); }
         <article class="card s12 console">
           <ol class="msgs" id="jvLog" aria-live="polite"></ol>
           <div class="chips" role="group" aria-label="Suggestions">
-            ${['status', 'btc', 'open trading bots', 'open speaking', 'time', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+            ${['status', "what's today's workout", 'how many followers', 'days to nationals', 'btc', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
           </div>
           <form class="row" id="jvForm">
+            ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}
             <label class="sr" for="jvInput">Message Jarvis</label>
-            <input id="jvInput" class="grow" placeholder="Ask Jarvis…" autocomplete="off" maxlength="200">
+            <input id="jvInput" class="grow" placeholder="Ask Jarvis… (try “log squat 520 at RPE 8”)" autocomplete="off" maxlength="300">
             <button class="btn primary" type="submit">Send</button>
+            <button class="btn" type="button" id="jvVoice" aria-pressed="true"></button>
           </form>
         </article>
       </div>`;
@@ -2480,10 +3302,29 @@ input:focus { border-color: var(--accent); }
         const inp = el.querySelector('#jvInput');
         const v = inp.value;
         inp.value = '';
-        answer(v);
+        handle(v);
       });
-      el.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => answer(b.dataset.say)));
-      if (!history.length) say('jarvis', `${CM.app.greeting()} Ask for "status" to hear how everything is running.`);
+      el.querySelector('#jvVoice').addEventListener('click', () => {
+        CM.voice.setEnabled(!CM.voice.enabled);
+        render();
+      });
+      const mic = el.querySelector('#jvMic');
+      if (mic) {
+        mic.addEventListener('click', async () => {
+          const inp = el.querySelector('#jvInput');
+          mic.setAttribute('aria-pressed', 'true');
+          try {
+            const said = await CM.voice.listen((partial) => (inp.value = partial));
+            inp.value = '';
+            if (said) handle(said);
+          } catch (e) {
+            push('jarvis', e.message);
+          }
+          mic.setAttribute('aria-pressed', 'false');
+        });
+      }
+      el.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => handle(b.dataset.say)));
+      if (!history.length) push('jarvis', `${CM.app.greeting()} Ask for a status report, or tell me what you lifted.`);
       render();
       setTimeout(() => {
         const inp = el.querySelector('#jvInput');
@@ -2497,7 +3338,7 @@ input:focus { border-color: var(--accent); }
 })();
 </script>
 <script>
-/* Wiring: greeting, intro → world, dashboards over the world, keyboard and #hash routing. */
+/* Wiring: greeting, intro → world, voice, dashboards over the world, keyboard and #hash routing. */
 (function () {
   'use strict';
   const CM = window.CM;
@@ -2505,11 +3346,11 @@ input:focus { border-color: var(--accent); }
   /* Edit these to make the world yours. pos is [x, z] on the ground; the core sits at z = -40. */
   CM.config = { owner: 'sir' };
   CM.projects = [
-    { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff' },
-    { id: 'speaking', name: 'Speaking', pos: [-16, -33], color: '#ff9db8' },
-    { id: 'content-machine', name: 'Content Machine', pos: [-3.5, -28], color: '#ffd98f' },
-    { id: 'trading-bots', name: 'Trading Bots', pos: [5.5, -24], color: '#43d99a' },
-    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8' },
+    { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
+    { id: 'lifting', name: 'Lifting', pos: [-3.5, -28], color: '#ffc24a', aliases: ['training', 'program', 'road to 1700', 'powerlifting', 'gym'] },
+    { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
+    { id: 'trading-bots', name: 'Trading Bots', pos: [5.5, -24], color: '#43d99a', aliases: ['trader', 'paper trading'] },
+    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -2517,6 +3358,7 @@ input:focus { border-color: var(--accent); }
   let glOk = false;
   let greetTimer = 0;
   let inWorld = false;
+  let spokeGreeting = false;
 
   function greeting(now = new Date()) {
     const h = now.getHours();
@@ -2527,6 +3369,20 @@ input:focus { border-color: var(--accent); }
     if (h < 12) return `Good morning, ${o}. Everything is running.`;
     if (h < 17) return `Good afternoon, ${o}. Back at it.`;
     return `Good evening, ${o}. Still building, I see.`;
+  }
+
+  /* The spoken welcome: greeting plus today's training. Needs a click or key press first (browser rule). */
+  function speakWelcome() {
+    if (spokeGreeting) return;
+    spokeGreeting = true;
+    const L = CM.lifting;
+    let line = greeting();
+    if (L) {
+      const s = L.session();
+      line += s.rest ? ` Rest day today. ${L.daysToMeet()} days to Nationals.` : ` Today is ${s.label.replace(' · ', ', ')}: ${s.title}. ${L.daysToMeet()} days to Nationals.`;
+    }
+    CM.voice.speak(line);
+    caption(line);
   }
 
   function typeGreeting() {
@@ -2545,6 +3401,7 @@ input:focus { border-color: var(--accent); }
 
   function onLeave() {
     $('intro').classList.add('is-leaving');
+    speakWelcome();
   }
 
   function onWorld() {
@@ -2553,9 +3410,56 @@ input:focus { border-color: var(--accent); }
     $('intro').hidden = true;
     $('dock').hidden = false;
     $('hint').hidden = false;
+    $('talk').hidden = false;
     document.body.classList.add('in-world');
   }
 
+  /* ---------- captions + talk button ---------- */
+  let capTimer = 0;
+  function caption(text, who) {
+    const el = $('caption');
+    if (!text) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = `<span class="who">${who === 'you' ? 'You' : 'Jarvis'}</span>${CM.esc(text)}`;
+    clearTimeout(capTimer);
+    capTimer = setTimeout(() => (el.hidden = true), Math.min(14000, 3000 + text.length * 55));
+  }
+
+  async function talk() {
+    if (!CM.voice.canListen) return go('jarvis');
+    const btn = $('talkBtn');
+    btn.setAttribute('aria-pressed', 'true');
+    caption('Listening…', 'you');
+    try {
+      const said = await CM.voice.listen((partial) => partial && caption(partial, 'you'));
+      if (!said) {
+        caption('');
+        return;
+      }
+      caption(said, 'you');
+      const r = await CM.jarvis.ask(said);
+      if (r.text) {
+        caption(r.text);
+        CM.voice.speak(r.text);
+      }
+    } catch (e) {
+      caption(e.message);
+    } finally {
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  function syncVoiceBtn() {
+    const b = $('voiceBtn');
+    b.setAttribute('aria-pressed', String(CM.voice.enabled));
+    b.title = CM.voice.enabled ? 'Jarvis speaks replies. Click to mute.' : 'Jarvis is muted. Click to unmute.';
+    b.querySelector('span').textContent = CM.voice.enabled ? 'Voice on' : 'Muted';
+  }
+
+  /* ---------- dock + meta ---------- */
   function buildDock() {
     $('dock').innerHTML = CM.projects
       .map((p) => `<button type="button" class="dock-btn" data-id="${p.id}" style="--c:${p.color}"><i aria-hidden="true"></i><span>${CM.esc(p.name)}</span><small class="num"></small></button>`)
@@ -2570,7 +3474,12 @@ input:focus { border-color: var(--accent); }
   function refreshMeta() {
     for (const p of CM.projects) {
       const mod = CM.panels[p.id];
-      const meta = mod && mod.status ? mod.status() : '';
+      let meta = '';
+      try {
+        meta = mod && mod.status ? mod.status() : '';
+      } catch (e) {
+        meta = '';
+      }
       if (glOk) CM.scene.setMeta(p.id, meta);
       const small = $('dock').querySelector(`[data-id="${p.id}"] small`);
       if (small && small.textContent !== meta) small.textContent = meta;
@@ -2579,6 +3488,7 @@ input:focus { border-color: var(--accent); }
     $('clock').textContent = d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ' + CM.fmt.hm(d);
   }
 
+  /* ---------- dashboards ---------- */
   function setHash(id) {
     try {
       history.replaceState(null, '', id ? '#' + id : location.pathname + location.search);
@@ -2665,10 +3575,23 @@ input:focus { border-color: var(--accent); }
     setInterval(refreshMeta, 1000);
 
     $('enterBtn').addEventListener('click', () => (glOk ? CM.scene.enter() : onWorld()));
-    $('skipBtn').addEventListener('click', () => (glOk ? CM.scene.skipIntro() : onWorld()));
+    $('skipBtn').addEventListener('click', () => {
+      if (glOk) CM.scene.skipIntro();
+      else onWorld();
+      speakWelcome();
+    });
     $('backBtn').addEventListener('click', close);
+    $('talkBtn').addEventListener('click', talk);
+    $('talkBtn').title = CM.voice.canListen ? 'Talk to Jarvis' : 'Open Jarvis (this browser can’t take voice input, so type)';
+    $('voiceBtn').addEventListener('click', () => {
+      CM.voice.setEnabled(!CM.voice.enabled);
+      syncVoiceBtn();
+    });
+    $('voiceBtn').hidden = !CM.voice.canSpeak;
+    syncVoiceBtn();
 
     document.addEventListener('keydown', (e) => {
+      const typing = e.target.closest && e.target.closest('input, textarea, select');
       if (e.key === 'Escape') {
         if (current) close();
         else if (glOk && CM.scene.mode() === 'intro') CM.scene.enter();
@@ -2676,7 +3599,10 @@ input:focus { border-color: var(--accent); }
       }
       if (e.key === 'Enter' && !current && glOk && CM.scene.mode() === 'intro' && !e.target.closest('button')) {
         CM.scene.enter();
+        return;
       }
+      // Hold-free shortcut: press J in the world to talk to Jarvis.
+      if (!typing && !current && inWorld && (e.key === 'j' || e.key === 'J') && !e.metaKey && !e.ctrlKey) talk();
     });
 
     let rt = 0;
