@@ -1,0 +1,2698 @@
+<title>Content Machine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A personal command center: a particle world where every project stands in its own beam of light.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one full-bleed WebGL world; HUD pinned to the corners; dashboards rise over it as a full-height sheet.
+   Single deliberate dark look, so there is no light theme. */
+:root {
+  --void: #050506;
+  --ink: #ece8df;
+  --dim: #8b8a85;
+  --faint: #5d5c57;
+  --line: rgba(236, 232, 223, 0.1);
+  --line-2: rgba(236, 232, 223, 0.2);
+  --sheet: #09090b;
+  --card: #111113;
+  --core: #ffd98f;
+  --up: #43d99a;
+  --down: #ff6161;
+  --warn: #ffb03b;
+  --accent: #ffd98f;
+  --f-ui: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--ink);
+  font: 14px/1.5 var(--f-ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--core); outline-offset: 2px; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- world + HUD ---------- */
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.node-label {
+  position: absolute; left: 0; top: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 4px 8px; border: 0; background: none; cursor: pointer; pointer-events: auto;
+  white-space: nowrap; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+.nl-name { font-size: 12px; font-weight: 500; color: var(--ink); letter-spacing: 0.01em; }
+.nl-meta { font: 10px var(--f-mono); color: var(--dim); }
+.node-label.is-hover .nl-name, .node-label:focus-visible .nl-name { color: var(--c); }
+.node-label::after { content: ''; width: 1px; height: 10px; background: linear-gradient(var(--c), transparent); margin-top: 3px; opacity: 0.8; }
+
+.hud-top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) var(--gutter-r) 0 var(--gutter-l);
+  font: 11px var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim);
+  pointer-events: none;
+}
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--core); box-shadow: 0 0 10px var(--core); }
+
+.intro {
+  position: fixed; left: 0; right: 0; bottom: 14vh; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+  text-align: center; transition: opacity 0.8s ease;
+}
+.intro.is-leaving { opacity: 0; pointer-events: none; }
+.greet { margin: 0; min-height: 1.5em; font-size: clamp(15px, 2vw, 19px); color: #b9b6ae; letter-spacing: 0.01em; }
+.skip {
+  position: fixed; right: var(--gutter-r); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: none; border: 0; color: var(--faint); font: 11px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+}
+.skip:hover { color: var(--ink); }
+kbd { font: 10px var(--f-mono); border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; margin-left: 6px; color: var(--dim); }
+
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+  padding: 0 var(--gutter-r) calc(16px + env(safe-area-inset-bottom, 0px)) var(--gutter-l);
+  animation: rise 0.8s ease both;
+}
+.dock-btn {
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: rgba(9, 9, 11, 0.62);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; font-size: 12px; white-space: nowrap; flex: none;
+}
+.dock-btn i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.dock-btn small { color: var(--dim); font-size: 10px; }
+.dock-btn:hover { border-color: var(--c); }
+.hint {
+  position: fixed; left: var(--gutter-l); top: calc(40px + env(safe-area-inset-top, 0px)); z-index: 5; margin: 0;
+  font: 10px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+  animation: rise 0.8s 0.2s ease both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sheet-open .labels, .sheet-open .dock, .sheet-open .hint, .sheet-open .hud-top { visibility: hidden; }
+.in-world .skip { display: none; }
+.no-gl #gl { display: none; }
+.no-gl { background: radial-gradient(ellipse 60% 18% at 50% 52%, rgba(255, 217, 143, 0.35), transparent 70%), var(--void); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+  border: 1px solid var(--line-2); border-radius: 999px; background: transparent; cursor: pointer;
+  font-size: 13px; white-space: nowrap; transition: background 0.15s, border-color 0.15s;
+}
+.btn:hover { background: rgba(236, 232, 223, 0.06); border-color: rgba(236, 232, 223, 0.35); }
+.btn.primary { background: var(--ink); color: var(--void); border-color: var(--ink); font-weight: 500; }
+.btn.primary:hover { background: #fff; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.small { padding: 4px 10px; font-size: 12px; }
+.link { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link.danger { color: var(--down); }
+.icon { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; color: var(--dim); }
+.icon:hover { color: var(--ink); border-color: var(--line-2); }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 11px; font: 12px var(--f-mono); cursor: pointer; color: var(--dim); }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--void); }
+input:not([type]), input[type='text'] {
+  min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; outline: none;
+}
+input:focus { border-color: var(--accent); }
+
+/* ---------- dashboard sheet ---------- */
+.sheet {
+  position: fixed; inset: 0; z-index: 10; background: var(--sheet);
+  opacity: 0; transform: translateY(14px); transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.sheet.is-open { opacity: 1; transform: none; }
+.sheet-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-inner {
+  max-width: 1200px; margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) var(--gutter-r) calc(64px + env(safe-area-inset-bottom, 0px)) var(--gutter-l);
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.sheet-head > div { min-width: 0; flex: 1 1 420px; }
+.eyebrow {
+  margin: 0 0 6px; font: 11px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim);
+  display: flex; align-items: center; gap: 8px;
+}
+.sheet-head .eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.sheet-head h1 { margin: 0; font-size: clamp(26px, 3.4vw, 36px); font-weight: 500; letter-spacing: -0.015em; text-wrap: balance; }
+.sub { margin: 6px 0 0; color: var(--dim); max-width: 68ch; }
+.back { border-color: var(--line-2); }
+.back .k { font: 10px var(--f-mono); color: var(--dim); }
+
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; }
+.s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+@media (max-width: 980px) {
+  .s3 { grid-column: span 6; }
+  .s4, .s5, .s6, .s7, .s8 { grid-column: span 12; }
+}
+@media (max-width: 520px) { .s3 { grid-column: span 12; } }
+
+.card { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.card h3, .col-h h3 { margin: 0 0 10px; font: 500 10.5px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.card-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-h h3 { margin: 0; }
+.big { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.mid { margin: 0 0 4px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.fine { margin: 4px 0 0; font-size: 12px; color: var(--dim); }
+.prose { margin: 0; color: #c4c1b9; max-width: 70ch; }
+.empty { color: var(--faint); font-size: 13px; margin: 6px 0; list-style: none; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.row .grow { flex: 1 1 220px; }
+.spacer { flex: 1; }
+.pills { display: flex; gap: 6px; }
+.pill {
+  display: inline-block; font: 500 10px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--dim);
+}
+.pill.is-on { color: var(--up); border-color: rgba(67, 217, 154, 0.45); background: rgba(67, 217, 154, 0.08); }
+.pill.is-warn { color: var(--warn); border-color: rgba(255, 176, 59, 0.45); background: rgba(255, 176, 59, 0.07); }
+.tag { font: 10px var(--f-mono); padding: 2px 6px; border-radius: 4px; background: rgba(236, 232, 223, 0.07); color: var(--dim); }
+.tag.up { background: rgba(67, 217, 154, 0.1); }
+.tag.down { background: rgba(255, 97, 97, 0.1); }
+.confirm { margin: 12px 0 0; font-size: 13px; color: var(--dim); display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+
+.kv { margin: 0; display: grid; gap: 7px; }
+.kv > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.kv > div:last-child { border-bottom: 0; }
+.kv dt { color: var(--dim); font-size: 13px; }
+.kv dd { margin: 0; font-size: 13px; }
+
+.gate { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gate li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; font-size: 13px; color: var(--dim); align-items: baseline; }
+.gate li.pass { color: var(--ink); }
+.gate .tick { color: var(--faint); }
+.gate li.pass .tick { color: var(--up); }
+.gate .num { font-size: 12px; }
+
+.chart { display: block; width: 100%; }
+.tbl-wrap { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font: 500 10px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); padding: 0 8px 8px 0; }
+.tbl td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+.tbl td:nth-child(2) { white-space: normal; }
+.tbl .r { text-align: right; padding-right: 0; }
+.tbl small { color: var(--dim); font-size: 11px; }
+
+.thoughts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.thoughts li { display: grid; grid-template-columns: auto 1fr; gap: 10px; font-size: 13px; color: #c4c1b9; }
+.thoughts time { color: var(--faint); font-size: 11px; padding-top: 2px; }
+
+/* BTC recorder */
+.src-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.src-row .fine { margin: 0; flex: 1 1 260px; }
+.bar { height: 3px; background: rgba(236, 232, 223, 0.08); border-radius: 2px; overflow: hidden; margin: 8px 0 2px; }
+.bar i { display: block; height: 100%; background: var(--warn); }
+.strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.chip {
+  flex: none; display: inline-flex; gap: 6px; align-items: center; padding: 5px 10px; border-radius: 999px;
+  font-size: 11.5px; border: 1px solid var(--line); background: var(--card);
+}
+.chip.up b { color: var(--up); } .chip.down b { color: var(--down); }
+.chip .num { color: var(--dim); }
+.legend { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; color: var(--dim); }
+.sw { display: inline-block; width: 14px; height: 2px; background: var(--c); margin-left: 4px; }
+.sw.dash { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.heat { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+@media (max-width: 520px) { .heat { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.cell { position: relative; border-radius: 4px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.cell span { font-size: 9px; color: rgba(255, 255, 255, 0.7); }
+.cell b { font-size: 10.5px; font-weight: 500; color: #fff; }
+.cell i { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 9px; color: #fff; }
+.log {
+  margin: 0; height: 300px; overflow: auto; padding: 10px 12px; border-radius: 6px; background: #060607; border: 1px solid var(--line);
+  font: 11.5px/1.65 var(--f-mono); color: #cfcbc2; white-space: pre;
+}
+
+/* Speaking */
+.stat-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.stat-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 980px) { .stat-row, .stat-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.drill-prompt { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.3; margin: 2px 0 0; text-wrap: balance; max-width: 34ch; }
+.drill-prompt.small { font-size: 16px; color: #c4c1b9; max-width: none; }
+.drill-live { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-top: 16px; }
+.timer { font-size: 48px; margin: 0; letter-spacing: -0.02em; }
+.timer.low { color: var(--down); }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; counter-reset: s; }
+.steps li { counter-increment: s; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--dim); }
+.steps li::before { content: counter(s) ' '; font-family: var(--f-mono); color: var(--accent); }
+.scores { display: grid; gap: 8px; margin-top: 14px; }
+.score-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+
+/* Content Machine */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.col { min-width: 0; background: rgba(17, 17, 19, 0.6); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.col-h { display: flex; justify-content: space-between; align-items: baseline; }
+.add { display: flex; gap: 6px; margin-bottom: 10px; }
+.add input { flex: 1; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.idea { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.idea p { margin: 0 0 8px; font-size: 13.5px; overflow-wrap: anywhere; }
+.idea-f { display: flex; align-items: center; gap: 6px; }
+.idea-f .fine { margin: 0; }
+.hooks { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.hooks li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.hooks li span { min-width: 0; }
+.hooks li.empty { border: 0; padding: 0; }
+
+/* Jarvis */
+.console { display: flex; flex-direction: column; }
+.msgs { list-style: none; margin: 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 14px; height: min(52vh, 480px); overflow-y: auto; }
+.msg { max-width: 78ch; }
+.msg .who { font: 10px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+.msg p { margin: 3px 0 0; color: #d8d5cd; }
+.msg.you { align-self: flex-end; text-align: right; }
+.msg.you p { color: var(--ink); }
+.msg.jarvis p { border-left: 2px solid var(--accent); padding-left: 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+.chip-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 12px var(--f-mono); cursor: pointer; }
+.chip-btn:hover { color: var(--ink); border-color: var(--line-2); }
+
+@media (max-width: 640px) {
+  .hint { display: none; }
+  .dock { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .dock-btn small, .nl-meta { display: none; }
+  .big { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .intro { transition: none; }
+  .dock, .hint { animation: none; }
+}
+</style>
+<canvas id="gl" aria-label="Particle world. Each figure is a project; click one to open it."></canvas>
+<div id="labels" class="labels"></div>
+
+<header class="hud-top">
+  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Content Machine</div>
+  <div class="clock num" id="clock"></div>
+</header>
+
+<section id="intro" class="intro">
+  <p class="greet" id="greet" aria-live="polite"></p>
+  <button class="btn" id="enterBtn" type="button" hidden>Enter the world <kbd>Enter</kbd></button>
+</section>
+<button class="skip" id="skipBtn" type="button">Skip intro</button>
+
+<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it</p>
+<nav class="dock" id="dock" aria-label="Projects" hidden></nav>
+
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-scroll">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow" id="sheetEyebrow">Dashboard</p>
+          <h1 id="sheetTitle"></h1>
+          <p class="sub" id="sheetSub"></p>
+        </div>
+        <button class="btn back" id="backBtn" type="button">Back to the world <span class="k">Esc</span></button>
+      </div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Shared helpers: storage, formatting, math, and a small canvas line chart. */
+(function () {
+  'use strict';
+  const CM = (window.CM = window.CM || {});
+  CM.panels = CM.panels || {};
+
+  CM.store = {
+    get(key, fallback) {
+      try {
+        const raw = localStorage.getItem('cm:' + key);
+        return raw == null ? fallback : JSON.parse(raw);
+      } catch (e) {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem('cm:' + key, JSON.stringify(value));
+      } catch (e) {
+        /* storage unavailable: keep running in memory */
+      }
+    },
+  };
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+  CM.fmt = {
+    pad,
+    usd: (n) => (n < 0 ? '-$' : '$') + nf2.format(Math.abs(n)),
+    usd0: (n) => (n < 0 ? '-$' : '$') + nf0.format(Math.abs(n)),
+    signed: (n) => (n >= 0 ? '+$' : '-$') + nf2.format(Math.abs(n)),
+    pct: (n, d = 1) => (n >= 0 ? '+' : '') + (n * 100).toFixed(d) + '%',
+    hm: (ts) => {
+      const d = new Date(ts);
+      return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    },
+    hms: (ts) => {
+      const d = new Date(ts);
+      return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    },
+    mmss: (s) => {
+      s = Math.max(0, Math.round(s));
+      return Math.floor(s / 60) + ':' + pad(s % 60);
+    },
+    dur: (s) => {
+      s = Math.max(0, Math.round(s));
+      return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + pad(s % 60) + 's';
+    },
+  };
+
+  CM.esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  CM.clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+  CM.gauss = () => {
+    let u = 0;
+    let v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  function erf(x) {
+    const s = Math.sign(x);
+    x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  }
+  CM.normCdf = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
+
+  CM.hexA = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+
+  /** Size a canvas to its CSS box at device pixel ratio and return a ready context. */
+  CM.canvas = (cv) => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect();
+    const w = Math.max(1, r.width);
+    const h = Math.max(1, r.height);
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  };
+
+  const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+  const UI = '"Instrument Sans", "Helvetica Neue", Arial, sans-serif';
+  CM.FONTS = { MONO, UI };
+
+  /**
+   * Area line chart. pts: [{x, y}]. Options: color, yFmt, xFmt, xMin, xMax, yMin, yMax,
+   * ref (horizontal reference value), refFrom (x where ref starts), refColor, refLabel,
+   * shade ([x0, x1] highlighted band), empty (message when fewer than two points).
+   */
+  CM.lineChart = (cv, pts, o = {}) => {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    const color = o.color || '#5fe0c8';
+    if (!pts || pts.length < 2) {
+      ctx.fillStyle = '#8b8a85';
+      ctx.font = '13px ' + UI;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(o.empty || 'No data yet', w / 2, h / 2);
+      return;
+    }
+    const padL = 6;
+    const padR = o.yFmt ? 70 : 8;
+    const padT = 10;
+    const padB = o.xFmt ? 24 : 8;
+    const x0 = o.xMin != null ? o.xMin : pts[0].x;
+    const x1 = o.xMax != null ? o.xMax : pts[pts.length - 1].x;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of pts) {
+      if (p.y < y0) y0 = p.y;
+      if (p.y > y1) y1 = p.y;
+    }
+    if (o.ref != null) {
+      y0 = Math.min(y0, o.ref);
+      y1 = Math.max(y1, o.ref);
+    }
+    if (y1 - y0 < 1e-9) {
+      y0 -= 1;
+      y1 += 1;
+    }
+    const pad = (y1 - y0) * 0.14;
+    y0 = o.yMin != null ? o.yMin : y0 - pad;
+    y1 = o.yMax != null ? o.yMax : y1 + pad;
+    const X = (x) => padL + ((x - x0) / (x1 - x0 || 1)) * (w - padL - padR);
+    const Y = (y) => padT + (1 - (y - y0) / (y1 - y0)) * (h - padT - padB);
+
+    ctx.font = '10px ' + MONO;
+    ctx.lineWidth = 1;
+    if (o.shade) {
+      const a = Math.max(padL, X(o.shade[0]));
+      const b = Math.min(w - padR, X(o.shade[1]));
+      ctx.fillStyle = 'rgba(255,176,59,0.045)';
+      ctx.fillRect(a, padT, b - a, h - padT - padB);
+    }
+    const ticks = o.yTicks || 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = y0 + ((y1 - y0) * i) / ticks;
+      const yy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = 'rgba(236,232,223,0.07)';
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(w - padR, yy);
+      ctx.stroke();
+      if (o.yFmt) {
+        ctx.fillStyle = '#6f6e69';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(o.yFmt(v), w - padR + 8, yy);
+      }
+    }
+    if (o.xFmt) {
+      ctx.fillStyle = '#6f6e69';
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'center';
+      for (let i = 0; i <= 3; i++) {
+        const v = x0 + ((x1 - x0) * i) / 3;
+        const xx = CM.clamp(X(v), padL + 18, w - padR - 18);
+        ctx.fillText(o.xFmt(v), xx, h - 6);
+      }
+    }
+
+    const path = () => {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const xx = X(pts[i].x);
+        const yy = Y(pts[i].y);
+        if (i) ctx.lineTo(xx, yy);
+        else ctx.moveTo(xx, yy);
+      }
+    };
+    const g = ctx.createLinearGradient(0, padT, 0, h - padB);
+    g.addColorStop(0, CM.hexA(color, 0.26));
+    g.addColorStop(1, CM.hexA(color, 0));
+    path();
+    ctx.lineTo(X(pts[pts.length - 1].x), h - padB);
+    ctx.lineTo(X(pts[0].x), h - padB);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    path();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (o.ref != null) {
+      const rc = o.refColor || '#ffb03b';
+      const yy = Math.round(Y(o.ref)) + 0.5;
+      ctx.strokeStyle = rc;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(o.refFrom != null ? Math.max(padL, X(o.refFrom)) : padL, yy);
+      ctx.lineTo(w - padR, yy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (o.refLabel && o.yFmt) {
+        const txt = o.refLabel;
+        ctx.font = '600 10px ' + MONO;
+        const tw = ctx.measureText(txt).width + 10;
+        ctx.fillStyle = rc;
+        ctx.fillRect(w - padR + 2, yy - 8, tw, 16);
+        ctx.fillStyle = '#0b0b0d';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, w - padR + 7, yy);
+      }
+    }
+    const L = pts[pts.length - 1];
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(X(L.x), Y(L.y), 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+})();
+</script>
+<script>
+/*
+ * The 3D side: a particle vortex that collapses into a greeting orb, then a particle
+ * landscape with a glowing core where every project stands as a figure in a beam of light.
+ */
+(function () {
+  'use strict';
+  const CM = (window.CM = window.CM || {});
+  const S = (CM.scene = {});
+  if (!window.THREE) {
+    S.init = () => false;
+    return;
+  }
+  const T = window.THREE;
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const CORE = new T.Vector3(0, -0.6, -40);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const ease = (k) => k * k * (3 - 2 * k);
+  const lerp = (a, b, k) => a + (b - a) * k;
+
+  let renderer, worldScene, introScene, cam, introCam, clock, canvasEl;
+  let introPoints, galaxy;
+  const fadeMats = [];
+  const sprites = [];
+  const nodes = [];
+  let mode = 'intro'; // intro | leaving | world | focus
+  let paused = false;
+  let tIntro = 0;
+  let exitT = 0;
+  let elapsed = 0;
+  let worldAlpha = 0;
+  let greeted = false;
+  let W = 1;
+  let H = 1;
+  let px = 1;
+  let hooks = {};
+  let tween = null;
+  let hovered = null;
+  let extHover = null; // hover coming from labels or the dock
+  let drag = null;
+  const orbit = { yaw: 0, tYaw: 0, pitch: 0.16, tPitch: 0.16, r: 46, tR: 46 };
+  const center = new T.Vector3(0, 0, -27);
+  const look = new T.Vector3().copy(center);
+  const tmp = new T.Vector3();
+  const tmp2 = new T.Vector3();
+  const ray = new T.Raycaster();
+  const mouse = new T.Vector2(-10, -10);
+  const shared = {
+    uTime: { value: 0 },
+    uAlpha: { value: 0 },
+    uPx: { value: 1 },
+    uCore: { value: CORE },
+  };
+
+  /* Ground height. Mirrors the GLSL in TERRAIN_VERT so figures stand on the waves. */
+  S.heightAt = (x, z, t) =>
+    Math.sin(x * 0.12 + t * 0.25) * 0.9 +
+    Math.sin(z * 0.18 + x * 0.07 - t * 0.18) * 0.7 +
+    Math.sin((x + z) * 0.31 + t * 0.4) * 0.25 -
+    2.0;
+
+  const DOT_FRAG = `
+    varying vec3 vC; varying float vA;
+    void main(){
+      vec2 c = gl_PointCoord - 0.5; float d = dot(c, c);
+      if (d > 0.25) discard;
+      float a = 1.0 - d * 4.0;
+      gl_FragColor = vec4(vC, a * a * vA);
+    }`;
+
+  const INTRO_VERT = `
+    uniform float uTime, uMorph, uHole, uFade, uPx;
+    attribute vec4 aSeed;
+    varying vec3 vC; varying float vA;
+    void main(){
+      // Two-armed vortex of fibres.
+      float arm = step(0.5, aSeed.x);
+      float t = aSeed.y;
+      float r = 0.15 + pow(t, 0.75) * 6.2;
+      float ang = arm * 3.14159 + t * 3.4 - uTime * (0.75 - t * 0.38);
+      float spread = aSeed.z - 0.5;
+      float th = spread * (0.35 + t * 1.9);
+      vec2 dir = vec2(cos(ang), sin(ang));
+      vec2 nr = vec2(-dir.y, dir.x);
+      vec3 sw = vec3(dir * r + nr * th, (aSeed.w - 0.5) * 0.4);
+
+      // Spiky orb.
+      vec3 o = position;
+      float ro = uTime * 0.16;
+      o.xz = vec2(cos(ro) * o.x - sin(ro) * o.z, sin(ro) * o.x + cos(ro) * o.z);
+      float tl = 0.35;
+      o.yz = vec2(cos(tl) * o.y - sin(tl) * o.z, sin(tl) * o.y + cos(tl) * o.z);
+      o *= 1.0 + 0.03 * sin(uTime * 1.6 + aSeed.x * 6.283);
+      float len = length(position);
+
+      float m = clamp(uMorph * 1.7 - aSeed.y * 0.7, 0.0, 1.0);
+      m = m * m * (3.0 - 2.0 * m);
+      vec3 p = mix(sw, o, m);
+
+      float edge = pow(abs(spread) * 2.0, 3.0);
+      vec3 cSw = mix(vec3(0.96, 0.94, 0.89), vec3(0.55, 0.75, 1.0), edge * 0.6);
+      cSw = mix(cSw, vec3(1.0, 0.62, 0.45), step(0.97, aSeed.w) * 0.6);
+      float k = clamp((len - 1.0) / 0.9, 0.0, 1.0);
+      vec3 cOrb = mix(vec3(1.0, 0.42, 0.18), vec3(1.0, 0.55, 0.72), smoothstep(0.0, 0.22, k));
+      cOrb = mix(cOrb, vec3(0.5, 0.72, 1.0), smoothstep(0.2, 0.6, k));
+      cOrb = mix(cOrb, vec3(0.86, 0.95, 1.0), smoothstep(0.6, 1.0, k));
+      cOrb = mix(cOrb, vec3(0.55, 1.0, 0.72), step(0.93, aSeed.z) * 0.55);
+      vC = mix(cSw, cOrb, m);
+
+      float hole = uHole * 1.25;
+      float holeMask = mix(1.0, smoothstep(hole, hole + 0.14, length(p.xy)), step(0.001, uHole) * m);
+      vA = mix(0.42, 0.62, m) * holeMask * uFade;
+
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = uPx * mix(2.0, 2.1, m) * (9.0 / -mv.z);
+    }`;
+
+  const TERRAIN_VERT = `
+    uniform float uTime, uAlpha, uPx; uniform vec3 uCore;
+    attribute float aRand;
+    varying vec3 vC; varying float vA;
+    float h(vec2 p, float t){
+      return sin(p.x * 0.12 + t * 0.25) * 0.9 + sin(p.y * 0.18 + p.x * 0.07 - t * 0.18) * 0.7
+           + sin((p.x + p.y) * 0.31 + t * 0.4) * 0.25 - 2.0;
+    }
+    void main(){
+      vec3 p = position; p.y = h(p.xz, uTime);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float dist = -mv.z;
+      float warm = exp(-length(p.xz - uCore.xz) * 0.07);
+      float crest = clamp((p.y + 3.8) / 3.8, 0.0, 1.0);
+      float tw = 0.5 + 0.5 * sin(uTime * 1.5 + aRand * 60.0);
+      vC = mix(vec3(0.62, 0.66, 0.74), vec3(1.0, 0.86, 0.58), warm);
+      vA = uAlpha * (0.16 + 0.55 * crest * crest + 1.2 * warm + 0.3 * tw * step(0.86, aRand))
+         * smoothstep(125.0, 30.0, dist) * smoothstep(0.5, 3.0, dist);
+      gl_PointSize = clamp(uPx * (0.8 + aRand * 1.1) * 26.0 / dist, 0.0, 6.0 * uPx);
+    }`;
+
+  const GLOW_VERT = `
+    uniform float uTime, uAlpha, uPx;
+    attribute vec3 aCol; attribute float aSize; attribute float aRand;
+    varying vec3 vC; varying float vA;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float tw = 0.65 + 0.35 * sin(uTime * (0.6 + aRand * 2.0) + aRand * 50.0);
+      vC = aCol; vA = uAlpha * tw;
+      gl_PointSize = clamp(uPx * aSize * (40.0 / -mv.z), uPx * 0.8, uPx * aSize * 3.0);
+    }`;
+
+  function pointsMaterial(vert, uniforms) {
+    return new T.ShaderMaterial({
+      uniforms,
+      vertexShader: vert,
+      fragmentShader: DOT_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    });
+  }
+
+  function glowTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(255,250,235,1)');
+    gr.addColorStop(0.12, 'rgba(255,236,190,0.85)');
+    gr.addColorStop(0.35, 'rgba(255,205,130,0.3)');
+    gr.addColorStop(0.7, 'rgba(255,170,90,0.05)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    return new T.CanvasTexture(c);
+  }
+
+  function randDir() {
+    const u = Math.random() * 2 - 1;
+    const a = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    return new T.Vector3(s * Math.cos(a), u, s * Math.sin(a));
+  }
+
+  function buildIntro() {
+    const N = reduced ? 22000 : 60000;
+    const pos = new Float32Array(N * 3);
+    const seed = new Float32Array(N * 4);
+    const spikes = [];
+    for (let i = 0; i < 420; i++) spikes.push({ d: randDir(), len: 0.3 + Math.random() * 0.62 });
+    for (let i = 0; i < N; i++) {
+      seed[i * 4] = Math.random();
+      seed[i * 4 + 1] = Math.random();
+      seed[i * 4 + 2] = Math.random();
+      seed[i * 4 + 3] = Math.random();
+      let d;
+      let len;
+      if (Math.random() < 0.4) {
+        const s = spikes[(Math.random() * spikes.length) | 0];
+        d = s.d.clone();
+        d.x += (Math.random() - 0.5) * 0.025;
+        d.y += (Math.random() - 0.5) * 0.025;
+        d.z += (Math.random() - 0.5) * 0.025;
+        d.normalize();
+        len = 1 + Math.random() * s.len;
+      } else {
+        d = randDir();
+        len = 1 + Math.pow(Math.random(), 3) * 0.25;
+      }
+      pos[i * 3] = d.x * len;
+      pos[i * 3 + 1] = d.y * len;
+      pos[i * 3 + 2] = d.z * len;
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+    const mat = pointsMaterial(INTRO_VERT, {
+      uTime: { value: 0 },
+      uMorph: { value: reduced ? 1 : 0 },
+      uHole: { value: 0 },
+      uFade: { value: 0 },
+      uPx: shared.uPx,
+    });
+    introPoints = new T.Points(geo, mat);
+    introPoints.frustumCulled = false;
+    introScene.add(introPoints);
+  }
+
+  function buildTerrain() {
+    const step = reduced ? 0.8 : 0.55;
+    const pos = [];
+    const rnd = [];
+    for (let x = -75; x <= 75; x += step) {
+      for (let z = -95; z <= 16; z += step) {
+        pos.push(x + (Math.random() - 0.5) * step * 0.8, 0, z + (Math.random() - 0.5) * step * 0.8);
+        rnd.push(Math.random());
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('aRand', new T.Float32BufferAttribute(rnd, 1));
+    const pts = new T.Points(geo, pointsMaterial(TERRAIN_VERT, shared));
+    pts.frustumCulled = false;
+    worldScene.add(pts);
+  }
+
+  function glowPoints(list) {
+    const n = list.length;
+    const pos = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    const size = new Float32Array(n);
+    const rnd = new Float32Array(n);
+    list.forEach((p, i) => {
+      pos.set(p.pos, i * 3);
+      col.set(p.col, i * 3);
+      size[i] = p.size;
+      rnd[i] = Math.random();
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('aCol', new T.BufferAttribute(col, 3));
+    geo.setAttribute('aSize', new T.BufferAttribute(size, 1));
+    geo.setAttribute('aRand', new T.BufferAttribute(rnd, 1));
+    const pts = new T.Points(geo, pointsMaterial(GLOW_VERT, shared));
+    pts.frustumCulled = false;
+    return pts;
+  }
+
+  function buildSky() {
+    const stars = [];
+    for (let i = 0; i < (reduced ? 1200 : 2600); i++) {
+      const d = randDir();
+      d.y = Math.abs(d.y) * 0.9 + 0.02;
+      d.normalize();
+      const r = 200 + Math.random() * 40;
+      const b = 0.35 + Math.random() * 0.65;
+      stars.push({ pos: [d.x * r, d.y * r - 10, d.z * r - 40], col: [b * 0.9, b * 0.93, b], size: 1 + Math.random() * 1.5 });
+    }
+    worldScene.add(glowPoints(stars));
+
+    const disc = [];
+    for (let i = 0; i < (reduced ? 4000 : 9000); i++) {
+      const arm = i % 3;
+      const r = 1.5 + Math.pow(Math.random(), 1.6) * 30;
+      const a = arm * 2.094 + r * 0.22 + (Math.random() - 0.5) * 0.9;
+      const warm = Math.exp(-r * 0.09);
+      const k = 0.3 + 0.7 * warm;
+      disc.push({
+        pos: [Math.cos(a) * r, CM.gauss() * 0.18 * (1 + r * 0.02), Math.sin(a) * r],
+        col: [lerp(0.7, 1.0, warm) * k, lerp(0.72, 0.88, warm) * k, lerp(0.82, 0.6, warm) * k],
+        size: 1 + Math.random() * 1.6,
+      });
+    }
+    galaxy = glowPoints(disc);
+    galaxy.position.copy(CORE);
+    worldScene.add(galaxy);
+
+    const tex = glowTexture();
+    [
+      [58, 11, 0.9],
+      [16, 2.8, 0.9],
+      [4.5, 1.3, 1],
+    ].forEach(([sx, sy, op]) => {
+      const m = new T.SpriteMaterial({ map: tex, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+      const s = new T.Sprite(m);
+      s.scale.set(sx, sy, 1);
+      s.position.set(CORE.x, CORE.y + 0.6, CORE.z);
+      s.userData.base = op;
+      worldScene.add(s);
+      sprites.push(s);
+    });
+    S._glow = tex;
+
+    // Thin light beams rising out of the ground.
+    const bp = [];
+    const bc = [];
+    for (let i = 0; i < (reduced ? 40 : 84); i++) {
+      const x = (Math.random() - 0.5) * 130;
+      const z = -95 + Math.random() * 88;
+      const top = 16 + Math.random() * 44;
+      const I = Math.random() < 0.06 ? 0.5 : 0.06 + Math.random() * 0.2;
+      bp.push(x, -2.4, z, x, top, z);
+      bc.push(I * 0.9, I * 0.92, I, 0, 0, 0);
+    }
+    const bg = new T.BufferGeometry();
+    bg.setAttribute('position', new T.Float32BufferAttribute(bp, 3));
+    bg.setAttribute('color', new T.Float32BufferAttribute(bc, 3));
+    const bm = new T.LineBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+    fadeMats.push(bm);
+    worldScene.add(new T.LineSegments(bg, bm));
+  }
+
+  function makeFigure() {
+    const g = new T.Group();
+    const mat = new T.MeshBasicMaterial({ color: 0x020203 });
+    const body = new T.Mesh(new T.CylinderGeometry(0.15, 0.24, 0.95, 10), mat);
+    body.position.y = 0.6;
+    const head = new T.Mesh(new T.SphereGeometry(0.16, 12, 10), mat);
+    head.position.y = 1.26;
+    g.add(body, head);
+    return g;
+  }
+
+  function buildNodes(projects, labelsEl) {
+    projects.forEach((p) => {
+      const g = new T.Group();
+      g.add(makeFigure());
+      const col = new T.Color(p.color);
+      const bg = new T.BufferGeometry();
+      bg.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 62, 0], 3));
+      bg.setAttribute('color', new T.Float32BufferAttribute([col.r, col.g, col.b, 0, 0, 0], 3));
+      const bm = new T.LineBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+      g.add(new T.Line(bg, bm));
+      const gm = new T.SpriteMaterial({ map: S._glow, color: col, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+      const foot = new T.Sprite(gm);
+      foot.scale.set(3.4, 1.1, 1);
+      foot.position.y = 0.08;
+      g.add(foot);
+      const hit = new T.Mesh(
+        new T.SphereGeometry(1.6, 8, 6),
+        new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+      );
+      hit.position.y = 1;
+      hit.userData.id = p.id;
+      g.add(hit);
+      worldScene.add(g);
+
+      const label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'node-label';
+      label.hidden = true;
+      label.style.setProperty('--c', p.color);
+      label.innerHTML = `<span class="nl-name">${CM.esc(p.name)}</span><span class="nl-meta"></span>`;
+      label.addEventListener('click', () => S.focus(p.id));
+      label.addEventListener('pointerenter', () => (extHover = p.id));
+      label.addEventListener('pointerleave', () => (extHover = null));
+      labelsEl.appendChild(label);
+      nodes.push({ p, g, bm, gm, hit, label, meta: label.querySelector('.nl-meta'), k: 0 });
+    });
+  }
+
+  function orbitPos(out) {
+    const cp = Math.cos(orbit.pitch);
+    return out.set(
+      center.x + Math.sin(orbit.yaw) * orbit.r * cp,
+      center.y + Math.sin(orbit.pitch) * orbit.r,
+      center.z + Math.cos(orbit.yaw) * orbit.r * cp
+    );
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    renderer.setSize(W, H);
+    const a = W / H;
+    cam.aspect = a;
+    cam.fov = a < 0.8 ? 72 : 55;
+    cam.updateProjectionMatrix();
+    introCam.aspect = a;
+    introCam.position.z = 9 / Math.min(1, a * 1.25);
+    introCam.updateProjectionMatrix();
+    orbit.tR = a < 0.8 ? 52 : 46;
+  }
+
+  function pick() {
+    if (mode !== 'world') return;
+    ray.setFromCamera(mouse, cam);
+    const hits = ray.intersectObjects(nodes.map((n) => n.hit), false);
+    hovered = hits.length ? hits[0].object.userData.id : extHover;
+    canvasEl.style.cursor = hovered ? 'pointer' : drag ? 'grabbing' : 'grab';
+  }
+
+  function bindInput(cv) {
+    const setMouse = (e) => {
+      mouse.x = (e.clientX / W) * 2 - 1;
+      mouse.y = -(e.clientY / H) * 2 + 1;
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* ignore */
+      }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      setMouse(e);
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (mode === 'world') {
+        orbit.tYaw = clamp(orbit.tYaw - dx * 0.0035, -0.9, 0.9);
+        orbit.tPitch = clamp(orbit.tPitch + dy * 0.0018, 0.05, 0.5);
+      }
+    });
+    const end = (e) => {
+      const click = drag && drag.moved < 6;
+      drag = null;
+      if (!click) return;
+      if (mode === 'intro') return S.enter();
+      if (mode === 'world') {
+        setMouse(e);
+        pick();
+        if (hovered) S.focus(hovered);
+      }
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', () => (drag = null));
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        orbit.tR = clamp(orbit.tR + e.deltaY * 0.03, 24, 62);
+      },
+      { passive: false }
+    );
+  }
+
+  function startTween(toPos, toLook, dur, done) {
+    tween = { fromPos: cam.position.clone(), fromLook: look.clone(), toPos, toLook, t: 0, dur: Math.max(0.01, dur), done };
+  }
+
+  function stepIntro(dt) {
+    tIntro += dt;
+    const u = introPoints.material.uniforms;
+    u.uTime.value = tIntro;
+    if (mode === 'intro') {
+      u.uFade.value = clamp(tIntro / 1.2);
+      u.uMorph.value = reduced ? 1 : ease(clamp((tIntro - 3.0) / 3.2));
+      const holeStart = reduced ? 0.3 : 6.0;
+      u.uHole.value = 0.78 * ease(clamp((tIntro - holeStart) / 3.5));
+      if (!greeted && tIntro > (reduced ? 0.4 : 5.6)) {
+        greeted = true;
+        if (hooks.onGreet) hooks.onGreet();
+      }
+      if (tIntro > 28) S.enter();
+    } else {
+      const k = elapsed - exitT;
+      u.uMorph.value = Math.max(u.uMorph.value, ease(clamp(k / 0.8)));
+      u.uHole.value = Math.max(u.uHole.value, 0.78) + dt * 2.2 * ease(clamp(k / 0.6));
+      u.uFade.value = Math.min(u.uFade.value, 1 - clamp((k - 0.4) / 1.2));
+      if (k > 1.8) introPoints.visible = false;
+    }
+  }
+
+  function stepWorld(dt) {
+    if (mode === 'leaving') {
+      const k = elapsed - exitT;
+      worldAlpha = ease(clamp((k - 0.6) / 2.6));
+      const c = ease(clamp((k - 0.4) / 3.0));
+      orbitPos(tmp);
+      cam.position.set(lerp(0, tmp.x, c), lerp(34, tmp.y, c), lerp(-8, tmp.z, c));
+      look.set(lerp(CORE.x, center.x, c), lerp(CORE.y, center.y, c), lerp(CORE.z, center.z, c));
+      cam.lookAt(look);
+      if (k > 3.5) {
+        mode = 'world';
+        worldAlpha = 1;
+        if (hooks.onWorld) hooks.onWorld();
+      }
+    } else if (mode === 'world') {
+      const drift = reduced ? 0 : Math.sin(elapsed * 0.05) * 0.07;
+      const s = Math.min(1, dt * 3);
+      orbit.yaw += (orbit.tYaw + drift - orbit.yaw) * s;
+      orbit.pitch += (orbit.tPitch - orbit.pitch) * s;
+      orbit.r += (orbit.tR - orbit.r) * s;
+      orbitPos(tmp);
+      cam.position.lerp(tmp, Math.min(1, dt * 4));
+      look.lerp(center, Math.min(1, dt * 4));
+      cam.lookAt(look);
+      pick();
+    } else if (mode === 'focus' && tween) {
+      tween.t += dt;
+      const k = ease(clamp(tween.t / tween.dur));
+      cam.position.lerpVectors(tween.fromPos, tween.toPos, k);
+      look.lerpVectors(tween.fromLook, tween.toLook, k);
+      cam.lookAt(look);
+      if (tween.t >= tween.dur) {
+        const done = tween.done;
+        tween = null;
+        if (done) done();
+      }
+    }
+
+    shared.uTime.value = elapsed;
+    shared.uAlpha.value = worldAlpha;
+    for (const m of fadeMats) m.opacity = worldAlpha;
+    for (const s of sprites) {
+      s.material.opacity = worldAlpha * s.userData.base * (0.92 + 0.08 * Math.sin(elapsed * 0.8));
+    }
+    galaxy.rotation.y += dt * 0.02;
+
+    const showLabels = worldAlpha > 0.05 && mode !== 'intro';
+    for (const n of nodes) {
+      const [x, z] = n.p.pos;
+      const y = S.heightAt(x, z, elapsed);
+      n.g.position.set(x, y, z);
+      n.k += ((hovered === n.p.id ? 1 : 0) - n.k) * Math.min(1, dt * 8);
+      n.bm.opacity = worldAlpha * (0.5 + 0.5 * n.k);
+      n.gm.opacity = worldAlpha * (0.5 + 0.5 * n.k);
+      tmp2.set(x, y + 2.05, z).project(cam);
+      const vis = showLabels && tmp2.z < 1 && Math.abs(tmp2.x) < 1.2;
+      if (vis) {
+        n.label.style.transform = `translate3d(${((tmp2.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-tmp2.y * 0.5 + 0.5) * H).toFixed(1)}px,0) translate(-50%,-100%)`;
+        n.label.style.opacity = worldAlpha.toFixed(3);
+      }
+      if (n.label.hidden === vis) n.label.hidden = !vis;
+      n.label.classList.toggle('is-hover', hovered === n.p.id);
+    }
+  }
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (paused) return;
+    elapsed += dt;
+    if (introPoints.visible) stepIntro(dt);
+    stepWorld(dt);
+    renderer.clear();
+    if (worldAlpha > 0.002) renderer.render(worldScene, cam);
+    if (introPoints.visible) {
+      renderer.clearDepth();
+      renderer.render(introScene, introCam);
+    }
+  }
+
+  /* ---------- public API ---------- */
+
+  S.init = (opts) => {
+    hooks = opts;
+    canvasEl = opts.canvas;
+    try {
+      renderer = new T.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'high-performance' });
+    } catch (e) {
+      return false;
+    }
+    px = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(px);
+    renderer.setClearColor(0x050506, 1);
+    renderer.autoClear = false;
+    shared.uPx.value = px;
+    worldScene = new T.Scene();
+    introScene = new T.Scene();
+    cam = new T.PerspectiveCamera(55, 1, 0.1, 600);
+    cam.position.set(0, 34, -8);
+    introCam = new T.PerspectiveCamera(45, 1, 0.1, 100);
+    introCam.position.set(0, 0, 9);
+    buildIntro();
+    buildTerrain();
+    buildSky();
+    buildNodes(opts.projects, opts.labelsEl);
+    resize();
+    orbit.r = orbit.tR;
+    window.addEventListener('resize', resize);
+    bindInput(canvasEl);
+    clock = new T.Clock();
+    renderer.setAnimationLoop(frame);
+    return true;
+  };
+
+  S.mode = () => mode;
+
+  S.enter = () => {
+    if (mode !== 'intro') return;
+    mode = 'leaving';
+    exitT = elapsed;
+    if (hooks.onLeave) hooks.onLeave();
+  };
+
+  S.skipIntro = () => {
+    if (mode !== 'intro' && mode !== 'leaving') return;
+    introPoints.visible = false;
+    mode = 'world';
+    worldAlpha = 1;
+    orbitPos(cam.position);
+    look.copy(center);
+    cam.lookAt(look);
+    if (hooks.onWorld) hooks.onWorld();
+  };
+
+  S.focus = (id) => {
+    const n = nodes.find((x) => x.p.id === id);
+    if (!n) return;
+    if (mode === 'intro' || mode === 'leaving') S.skipIntro();
+    if (mode === 'focus') return;
+    mode = 'focus';
+    hovered = id;
+    const P = n.g.position.clone();
+    const dir = new T.Vector3(cam.position.x - P.x, 0, cam.position.z - P.z).normalize();
+    const toPos = P.clone().addScaledVector(dir, 7.5).add(new T.Vector3(0, 2.6, 0));
+    startTween(toPos, P.clone().add(new T.Vector3(0, 1.1, 0)), reduced ? 0.01 : 1.1, () => {
+      if (hooks.onPick) hooks.onPick(id);
+    });
+  };
+
+  S.unfocus = () => {
+    paused = false;
+    if (mode !== 'focus') return;
+    hovered = null;
+    extHover = null;
+    startTween(orbitPos(new T.Vector3()), center.clone(), reduced ? 0.01 : 1.2, () => {
+      mode = 'world';
+    });
+  };
+
+  S.setPaused = (p) => {
+    paused = p;
+    if (!p && clock) clock.getDelta();
+  };
+
+  S.setHover = (id) => {
+    extHover = id;
+  };
+
+  S.setMeta = (id, text) => {
+    const n = nodes.find((x) => x.p.id === id);
+    if (n && n.meta.textContent !== text) n.meta.textContent = text;
+  };
+})();
+</script>
+<script>
+/* Trading Bots: one paper trader on a simulated fresh-coin feed, gated before real money. */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const f = CM.fmt;
+  const KEY = 'trading';
+  const RULES = { size: 25, maxOpen: 3, tp: 0.4, sl: -0.2, maxHold: 60, fee: 0.01, tickMs: 2000 };
+  const GATE = { trades: 50, pf: 1.5, dd: 0.25 };
+  const SYL = ['mo', 'th', 'za', 'pe', 'ki', 'lu', 'ra', 'bo', 'ni', 'xo', 'fu', 'gli', 'do', 'wa', 'ski', 'pu', 'mee', 'tor', 'bon', 'ka'];
+
+  let root = null;
+  let lastSave = 0;
+
+  function fresh() {
+    return { v: 1, running: true, start: 250, cash: 250, open: [], closed: [], stats: { n: 0, wins: 0, gw: 0, gl: 0 }, equity: [], thoughts: [], peak: 250, maxDD: 0, tick: 0 };
+  }
+
+  function load() {
+    let s = CM.store.get(KEY, null);
+    if (!s || s.v !== 1) {
+      s = fresh();
+      const now = Date.now();
+      for (let i = 900; i > 0; i--) step(s, now - i * RULES.tickMs);
+      CM.store.set(KEY, s);
+    }
+    return s;
+  }
+
+  const coin = () => '$' + (SYL[(Math.random() * SYL.length) | 0] + SYL[(Math.random() * SYL.length) | 0]).toUpperCase();
+  const equityOf = (s) => s.cash + s.open.reduce((a, p) => a + p.size * (p.price / p.entry), 0);
+
+  function think(s, t, msg) {
+    s.thoughts.push({ t, msg });
+    if (s.thoughts.length > 30) s.thoughts.shift();
+  }
+
+  function step(s, now) {
+    for (const p of s.open) {
+      let r = CM.gauss() * 0.045 + 0.0015;
+      if (Math.random() < 0.025) r += Math.random() < 0.5 ? -0.22 : 0.28;
+      p.price = Math.max(p.price * (1 + r), 1e-10);
+      p.held++;
+    }
+    s.open = s.open.filter((p) => {
+      const ch = p.price / p.entry - 1;
+      const why = ch >= RULES.tp ? 'take profit' : ch <= RULES.sl ? 'stop loss' : p.held >= RULES.maxHold ? 'time stop' : null;
+      if (!why) return true;
+      const net = p.size * (p.price / p.entry) * (1 - RULES.fee);
+      const pnl = net - p.size;
+      s.cash += net;
+      s.stats.n++;
+      if (pnl > 0) {
+        s.stats.wins++;
+        s.stats.gw += pnl;
+      } else s.stats.gl -= pnl;
+      s.closed.push({ sym: p.sym, pnl, pct: pnl / p.size, why, held: p.held, t: now });
+      if (s.closed.length > 60) s.closed.shift();
+      think(s, now, `Sold ${p.sym} on ${why}: ${f.signed(pnl)}.`);
+      return false;
+    });
+    if (Math.random() < 0.16) {
+      const name = coin();
+      if (Math.random() > 0.55) think(s, now, `Skipped ${name}. It failed the safety check.`);
+      else if (s.open.length >= RULES.maxOpen) think(s, now, `${name} passed the safety check, but ${RULES.maxOpen} positions are already open.`);
+      else if (s.cash < RULES.size) think(s, now, `${name} passed, but cash is under ${f.usd(RULES.size)}.`);
+      else {
+        const price = Math.random() * 0.002 + 0.00001;
+        s.cash -= RULES.size;
+        s.open.push({ sym: name, entry: price * (1 + RULES.fee), price, size: RULES.size, held: 0, t: now });
+        think(s, now, `Bought ${f.usd(RULES.size)} of ${name} after it passed the safety check.`);
+      }
+    }
+    const e = equityOf(s);
+    s.peak = Math.max(s.peak, e);
+    s.maxDD = Math.max(s.maxDD, (s.peak - e) / s.peak);
+    s.tick++;
+    if (s.tick % 5 === 0) {
+      s.equity.push({ x: now, y: e });
+      if (s.equity.length > 500) s.equity.shift();
+    }
+  }
+
+  let st = load();
+
+  function save() {
+    CM.store.set(KEY, st);
+    lastSave = Date.now();
+  }
+
+  setInterval(() => {
+    if (!st.running) return;
+    step(st, Date.now());
+    if (Date.now() - lastSave > 10000) save();
+    if (root) render();
+  }, RULES.tickMs);
+  window.addEventListener('pagehide', save);
+
+  function gate() {
+    const s = st.stats;
+    const pf = s.gl > 0 ? s.gw / s.gl : s.gw > 0 ? Infinity : 0;
+    return [
+      { label: `${GATE.trades} closed paper trades`, pass: s.n >= GATE.trades, val: `${Math.min(s.n, GATE.trades)} / ${GATE.trades}` },
+      { label: 'Profitable after fees and slippage', pass: equityOf(st) > st.start, val: f.signed(equityOf(st) - st.start) },
+      { label: `Profit factor at least ${GATE.pf}`, pass: pf >= GATE.pf, val: pf === Infinity ? '∞' : pf.toFixed(2) },
+      { label: `Worst drawdown under ${GATE.dd * 100}%`, pass: st.maxDD < GATE.dd, val: (st.maxDD * 100).toFixed(1) + '%' },
+    ];
+  }
+
+  const $ = (id) => root.querySelector('#' + id);
+
+  function render() {
+    if (!root) return;
+    const e = equityOf(st);
+    const s = st.stats;
+    const state = $('tbState');
+    state.textContent = st.running ? 'On' : 'Paused';
+    state.className = 'pill ' + (st.running ? 'is-on' : '');
+    $('tbEquity').textContent = f.usd(e);
+    const ch = $('tbChange');
+    ch.textContent = `${f.signed(e - st.start)} (${f.pct((e - st.start) / st.start)}) since ${f.usd0(st.start)} start`;
+    ch.className = 'fine num ' + (e >= st.start ? 'up' : 'down');
+    $('tbToggle').textContent = st.running ? 'Pause paper trading' : 'Start paper trading';
+
+    const pf = s.gl > 0 ? (s.gw / s.gl).toFixed(2) : s.gw > 0 ? '∞' : '—';
+    $('tbRecord').innerHTML = [
+      ['Closed trades', s.n],
+      ['Win rate', s.n ? Math.round((s.wins / s.n) * 100) + '%' : '—'],
+      ['Net P/L', f.signed(e - st.start)],
+      ['Profit factor', pf],
+      ['Worst drawdown', (st.maxDD * 100).toFixed(1) + '%'],
+      ['Cash', f.usd(st.cash)],
+    ]
+      .map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`)
+      .join('');
+
+    const g = gate();
+    const passed = g.every((x) => x.pass);
+    const gp = $('tbGatePill');
+    gp.textContent = passed ? 'Ready' : `${g.filter((x) => x.pass).length} of ${g.length} met`;
+    gp.className = 'pill ' + (passed ? 'is-on' : 'is-warn');
+    $('tbGate').innerHTML = g
+      .map((x) => `<li class="${x.pass ? 'pass' : ''}"><span class="tick" aria-hidden="true">${x.pass ? '✓' : '○'}</span><span>${x.label}</span><span class="num">${x.val}</span></li>`)
+      .join('');
+
+    CM.lineChart($('tbChart'), st.equity, {
+      color: '#43d99a',
+      yFmt: (v) => '$' + v.toFixed(0),
+      xFmt: f.hm,
+      ref: st.start,
+      refColor: '#8b8a85',
+      refLabel: 'start',
+      empty: 'The equity curve draws itself as the trader runs.',
+    });
+
+    $('tbOpenN').textContent = `${st.open.length} of ${RULES.maxOpen}`;
+    $('tbOpen').innerHTML = st.open.length
+      ? `<table class="tbl"><thead><tr><th>Coin</th><th>Size</th><th>P/L</th><th>Held</th></tr></thead><tbody>${st.open
+          .map((p) => {
+            const c = p.price / p.entry - 1;
+            return `<tr><td>${CM.esc(p.sym)}</td><td class="num">${f.usd(p.size)}</td><td class="num ${c >= 0 ? 'up' : 'down'}">${f.pct(c)}</td><td class="num">${f.dur((p.held * RULES.tickMs) / 1000)}</td></tr>`;
+          })
+          .join('')}</tbody></table>`
+      : '<p class="empty">Nothing open. It waits for a coin that passes every filter.</p>';
+
+    $('tbThoughts').innerHTML = st.thoughts
+      .slice(-8)
+      .reverse()
+      .map((t) => `<li><time class="num">${f.hms(t.t)}</time><span>${CM.esc(t.msg)}</span></li>`)
+      .join('');
+
+    $('tbTrades').innerHTML = `<thead><tr><th>Time</th><th>Coin</th><th>Exit</th><th>Held</th><th class="r">P/L</th></tr></thead><tbody>${
+      st.closed
+        .slice(-10)
+        .reverse()
+        .map(
+          (t) =>
+            `<tr><td class="num">${f.hm(t.t)}</td><td>${CM.esc(t.sym)}</td><td><span class="tag ${t.why === 'take profit' ? 'up' : t.why === 'stop loss' ? 'down' : ''}">${t.why}</span></td><td class="num">${f.dur((t.held * RULES.tickMs) / 1000)}</td><td class="num r ${t.pnl >= 0 ? 'up' : 'down'}">${f.signed(t.pnl)} <small>${f.pct(t.pct)}</small></td></tr>`
+        )
+        .join('') || '<tr><td colspan="5" class="empty">Closed trades land here.</td></tr>'
+    }</tbody>`;
+  }
+
+  CM.panels['trading-bots'] = {
+    eyebrow: 'Dashboard · paper money',
+    sub: 'One trader, paper money only. It scans fresh coins, runs a safety check on each, and trades by the rules below. Market data here is simulated.',
+    status: () => `${f.usd(equityOf(st))} paper · ${st.running ? 'on' : 'paused'}`,
+    summary: () => {
+      const e = equityOf(st);
+      return `Paper trader is ${st.running ? 'running' : 'paused'}. Equity ${f.usd(e)} (${f.signed(e - st.start)}) over ${st.stats.n} closed trades, ${st.open.length} open. Live gate: ${gate().filter((x) => x.pass).length} of 4 checks met.`;
+    },
+    mount(el) {
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s4">
+          <header class="card-h"><h3>Paper trader</h3><span class="pills"><span class="pill" id="tbState"></span><span class="pill">Paper</span></span></header>
+          <p class="big num" id="tbEquity"></p>
+          <p class="fine num" id="tbChange"></p>
+          <div class="row">
+            <button class="btn primary" id="tbToggle" type="button"></button>
+            <button class="btn" id="tbReset" type="button">Reset</button>
+          </div>
+          <p class="confirm" id="tbConfirm" hidden>Reset clears the paper record and starts again at $250.
+            <button class="link danger" id="tbYes" type="button">Reset now</button>
+            <button class="link" id="tbNo" type="button">Keep it</button></p>
+        </article>
+        <article class="card s4"><header class="card-h"><h3>Record</h3></header><dl class="kv" id="tbRecord"></dl></article>
+        <article class="card s4"><header class="card-h"><h3>Live trading gate</h3><span class="pill" id="tbGatePill"></span></header>
+          <ul class="gate" id="tbGate"></ul><p class="fine">Real money stays off until every check passes.</p></article>
+        <article class="card s12"><header class="card-h"><h3>Paper equity</h3><span class="fine">One point every 10 seconds</span></header>
+          <canvas class="chart" id="tbChart" style="height:220px"></canvas></article>
+        <article class="card s6"><header class="card-h"><h3>Open positions</h3><span class="fine num" id="tbOpenN"></span></header><div class="tbl-wrap" id="tbOpen"></div></article>
+        <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="tbThoughts"></ol></article>
+        <article class="card s8"><header class="card-h"><h3>Recent trades</h3></header><div class="tbl-wrap"><table class="tbl" id="tbTrades"></table></div></article>
+        <article class="card s4"><header class="card-h"><h3>Rules it follows</h3></header>
+          <dl class="kv">
+            <div><dt>Size</dt><dd class="num">${f.usd0(RULES.size)} a trade</dd></div>
+            <div><dt>Max open</dt><dd class="num">${RULES.maxOpen} positions</dd></div>
+            <div><dt>Take profit</dt><dd class="num up">+${RULES.tp * 100}%</dd></div>
+            <div><dt>Stop loss</dt><dd class="num down">${RULES.sl * 100}%</dd></div>
+            <div><dt>Time stop</dt><dd class="num">${f.dur((RULES.maxHold * RULES.tickMs) / 1000)}</dd></div>
+            <div><dt>Fees + slippage</dt><dd class="num">${RULES.fee * 100}% each side</dd></div>
+          </dl></article>
+      </div>`;
+      root = el;
+      $('tbToggle').addEventListener('click', () => {
+        st.running = !st.running;
+        save();
+        render();
+      });
+      $('tbReset').addEventListener('click', () => ($('tbConfirm').hidden = false));
+      $('tbNo').addEventListener('click', () => ($('tbConfirm').hidden = true));
+      $('tbYes').addEventListener('click', () => {
+        st = fresh();
+        save();
+        $('tbConfirm').hidden = true;
+        render();
+      });
+      render();
+    },
+    unmount() {
+      root = null;
+      save();
+    },
+    resize: render,
+  };
+})();
+</script>
+<script>
+/*
+ * BTC 15m Recorder: watches 15-minute BTC up/down rounds. Each round's target is the
+ * price when it opens; it closes UP if BTC finishes at or above the target.
+ * Live mode reads public tickers from Coinbase, Kraken and Bitstamp and uses the median.
+ * If none can be reached (offline, or a sandbox that blocks them) it runs a simulated feed
+ * and says so on screen.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const f = CM.fmt;
+  const ROUND = 15 * 60 * 1000;
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const FEEDS = [
+    { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/BTC-USD/spot', parse: (j) => +j.data.amount },
+    { name: 'Kraken', url: 'https://api.kraken.com/0/public/Ticker?pair=XBTUSD', parse: (j) => +Object.values(j.result)[0].c[0] },
+    { name: 'Bitstamp', url: 'https://www.bitstamp.net/api/v2/ticker/btcusd/', parse: (j) => +j.last },
+  ];
+  const B = (CM.btc = { mode: 'sim', speed: 1, feeds: 3, ticks: [], rounds: [], cur: null, log: [], vt: Date.now(), price: null, prev: null, sigma: 6, lastLog: 0, acc: 0 });
+  let simP = 64600 + Math.random() * 800;
+  let root = null;
+  let raf = 0;
+  let lastText = 0;
+
+  function ticker(start) {
+    const d = new Date(start + ROUND);
+    return `BTC15M-${String(d.getFullYear()).slice(2)}${MONTHS[d.getMonth()]}${f.pad(d.getDate())}${f.pad(d.getHours())}${f.pad(d.getMinutes())}`;
+  }
+
+  function estSigma() {
+    const t = B.ticks;
+    const n = Math.min(240, t.length - 1);
+    if (n < 20) return B.sigma;
+    let s = 0;
+    for (let i = t.length - n; i < t.length; i++) {
+      const dp = t[i].p - t[i - 1].p;
+      const dt = Math.max(1, (t[i].t - t[i - 1].t) / 1000);
+      s += (dp * dp) / dt;
+    }
+    return Math.max(0.5, Math.sqrt(s / n));
+  }
+
+  function pUp(price, strike, leftS) {
+    if (leftS <= 0) return price >= strike ? 1 : 0;
+    return CM.normCdf((price - strike) / (B.sigma * Math.sqrt(leftS)));
+  }
+
+  function addLog(t, msg) {
+    B.log.push(`${f.hms(t)}  ${msg}`);
+    if (B.log.length > 250) B.log.splice(0, B.log.length - 200);
+  }
+
+  function onTick(t, p) {
+    B.vt = t;
+    B.price = p;
+    B.ticks.push({ t, p });
+    if (B.ticks.length > 4200) B.ticks.splice(0, B.ticks.length - 3600);
+    const rs = Math.floor(t / ROUND) * ROUND;
+    if (!B.cur || B.cur.start !== rs) {
+      if (B.cur && B.cur.start < rs) {
+        const c = B.cur;
+        c.close = B.prev != null ? B.prev : p;
+        c.result = c.close >= c.strike ? 'UP' : 'DOWN';
+        if (c.call === 'UP' || c.call === 'DOWN') c.hit = c.call === c.result;
+        B.rounds.push(c);
+        if (B.rounds.length > 96) B.rounds.shift();
+        const callNote = c.hit === undefined ? '' : c.hit ? '  call hit' : '  call missed';
+        addLog(t, `closed ${c.ticker}  ${c.result}  ${f.usd(c.strike)} → ${f.usd(c.close)}${callNote}`);
+        if (B.mode === 'live') CM.store.set('btc-live', B.rounds.slice(-96));
+      }
+      B.cur = { start: rs, strike: p, ticker: ticker(rs), call: null };
+      addLog(t, `opened ${B.cur.ticker}  target ${f.usd(p)}`);
+    }
+    B.prev = p;
+    const left = (rs + ROUND - t) / 1000;
+    if (!B.cur.call && left <= 600) {
+      B.sigma = estSigma();
+      const P = pUp(p, B.cur.strike, left);
+      B.cur.pCall = P;
+      B.cur.call = P >= 0.62 ? 'UP' : P <= 0.38 ? 'DOWN' : 'SKIP';
+      addLog(t, `call ${B.cur.call} at ${Math.round(P * 100)}% with ${f.mmss(left)} left`);
+    }
+    if (t - B.lastLog >= 30000) {
+      B.lastLog = t;
+      B.sigma = estSigma();
+      const P = pUp(p, B.cur.strike, left);
+      const bid = Math.max(1, Math.min(98, Math.floor(P * 100)));
+      addLog(t, `BTC ${f.usd(p)} (${B.mode === 'live' ? B.feeds + '/3 feeds' : 'sim feed'})  |  ${B.cur.ticker}  Yes ${bid}c/${bid + 1}c  target ${f.usd(B.cur.strike)}  ${f.mmss(left)} left`);
+    }
+  }
+
+  function simStep() {
+    simP += CM.gauss() * 6.2 + (Math.random() < 0.002 ? CM.gauss() * 60 : 0);
+    return simP;
+  }
+
+  function prewarm() {
+    const now = Date.now();
+    let t = Math.floor((now - 12 * 3600 * 1000) / 1000) * 1000;
+    while (t < now) {
+      onTick(t, simStep());
+      t += 1000;
+    }
+  }
+
+  function resetForLive() {
+    B.mode = 'live';
+    B.ticks = [];
+    B.log = [];
+    B.cur = null;
+    B.prev = null;
+    B.lastLog = 0;
+    B.rounds = CM.store.get('btc-live', []) || [];
+    addLog(Date.now(), 'live feeds connected: Coinbase, Kraken, Bitstamp (median)');
+  }
+
+  async function fetchFeeds() {
+    const results = await Promise.allSettled(
+      FEEDS.map(async (fd) => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 3500);
+        try {
+          const r = await fetch(fd.url, { signal: ctl.signal, cache: 'no-store' });
+          const v = fd.parse(await r.json());
+          if (!isFinite(v) || v <= 0) throw new Error('bad price');
+          return v;
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+    return results.filter((r) => r.status === 'fulfilled').map((r) => r.value).sort((a, b) => a - b);
+  }
+
+  const median = (v) => (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2);
+
+  async function liveLoop() {
+    const vals = await fetchFeeds().catch(() => []);
+    B.feeds = vals.length;
+    if (vals.length) onTick(Date.now(), median(vals));
+    setTimeout(liveLoop, 5000);
+  }
+
+  // Start on the simulator so the screen is never empty, then switch to live if a feed answers.
+  prewarm();
+  const simTimer = setInterval(() => {
+    if (B.mode !== 'sim') return;
+    B.acc += 250 * B.speed;
+    while (B.acc >= 1000) {
+      B.acc -= 1000;
+      onTick(B.vt + 1000, simStep());
+    }
+  }, 250);
+  fetchFeeds()
+    .then((vals) => {
+      if (!vals.length) return;
+      clearInterval(simTimer);
+      resetForLive();
+      B.feeds = vals.length;
+      onTick(Date.now(), median(vals));
+      setTimeout(liveLoop, 5000);
+      if (root) mountInner(root);
+    })
+    .catch(() => {});
+
+  /* ---------- drawing ---------- */
+
+  function drawGauge(cv, P) {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h - 22;
+    const R = Math.max(20, Math.min(w / 2 - 22, h - 40));
+    const segs = 24;
+    ctx.lineWidth = 11;
+    for (let i = 0; i < segs; i++) {
+      const a0 = Math.PI + (i / segs) * Math.PI + 0.014;
+      const a1 = Math.PI + ((i + 1) / segs) * Math.PI - 0.014;
+      const mid = (i + 0.5) / segs;
+      const on = mid <= P;
+      ctx.strokeStyle = on ? (mid < 0.5 ? CM.hexA('#ff6161', 0.35 + (0.5 - mid)) : CM.hexA('#43d99a', 0.35 + (mid - 0.5))) : 'rgba(236,232,223,0.07)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, a0, a1);
+      ctx.stroke();
+    }
+    const a = Math.PI + P * Math.PI;
+    ctx.strokeStyle = '#ece8df';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18));
+    ctx.stroke();
+    ctx.fillStyle = '#ece8df';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = '600 24px ' + CM.FONTS.MONO;
+    ctx.fillStyle = P >= 0.5 ? '#43d99a' : '#ff6161';
+    ctx.fillText(Math.round(P * 100) + '%', cx, cy - R * 0.38);
+    ctx.font = '10px ' + CM.FONTS.MONO;
+    ctx.fillStyle = '#8b8a85';
+    ctx.fillText('DOWN', cx - R, cy + 16);
+    ctx.fillText('UP', cx + R, cy + 16);
+  }
+
+  const parts = [];
+  for (let i = 0; i < 1400; i++) parts.push({ u: Math.random() * 6.283, v: Math.random() * 6.283, s: 0.4 + Math.random() * 0.9, r: Math.random() });
+
+  function drawVortex(cv, P, dt) {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    const cx = w / 2;
+    const cy = h / 2;
+    const S = Math.min(w * 0.42, h) * 2.3;
+    const tilt = 1.12;
+    const ct = Math.cos(tilt);
+    const st = Math.sin(tilt);
+    const speed = 0.25 + Math.min(1.5, Math.abs(P - 0.5) * 3);
+    for (const p of parts) {
+      p.u += dt * p.s * speed;
+      p.v += dt * p.s * 0.6;
+      const rr = 1 + 0.42 * Math.cos(p.v);
+      const x = rr * Math.cos(p.u);
+      const y0 = rr * Math.sin(p.u);
+      const z0 = 0.42 * Math.sin(p.v);
+      const y = y0 * ct - z0 * st;
+      const z = y0 * st + z0 * ct;
+      const k = S / (4.2 - z);
+      const a = 0.25 + 0.55 * ((z + 1.5) / 3);
+      ctx.fillStyle = p.r < P ? CM.hexA('#43d99a', a) : CM.hexA('#ff6161', a);
+      ctx.fillRect(cx + x * k, cy + y * k, 1.6, 1.6);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------- panel ---------- */
+
+  const $ = (id) => root.querySelector('#' + id);
+
+  function renderText() {
+    const c = B.cur;
+    if (!c || B.price == null) return;
+    const left = (c.start + ROUND - B.vt) / 1000;
+    const P = pUp(B.price, c.strike, left);
+    const live = B.mode === 'live';
+    const src = $('bxSrc');
+    src.textContent = live ? `Live · ${B.feeds}/3 feeds` : 'Simulated feed';
+    src.className = 'pill ' + (live ? (B.feeds ? 'is-on' : 'is-warn') : 'is-warn');
+    $('bxSrcNote').textContent = live
+      ? 'Median of Coinbase, Kraken and Bitstamp, polled every 5 seconds.'
+      : 'Public price feeds could not be reached here, so prices come from a random walk. Open the page with network access for live data.';
+    $('bxSpeedWrap').hidden = live;
+    $('bxPrice').textContent = f.usd(B.price);
+    const d = B.price - c.strike;
+    const pd = $('bxDist');
+    pd.textContent = `${d >= 0 ? '+' : '-'}${f.usd(Math.abs(d)).slice(1)} from target`;
+    pd.className = 'fine num ' + (d >= 0 ? 'up' : 'down');
+    $('bxFeeds').textContent = `${live ? B.feeds + '/3 feeds' : 'simulated'} · ${f.hms(B.vt)}`;
+    $('bxTicker').textContent = c.ticker;
+    $('bxLeft').textContent = `${f.mmss(left)} left · Yes ${Math.max(1, Math.min(98, Math.floor(P * 100)))}c / ${Math.max(2, Math.min(99, Math.floor(P * 100) + 1))}c`;
+    $('bxBar').style.width = (100 * (1 - left / 900)).toFixed(1) + '%';
+    $('bxStrike').textContent = f.usd(c.strike);
+    $('bxCall').textContent = c.call ? (c.call === 'SKIP' ? 'Skipped this round' : `Called ${c.call} at ${Math.round(c.pCall * 100)}%`) : `Calls at 10:00 left`;
+
+    const calls = B.rounds.filter((r) => r.hit !== undefined);
+    const hits = calls.filter((r) => r.hit).length;
+    $('bxRec').textContent = calls.length ? `${hits}–${calls.length - hits}` : '—';
+    $('bxRecNote').textContent = calls.length ? `${Math.round((hits / calls.length) * 100)}% hit rate over ${calls.length} calls` : 'No finished calls yet';
+
+    const recent = B.rounds.slice(-10).reverse();
+    $('bxStrip').innerHTML =
+      recent
+        .map(
+          (r) =>
+            `<span class="chip ${r.result === 'UP' ? 'up' : 'down'}"><b class="num">${f.hm(r.start + ROUND)}</b> ${r.result === 'UP' ? '▲' : '▼'} ${r.result} <span class="num">${f.usd0(r.strike)} → ${f.usd0(r.close)}</span></span>`
+        )
+        .join('') || '<span class="fine">Finished rounds show up here.</span>';
+
+    const last = B.rounds.slice(-48);
+    const ups = last.filter((r) => r.result === 'UP').length;
+    $('bxUpShare').textContent = last.length ? `${ups} up · ${last.length - ups} down` : '';
+    $('bxHeat').innerHTML =
+      last
+        .map((r) => {
+          const ch = (r.close - r.strike) / r.strike;
+          const k = Math.min(1, Math.abs(ch) / 0.003);
+          const col = r.result === 'UP' ? '67,217,154' : '255,97,97';
+          const mark = r.hit === undefined ? '' : r.hit ? '✓' : '✗';
+          return `<div class="cell" style="background:rgba(${col},${(0.18 + 0.6 * k).toFixed(2)})" title="${r.ticker}: ${r.result}, ${f.usd(r.strike)} → ${f.usd(r.close)}"><span class="num">${f.hm(r.start)}</span><b class="num">${f.pct(ch, 2)}</b><i>${mark}</i></div>`;
+        })
+        .join('') || '<p class="empty">Rounds fill this grid as they finish.</p>';
+
+    const log = $('bxLog');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    log.textContent = B.log.slice(-120).join('\n');
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+
+  function renderChart() {
+    const c = B.cur;
+    if (!c) return;
+    const from = B.vt - 45 * 60 * 1000;
+    const src = B.ticks.filter((t) => t.t >= from);
+    const stepN = Math.max(1, Math.floor(src.length / 600));
+    const pts = [];
+    for (let i = 0; i < src.length; i += stepN) pts.push({ x: src[i].t, y: src[i].p });
+    if (src.length) pts.push({ x: src[src.length - 1].t, y: src[src.length - 1].p });
+    CM.lineChart($('bxChart'), pts, {
+      color: '#5fe0c8',
+      xMin: from,
+      xMax: c.start + ROUND,
+      xFmt: f.hm,
+      yFmt: (v) => f.usd0(v),
+      ref: c.strike,
+      refFrom: c.start,
+      refLabel: 'target',
+      shade: [c.start, c.start + ROUND],
+      empty: 'Waiting for prices…',
+    });
+  }
+
+  let lastFrame = 0;
+  function loop(ts) {
+    if (!root) return;
+    const dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0.016;
+    lastFrame = ts;
+    const c = B.cur;
+    const P = c && B.price != null ? pUp(B.price, c.strike, (c.start + ROUND - B.vt) / 1000) : 0.5;
+    drawVortex($('bxVortex'), P, dt);
+    if (ts - lastText > 250) {
+      lastText = ts;
+      renderText();
+      renderChart();
+      drawGauge($('bxGauge'), P);
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function mountInner(el) {
+    el.innerHTML = `
+    <div class="src-row">
+      <span class="pill" id="bxSrc"></span>
+      <span class="fine" id="bxSrcNote"></span>
+      <span class="seg" id="bxSpeedWrap" role="group" aria-label="Simulation speed">
+        ${[1, 10, 60].map((s) => `<button type="button" data-speed="${s}" aria-pressed="${B.speed === s}">${s}×</button>`).join('')}
+      </span>
+    </div>
+    <div class="grid">
+      <article class="card s3"><h3>BTC · ${B.mode === 'live' ? 'median of 3' : 'simulated'}</h3><p class="big num" id="bxPrice"></p><p class="fine num" id="bxFeeds"></p></article>
+      <article class="card s3"><h3>Round</h3><p class="mid num" id="bxTicker"></p><div class="bar" aria-hidden="true"><i id="bxBar"></i></div><p class="fine num" id="bxLeft"></p></article>
+      <article class="card s3"><h3>Target</h3><p class="big num" id="bxStrike"></p><p class="fine num" id="bxDist"></p></article>
+      <article class="card s3"><h3>Bot calls</h3><p class="big num" id="bxRec"></p><p class="fine num" id="bxRecNote"></p><p class="fine" id="bxCall"></p></article>
+      <div class="s12 strip" id="bxStrip" aria-label="Recent rounds"></div>
+      <article class="card s8"><header class="card-h"><h3>Price · last 45 minutes</h3>
+        <span class="legend"><i class="sw" style="--c:#5fe0c8"></i>BTC <i class="sw dash" style="--c:#ffb03b"></i>Target, current round</span></header>
+        <canvas class="chart" id="bxChart" style="height:280px"></canvas></article>
+      <article class="card s4"><header class="card-h"><h3>Chance it closes up</h3></header>
+        <canvas id="bxGauge" style="height:150px;width:100%"></canvas>
+        <canvas id="bxVortex" style="height:160px;width:100%" aria-hidden="true"></canvas>
+        <p class="fine">Green particles are the share of outcomes that finish above target.</p></article>
+      <article class="card s5"><header class="card-h"><h3>Last 48 rounds</h3><span class="fine num" id="bxUpShare"></span></header>
+        <div class="heat" id="bxHeat"></div>
+        <p class="fine">Green closed up, red closed down. Brighter means a bigger move. ✓ and ✗ mark the bot's calls.</p></article>
+      <article class="card s7"><header class="card-h"><h3>Recorder</h3><span class="fine">A line every 30 seconds</span></header>
+        <pre class="log" id="bxLog" tabindex="0"></pre></article>
+      <article class="card s12"><header class="card-h"><h3>How the call works</h3></header>
+        <p class="prose">With ten minutes left in a round, the bot estimates BTC's volatility from the last few minutes of prices, then works out the chance the price ends at or above the target.
+        It calls UP at 62% or higher, DOWN at 38% or lower, and skips anything in between. The Yes price is that chance in cents.</p></article>
+    </div>`;
+    el.querySelectorAll('[data-speed]').forEach((b) =>
+      b.addEventListener('click', () => {
+        B.speed = +b.dataset.speed;
+        el.querySelectorAll('[data-speed]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      })
+    );
+    lastText = 0;
+  }
+
+  CM.panels['btc-15m'] = {
+    eyebrow: 'Recorder · BTC 15-minute rounds',
+    sub: 'Every 15-minute BTC up/down round: the median price across three exchanges, the target, the implied Yes price, the bot’s call and the result.',
+    status: () => (B.price ? `${f.usd0(B.price)} · ${B.mode === 'live' ? 'live' : 'sim'}` : 'connecting'),
+    summary: () => {
+      const calls = B.rounds.filter((r) => r.hit !== undefined);
+      const hits = calls.filter((r) => r.hit).length;
+      const left = B.cur ? (B.cur.start + ROUND - B.vt) / 1000 : 0;
+      return `BTC ${B.price ? f.usd(B.price) : '—'} (${B.mode === 'live' ? `live, ${B.feeds}/3 feeds` : 'simulated feed'}). Round ${B.cur ? B.cur.ticker : '—'} has ${f.mmss(left)} left. Calls ${hits}–${calls.length - hits}.`;
+    },
+    mount(el) {
+      root = el;
+      mountInner(el);
+      lastFrame = 0;
+      raf = requestAnimationFrame(loop);
+    },
+    unmount() {
+      root = null;
+      cancelAnimationFrame(raf);
+    },
+  };
+})();
+</script>
+<script>
+/* Speaking: timed answer drills, self-scored on seven skills. Data stays in this browser. */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const f = CM.fmt;
+  const KEY = 'speaking';
+  const AXES = ['Point', 'Reason', 'Example', 'Close', 'Clarity', 'Confidence', 'Concision'];
+  const TIPS = {
+    Point: 'Say your answer in the first sentence. Everything after supports it.',
+    Reason: 'Give one reason, out loud, starting with "because".',
+    Example: 'Use one specific example: a number, a name, a day.',
+    Close: 'End by repeating the point in fewer words, then stop talking.',
+    Clarity: 'Use short sentences. One idea per sentence.',
+    Confidence: 'Drop "kind of", "I think" and "probably". Say it as fact or not at all.',
+    Concision: 'Cut the warm-up. Start with the point, not the context.',
+  };
+  const PROMPTS = [
+    'Explain what you are building right now and why it matters.',
+    'Convince a skeptic that paper trading before real money is worth the time.',
+    'Describe a mistake you made this month and what changed after it.',
+    'Pitch your content to someone who has never seen it.',
+    'Explain how a 15-minute BTC up/down market works to a friend.',
+    'Argue for or against working on weekends.',
+    'Teach one rule you follow that most people ignore.',
+    'Explain the best decision you made this year.',
+    'Describe your morning routine and defend one part of it.',
+    'Explain why most people quit side projects, and how you avoid it.',
+  ];
+  const GRADES = [
+    [4.7, 'A+'], [4.4, 'A'], [4.1, 'A-'], [3.8, 'B+'], [3.5, 'B'], [3.2, 'B-'],
+    [2.9, 'C+'], [2.6, 'C'], [2.3, 'C-'], [2.0, 'D'], [0, 'F'],
+  ];
+  const letter = (avg) => GRADES.find(([min]) => avg >= min)[1];
+
+  let drills = CM.store.get(KEY, []) || [];
+  let root = null;
+  let phase = 'idle'; // idle | live | score
+  let prompt = PROMPTS[0];
+  let seconds = 60;
+  let endsAt = 0;
+  let timer = 0;
+  let scores = {};
+
+  const avgOf = (d) => AXES.reduce((a, k) => a + d.scores[k], 0) / AXES.length;
+  const dayKey = (t) => new Date(t).toDateString();
+
+  function streak() {
+    const days = new Set(drills.map((d) => dayKey(d.t)));
+    let n = 0;
+    const d = new Date();
+    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
+    while (days.has(d.toDateString())) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  }
+
+  function axisAverages(list) {
+    if (!list.length) return null;
+    const out = {};
+    AXES.forEach((k) => (out[k] = list.reduce((a, d) => a + d.scores[k], 0) / list.length));
+    return out;
+  }
+
+  function drawRadar(cv, vals) {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h / 2 + 4;
+    const R = Math.max(30, Math.min(w, h) / 2 - 36);
+    const n = AXES.length;
+    const pt = (i, r) => {
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    };
+    ctx.strokeStyle = 'rgba(236,232,223,0.08)';
+    ctx.lineWidth = 1;
+    for (let ring = 1; ring <= 5; ring++) {
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const [x, y] = pt(i % n, (R * ring) / 5);
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.font = '11px ' + CM.FONTS.UI;
+    ctx.fillStyle = '#a9a7a0';
+    ctx.textBaseline = 'middle';
+    AXES.forEach((k, i) => {
+      const [x, y] = pt(i, R);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      const [lx, ly] = pt(i, R + 16);
+      ctx.textAlign = Math.abs(lx - cx) < 4 ? 'center' : lx < cx ? 'right' : 'left';
+      ctx.fillText(k, lx, ly);
+    });
+    if (!vals) {
+      ctx.fillStyle = '#8b8a85';
+      ctx.textAlign = 'center';
+      ctx.font = '12px ' + CM.FONTS.UI;
+      ctx.fillText('Fills in after your first drill', cx, cy);
+      return;
+    }
+    ctx.beginPath();
+    AXES.forEach((k, i) => {
+      const [x, y] = pt(i, (R * vals[k]) / 5);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,157,184,0.18)';
+    ctx.fill();
+    ctx.strokeStyle = '#ff9db8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    AXES.forEach((k, i) => {
+      const [x, y] = pt(i, (R * vals[k]) / 5);
+      ctx.fillStyle = '#ff9db8';
+      ctx.beginPath();
+      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  const $ = (id) => root.querySelector('#' + id);
+
+  function renderStats() {
+    const last5 = drills.slice(-5);
+    const lvl = last5.length ? letter(last5.reduce((a, d) => a + d.avg, 0) / last5.length) : '—';
+    const week = drills.filter((d) => Date.now() - d.t < 7 * 864e5).length;
+    const clean = drills.filter((d) => AXES.every((k) => d.scores[k] >= 4)).length;
+    const best = drills.length ? letter(Math.max(...drills.map((d) => d.avg))) : '—';
+    $('spStats').innerHTML = [
+      ['Current level', lvl, 'Average of your last 5 drills'],
+      ['Last 7 days', week, week === 1 ? 'drill' : 'drills'],
+      ['Streak', streak(), 'days in a row'],
+      ['Clean answers', clean, 'Every skill at 4 or higher'],
+      ['Best grade', best, drills.length ? `${drills.length} drills total` : 'No drills yet'],
+    ]
+      .map(([k, v, n]) => `<article class="card stat"><h3>${k}</h3><p class="big num">${v}</p><p class="fine">${n}</p></article>`)
+      .join('');
+
+    const pts = drills.slice(-30).map((d, i) => ({ x: i + 1, y: d.avg }));
+    CM.lineChart($('spChart'), pts, {
+      color: '#ff9db8',
+      yMin: 1,
+      yMax: 5,
+      yTicks: 4,
+      yFmt: (v) => letter(v + 0.001),
+      empty: drills.length === 1 ? 'One drill in. The line starts with your second.' : 'Your grades plot here after your first drill.',
+    });
+    const avgs = axisAverages(last5);
+    drawRadar($('spRadar'), avgs);
+    if (avgs) {
+      const weakest = AXES.slice().sort((a, b) => avgs[a] - avgs[b])[0];
+      const strongest = AXES.slice().sort((a, b) => avgs[b] - avgs[a])[0];
+      $('spWeak').innerHTML = `<p class="mid">${weakest} <span class="fine num">${avgs[weakest].toFixed(1)} / 5</span></p><p class="prose">${TIPS[weakest]}</p>`;
+      $('spStrong').innerHTML = `<p class="mid">${strongest} <span class="fine num">${avgs[strongest].toFixed(1)} / 5</span></p><p class="prose">Keep doing what you're doing here. Use it to carry the weaker parts.</p>`;
+    } else {
+      $('spWeak').innerHTML = '<p class="prose">Your lowest-scoring skill shows here, with one thing to try next time.</p>';
+      $('spStrong').innerHTML = '<p class="prose">Your best skill shows here once you have a drill on record.</p>';
+    }
+    $('spHistory').innerHTML = drills.length
+      ? `<table class="tbl"><thead><tr><th>Date</th><th>Prompt</th><th class="r">Grade</th></tr></thead><tbody>${drills
+          .slice(-8)
+          .reverse()
+          .map((d) => `<tr><td class="num">${new Date(d.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${CM.esc(d.prompt)}</td><td class="r num">${d.grade}</td></tr>`)
+          .join('')}</tbody></table>`
+      : '<p class="empty">Finished drills are listed here.</p>';
+  }
+
+  function renderDrill() {
+    const box = $('spDrill');
+    if (phase === 'idle') {
+      box.innerHTML = `
+        <p class="eyebrow">Next prompt</p>
+        <p class="drill-prompt">${CM.esc(prompt)}</p>
+        <div class="row">
+          <button class="btn primary" id="spStart" type="button">Start ${seconds}-second drill</button>
+          <button class="btn" id="spShuffle" type="button">Different prompt</button>
+          <span class="seg" role="group" aria-label="Drill length">${[30, 60, 90]
+            .map((s) => `<button type="button" data-sec="${s}" aria-pressed="${s === seconds}">${s}s</button>`)
+            .join('')}</span>
+        </div>
+        <p class="fine">Answer out loud. Structure it: Point, Reason, Example, Close.</p>`;
+      $('spStart').addEventListener('click', start);
+      $('spShuffle').addEventListener('click', () => {
+        let next = prompt;
+        while (next === prompt) next = PROMPTS[(Math.random() * PROMPTS.length) | 0];
+        prompt = next;
+        renderDrill();
+      });
+      box.querySelectorAll('[data-sec]').forEach((b) =>
+        b.addEventListener('click', () => {
+          seconds = +b.dataset.sec;
+          renderDrill();
+        })
+      );
+    } else if (phase === 'live') {
+      box.innerHTML = `
+        <p class="eyebrow">Speak now</p>
+        <p class="drill-prompt">${CM.esc(prompt)}</p>
+        <div class="drill-live">
+          <p class="timer num" id="spTimer" aria-live="off"></p>
+          <ol class="steps"><li>Point</li><li>Reason</li><li>Example</li><li>Close</li></ol>
+        </div>
+        <div class="row"><button class="btn primary" id="spDone" type="button">I'm done</button><button class="btn" id="spCancel" type="button">Cancel</button></div>`;
+      $('spDone').addEventListener('click', finish);
+      $('spCancel').addEventListener('click', () => {
+        clearInterval(timer);
+        phase = 'idle';
+        renderDrill();
+      });
+      tickTimer();
+    } else {
+      box.innerHTML = `
+        <p class="eyebrow">Score yourself, 1 to 5</p>
+        <p class="drill-prompt small">${CM.esc(prompt)}</p>
+        <div class="scores">${AXES.map(
+          (k) => `<div class="score-row"><span>${k}</span><span class="seg" role="group" aria-label="${k} score">${[1, 2, 3, 4, 5]
+            .map((v) => `<button type="button" data-ax="${k}" data-v="${v}" aria-pressed="${scores[k] === v}">${v}</button>`)
+            .join('')}</span></div>`
+        ).join('')}</div>
+        <div class="row"><button class="btn primary" id="spSave" type="button">Save drill</button><button class="btn" id="spDiscard" type="button">Discard</button>
+        <span class="fine" id="spPreview"></span></div>`;
+      box.querySelectorAll('[data-ax]').forEach((b) =>
+        b.addEventListener('click', () => {
+          scores[b.dataset.ax] = +b.dataset.v;
+          box.querySelectorAll(`[data-ax="${b.dataset.ax}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          preview();
+        })
+      );
+      $('spSave').addEventListener('click', saveDrill);
+      $('spDiscard').addEventListener('click', () => {
+        phase = 'idle';
+        renderDrill();
+      });
+      preview();
+    }
+  }
+
+  function preview() {
+    const n = AXES.filter((k) => scores[k]).length;
+    const el = $('spPreview');
+    if (n < AXES.length) el.textContent = `${AXES.length - n} left to score`;
+    else el.textContent = 'Grade: ' + letter(AXES.reduce((a, k) => a + scores[k], 0) / AXES.length);
+    $('spSave').disabled = n < AXES.length;
+  }
+
+  function tickTimer() {
+    const el = root && $('spTimer');
+    if (!el) return;
+    const left = (endsAt - Date.now()) / 1000;
+    el.textContent = f.mmss(Math.ceil(Math.max(0, left)));
+    el.classList.toggle('low', left < 10);
+    if (left <= 0) finish();
+  }
+
+  function start() {
+    phase = 'live';
+    endsAt = Date.now() + seconds * 1000;
+    clearInterval(timer);
+    timer = setInterval(tickTimer, 200);
+    renderDrill();
+  }
+
+  function finish() {
+    clearInterval(timer);
+    phase = 'score';
+    scores = {};
+    if (root) renderDrill();
+  }
+
+  function saveDrill() {
+    const d = { t: Date.now(), prompt, scores: { ...scores } };
+    d.avg = avgOf(d);
+    d.grade = letter(d.avg);
+    drills.push(d);
+    CM.store.set(KEY, drills);
+    phase = 'idle';
+    let next = prompt;
+    while (next === prompt) next = PROMPTS[(Math.random() * PROMPTS.length) | 0];
+    prompt = next;
+    renderDrill();
+    renderStats();
+  }
+
+  prompt = PROMPTS[(Math.random() * PROMPTS.length) | 0];
+
+  CM.panels.speaking = {
+    eyebrow: 'Dashboard · practice',
+    sub: 'Timed answer drills, scored on seven skills. Structure every answer: Point, Reason, Example, Close.',
+    status: () => (drills.length ? `${drills.length} drills · ${letter(drills.slice(-5).reduce((a, d) => a + d.avg, 0) / Math.min(5, drills.length))}` : 'no drills yet'),
+    summary: () =>
+      drills.length
+        ? `${drills.length} speaking drills on record, current level ${letter(drills.slice(-5).reduce((a, d) => a + d.avg, 0) / Math.min(5, drills.length))}, streak ${streak()} days.`
+        : 'No speaking drills yet. Open Speaking to run the first one.',
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <div class="s12 stat-row" id="spStats"></div>
+        <article class="card s7 drill" id="spDrill" aria-live="polite"></article>
+        <article class="card s5"><header class="card-h"><h3>Skill shape</h3><span class="fine">Last 5 drills</span></header>
+          <canvas id="spRadar" style="height:260px;width:100%"></canvas></article>
+        <article class="card s12"><header class="card-h"><h3>Grade per drill</h3><span class="fine">Last 30</span></header>
+          <canvas class="chart" id="spChart" style="height:200px"></canvas></article>
+        <article class="card s4"><header class="card-h"><h3>Where you're weak</h3></header><div id="spWeak"></div></article>
+        <article class="card s4"><header class="card-h"><h3>Where you're strong</h3></header><div id="spStrong"></div></article>
+        <article class="card s4"><header class="card-h"><h3>History</h3></header><div class="tbl-wrap" id="spHistory"></div></article>
+      </div>`;
+      renderDrill();
+      renderStats();
+    },
+    unmount() {
+      root = null;
+    },
+    resize() {
+      if (root) renderStats();
+    },
+  };
+})();
+</script>
+<script>
+/* Content Machine: ideas move through Scripting and Filmed to Posted, with a hook writer. */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const KEY = 'content';
+  const STAGES = ['Ideas', 'Scripting', 'Filmed', 'Posted'];
+  const HOOKS = [
+    (t) => `I built ${t} over a weekend. Here's what broke.`,
+    (t) => `Nobody talks about this part of ${t}.`,
+    (t) => `${cap(t)} after 30 days: the real numbers.`,
+    (t) => `Stop doing ${t} the hard way.`,
+    (t) => `3 rules I follow for ${t}.`,
+    (t) => `Watch me build ${t} from zero.`,
+    (t) => `The ${t} setup I wish I had a year ago.`,
+    (t) => `POV: you finally automate ${t}.`,
+    (t) => `I let a bot handle ${t} for a week.`,
+    (t) => `Just having fun. Building ${t}.`,
+  ];
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const uid = () => Math.random().toString(36).slice(2, 9);
+
+  function seed() {
+    const now = Date.now();
+    const day = 864e5;
+    return [
+      { title: 'Build-in-public: a tour of my command center', stage: 2 },
+      { title: 'BTC 15m recorder: what hundreds of rounds taught me', stage: 1 },
+      { title: 'The four rules my paper-trading bot follows', stage: 0 },
+      { title: 'Speaking drills: Point, Reason, Example, Close', stage: 0 },
+      { title: 'Weekend build session, sped up', stage: 3, posted: now - day },
+      { title: 'Why I paper trade before real money', stage: 3, posted: now - 3 * day },
+    ].map((x, i) => ({ id: uid(), created: now - (10 - i) * day, example: true, ...x }));
+  }
+
+  let items = CM.store.get(KEY, null) || seed();
+  let root = null;
+  let hooks = [];
+  const save = () => CM.store.set(KEY, items);
+
+  function streak() {
+    const days = new Set(items.filter((i) => i.posted).map((i) => new Date(i.posted).toDateString()));
+    let n = 0;
+    const d = new Date();
+    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
+    while (days.has(d.toDateString())) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  }
+
+  const $ = (id) => root.querySelector('#' + id);
+
+  function render() {
+    if (!root) return;
+    const pipeline = items.filter((i) => i.stage < 3).length;
+    const week = items.filter((i) => i.posted && Date.now() - i.posted < 7 * 864e5).length;
+    $('cmStats').innerHTML = [
+      ['In the pipeline', pipeline, 'Not posted yet'],
+      ['Posted this week', week, 'Last 7 days'],
+      ['Posting streak', streak(), 'days in a row'],
+      ['Total posted', items.filter((i) => i.stage === 3).length, 'All time'],
+    ]
+      .map(([k, v, n]) => `<article class="card stat"><h3>${k}</h3><p class="big num">${v}</p><p class="fine">${n}</p></article>`)
+      .join('');
+
+    $('cmBoard').innerHTML = STAGES.map((name, s) => {
+      const list = items.filter((i) => i.stage === s);
+      return `<section class="col" aria-label="${name}">
+        <header class="col-h"><h3>${name}</h3><span class="fine num">${list.length}</span></header>
+        ${s === 0 ? `<form class="add" id="cmAdd"><label class="sr" for="cmNew">New idea</label><input id="cmNew" placeholder="New idea…" autocomplete="off" maxlength="140"><button class="btn" type="submit">Add</button></form>` : ''}
+        <ul class="cards">${
+          list
+            .map(
+              (i) => `<li class="idea">
+              <p>${CM.esc(i.title)}</p>
+              <div class="idea-f">
+                ${i.example ? '<span class="tag">Example</span>' : ''}
+                ${i.posted ? `<span class="fine num">${new Date(i.posted).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : ''}
+                <span class="spacer"></span>
+                ${s > 0 ? `<button class="icon" type="button" data-act="back" data-id="${i.id}" aria-label="Move back to ${STAGES[s - 1]}">←</button>` : ''}
+                ${s < 3 ? `<button class="icon" type="button" data-act="fwd" data-id="${i.id}" aria-label="Move to ${STAGES[s + 1]}">→</button>` : ''}
+                <button class="icon" type="button" data-act="del" data-id="${i.id}" aria-label="Delete">✕</button>
+              </div></li>`
+            )
+            .join('') || '<li class="empty">Nothing here.</li>'
+        }</ul></section>`;
+    }).join('');
+
+    $('cmAdd').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('cmNew').value.trim();
+      if (!v) return;
+      items.push({ id: uid(), title: v, stage: 0, created: Date.now() });
+      save();
+      render();
+      $('cmNew').focus();
+    });
+
+    $('cmHooks').innerHTML = hooks.length
+      ? hooks.map((h, i) => `<li><span>${CM.esc(h)}</span><button class="btn small" type="button" data-hook="${i}">Add to ideas</button></li>`).join('')
+      : '<li class="empty">Type a topic and the writer drafts five opening lines.</li>';
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button[data-act], button[data-hook]');
+    if (!b) return;
+    if (b.dataset.hook != null) {
+      items.push({ id: uid(), title: hooks[+b.dataset.hook], stage: 0, created: Date.now() });
+      hooks.splice(+b.dataset.hook, 1);
+    } else {
+      const it = items.find((i) => i.id === b.dataset.id);
+      if (!it) return;
+      if (b.dataset.act === 'del') items = items.filter((i) => i !== it);
+      if (b.dataset.act === 'fwd') it.stage = Math.min(3, it.stage + 1);
+      if (b.dataset.act === 'back') it.stage = Math.max(0, it.stage - 1);
+      if (it.stage === 3 && !it.posted) it.posted = Date.now();
+      if (it.stage < 3) delete it.posted;
+    }
+    save();
+    render();
+  }
+
+  CM.panels['content-machine'] = {
+    eyebrow: 'Dashboard · pipeline',
+    sub: 'Ideas in, posts out. Move each idea through the pipeline and keep the posting streak alive. Saved in this browser.',
+    status: () => `${items.filter((i) => i.stage < 3).length} in pipeline`,
+    summary: () => {
+      const by = STAGES.map((s, i) => `${items.filter((x) => x.stage === i).length} ${s.toLowerCase()}`).join(', ');
+      return `Content pipeline: ${by}. Posting streak ${streak()} days.`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <div class="s12 stat-row four" id="cmStats"></div>
+        <div class="s12 board" id="cmBoard"></div>
+        <article class="card s12"><header class="card-h"><h3>Hook writer</h3></header>
+          <form class="row" id="cmHookForm">
+            <label class="sr" for="cmTopic">Topic</label>
+            <input id="cmTopic" class="grow" placeholder="Topic, for example: a trading bot" maxlength="80" autocomplete="off" value="a personal command center">
+            <button class="btn primary" type="submit">Write hooks</button>
+          </form>
+          <ul class="hooks" id="cmHooks"></ul></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      $('cmHookForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = $('cmTopic').value.trim() || 'this';
+        hooks = HOOKS.slice()
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 5)
+          .map((fn) => fn(t));
+        render();
+      });
+      render();
+    },
+    unmount() {
+      if (root) root.removeEventListener('click', onClick);
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/* Jarvis: a command console over every system in the world. Runs entirely in the page. */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const f = CM.fmt;
+  let root = null;
+  const history = [];
+
+  function say(who, text) {
+    history.push({ who, text, t: Date.now() });
+    if (history.length > 80) history.shift();
+    render();
+  }
+
+  function findProject(q) {
+    q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+    if (!q) return null;
+    return (
+      CM.projects.find((p) => p.id !== 'jarvis' && (p.name.toLowerCase() === q || p.id === q)) ||
+      CM.projects.find((p) => p.id !== 'jarvis' && (p.name.toLowerCase().includes(q) || q.split(' ').some((w) => w.length > 2 && p.name.toLowerCase().includes(w))))
+    );
+  }
+
+  function answer(raw) {
+    const q = raw.trim();
+    const l = q.toLowerCase();
+    const owner = CM.config.owner;
+    if (!q) return;
+    say('you', q);
+    if (/^(help|\?|commands)/.test(l)) {
+      return say('jarvis', 'Try: "status", "open trading bots", "btc", "speaking", "content", "time", "back", or "clear".');
+    }
+    if (l === 'clear') {
+      history.length = 0;
+      return render();
+    }
+    if (/^(back|exit|close|world)/.test(l)) {
+      say('jarvis', `Back to the world, ${owner}.`);
+      return setTimeout(() => CM.app.close(), 400);
+    }
+    if (/time|date|day/.test(l) && l.length < 30) {
+      const d = new Date();
+      return say('jarvis', `It's ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} on ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
+    }
+    if (/status|report|everything|how are we|summary/.test(l)) {
+      const lines = CM.projects
+        .filter((p) => p.id !== 'jarvis' && CM.panels[p.id] && CM.panels[p.id].summary)
+        .map((p) => `${p.name}: ${CM.panels[p.id].summary()}`);
+      return say('jarvis', `Here's where things stand, ${owner}.\n` + lines.join('\n'));
+    }
+    const open = l.match(/^(open|show|go to|launch)\s+(.+)/);
+    const target = findProject(open ? open[2] : l);
+    if (target) {
+      const panel = CM.panels[target.id];
+      if (!open && panel && panel.summary) return say('jarvis', panel.summary() + ` Say "open ${target.name.toLowerCase()}" to go there.`);
+      say('jarvis', `Opening ${target.name}.`);
+      return setTimeout(() => CM.app.open(target.id), 350);
+    }
+    if (/^(hi|hello|hey|yo|good (morning|evening|afternoon))/.test(l)) return say('jarvis', CM.app.greeting());
+    if (/thank/.test(l)) return say('jarvis', `Anytime, ${owner}.`);
+    say('jarvis', `I don't have a command for that yet. Type "help" to see what I can do.`);
+  }
+
+  function render() {
+    if (!root) return;
+    const log = root.querySelector('#jvLog');
+    log.innerHTML = history
+      .map((m) => `<li class="msg ${m.who}"><span class="who">${m.who === 'you' ? 'You' : 'Jarvis'} · <time class="num">${f.hm(m.t)}</time></span><p>${CM.esc(m.text).replace(/\n/g, '<br>')}</p></li>`)
+      .join('');
+    log.scrollTop = log.scrollHeight;
+  }
+
+  CM.panels.jarvis = {
+    eyebrow: 'Assistant',
+    sub: 'Ask for a status report, open any system, or check the time. Everything runs inside this page.',
+    status: () => 'online',
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s12 console">
+          <ol class="msgs" id="jvLog" aria-live="polite"></ol>
+          <div class="chips" role="group" aria-label="Suggestions">
+            ${['status', 'btc', 'open trading bots', 'open speaking', 'time', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+          </div>
+          <form class="row" id="jvForm">
+            <label class="sr" for="jvInput">Message Jarvis</label>
+            <input id="jvInput" class="grow" placeholder="Ask Jarvis…" autocomplete="off" maxlength="200">
+            <button class="btn primary" type="submit">Send</button>
+          </form>
+        </article>
+      </div>`;
+      el.querySelector('#jvForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = el.querySelector('#jvInput');
+        const v = inp.value;
+        inp.value = '';
+        answer(v);
+      });
+      el.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => answer(b.dataset.say)));
+      if (!history.length) say('jarvis', `${CM.app.greeting()} Ask for "status" to hear how everything is running.`);
+      render();
+      setTimeout(() => {
+        const inp = el.querySelector('#jvInput');
+        if (inp && matchMedia('(pointer: fine)').matches) inp.focus({ preventScroll: true });
+      }, 50);
+    },
+    unmount() {
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/* Wiring: greeting, intro → world, dashboards over the world, keyboard and #hash routing. */
+(function () {
+  'use strict';
+  const CM = window.CM;
+
+  /* Edit these to make the world yours. pos is [x, z] on the ground; the core sits at z = -40. */
+  CM.config = { owner: 'sir' };
+  CM.projects = [
+    { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff' },
+    { id: 'speaking', name: 'Speaking', pos: [-16, -33], color: '#ff9db8' },
+    { id: 'content-machine', name: 'Content Machine', pos: [-3.5, -28], color: '#ffd98f' },
+    { id: 'trading-bots', name: 'Trading Bots', pos: [5.5, -24], color: '#43d99a' },
+    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8' },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  let current = null;
+  let glOk = false;
+  let greetTimer = 0;
+  let inWorld = false;
+
+  function greeting(now = new Date()) {
+    const h = now.getHours();
+    const d = now.getDay();
+    const o = CM.config.owner;
+    if (h < 5) return `Up late again, ${o}. The world is quiet.`;
+    if (d === 0 || d === 6) return `The weekend, ${o}. Still building, I see.`;
+    if (h < 12) return `Good morning, ${o}. Everything is running.`;
+    if (h < 17) return `Good afternoon, ${o}. Back at it.`;
+    return `Good evening, ${o}. Still building, I see.`;
+  }
+
+  function typeGreeting() {
+    const el = $('greet');
+    const txt = greeting();
+    el.setAttribute('aria-label', txt);
+    let i = 0;
+    clearTimeout(greetTimer);
+    const step = () => {
+      el.textContent = txt.slice(0, ++i);
+      if (i < txt.length) greetTimer = setTimeout(step, 44);
+      else $('enterBtn').hidden = false;
+    };
+    step();
+  }
+
+  function onLeave() {
+    $('intro').classList.add('is-leaving');
+  }
+
+  function onWorld() {
+    if (inWorld) return;
+    inWorld = true;
+    $('intro').hidden = true;
+    $('dock').hidden = false;
+    $('hint').hidden = false;
+    document.body.classList.add('in-world');
+  }
+
+  function buildDock() {
+    $('dock').innerHTML = CM.projects
+      .map((p) => `<button type="button" class="dock-btn" data-id="${p.id}" style="--c:${p.color}"><i aria-hidden="true"></i><span>${CM.esc(p.name)}</span><small class="num"></small></button>`)
+      .join('');
+    $('dock').querySelectorAll('.dock-btn').forEach((b) => {
+      b.addEventListener('click', () => go(b.dataset.id));
+      b.addEventListener('pointerenter', () => glOk && CM.scene.setHover(b.dataset.id));
+      b.addEventListener('pointerleave', () => glOk && CM.scene.setHover(null));
+    });
+  }
+
+  function refreshMeta() {
+    for (const p of CM.projects) {
+      const mod = CM.panels[p.id];
+      const meta = mod && mod.status ? mod.status() : '';
+      if (glOk) CM.scene.setMeta(p.id, meta);
+      const small = $('dock').querySelector(`[data-id="${p.id}"] small`);
+      if (small && small.textContent !== meta) small.textContent = meta;
+    }
+    const d = new Date();
+    $('clock').textContent = d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ' + CM.fmt.hm(d);
+  }
+
+  function setHash(id) {
+    try {
+      history.replaceState(null, '', id ? '#' + id : location.pathname + location.search);
+    } catch (e) {
+      if (id) location.hash = id;
+    }
+  }
+
+  function open(id) {
+    const mod = CM.panels[id];
+    const p = CM.projects.find((x) => x.id === id);
+    if (!mod || !p) return;
+    if (current && CM.panels[current].unmount) CM.panels[current].unmount();
+    current = id;
+    onWorld();
+    $('sheetEyebrow').textContent = mod.eyebrow || 'Dashboard';
+    $('sheetTitle').textContent = p.name;
+    $('sheetSub').textContent = mod.sub || '';
+    const sheet = $('sheet');
+    sheet.style.setProperty('--accent', p.color);
+    sheet.hidden = false;
+    sheet.querySelector('.sheet-scroll').scrollTop = 0;
+    requestAnimationFrame(() => sheet.classList.add('is-open'));
+    const body = $('sheetBody');
+    body.innerHTML = '';
+    mod.mount(body);
+    document.body.classList.add('sheet-open');
+    setTimeout(() => {
+      if (current === id && glOk) CM.scene.setPaused(true);
+    }, 400);
+    setHash(id);
+    if (!document.activeElement || document.activeElement === document.body || !sheet.contains(document.activeElement)) {
+      $('backBtn').focus({ preventScroll: true });
+    }
+  }
+
+  function close() {
+    if (!current) return;
+    const mod = CM.panels[current];
+    if (mod.unmount) mod.unmount();
+    current = null;
+    document.body.classList.remove('sheet-open');
+    const sheet = $('sheet');
+    sheet.classList.remove('is-open');
+    setTimeout(() => {
+      if (!current) {
+        sheet.hidden = true;
+        $('sheetBody').innerHTML = '';
+      }
+    }, 320);
+    setHash(null);
+    if (glOk) {
+      CM.scene.setPaused(false);
+      CM.scene.unfocus();
+    }
+  }
+
+  /* Fly to the figure first when the world is showing, then open its dashboard. */
+  function go(id) {
+    if (current) return open(id);
+    if (glOk) CM.scene.focus(id);
+    else open(id);
+  }
+
+  CM.app = { open: go, close, greeting };
+
+  function boot() {
+    buildDock();
+    glOk = CM.scene.init({
+      canvas: $('gl'),
+      labelsEl: $('labels'),
+      projects: CM.projects,
+      onGreet: typeGreeting,
+      onLeave,
+      onWorld,
+      onPick: open,
+    });
+    if (!glOk) {
+      document.body.classList.add('no-gl');
+      typeGreeting();
+      setTimeout(onWorld, 2600);
+    }
+    refreshMeta();
+    setInterval(refreshMeta, 1000);
+
+    $('enterBtn').addEventListener('click', () => (glOk ? CM.scene.enter() : onWorld()));
+    $('skipBtn').addEventListener('click', () => (glOk ? CM.scene.skipIntro() : onWorld()));
+    $('backBtn').addEventListener('click', close);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (current) close();
+        else if (glOk && CM.scene.mode() === 'intro') CM.scene.enter();
+        return;
+      }
+      if (e.key === 'Enter' && !current && glOk && CM.scene.mode() === 'intro' && !e.target.closest('button')) {
+        CM.scene.enter();
+      }
+    });
+
+    let rt = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(rt);
+      rt = setTimeout(() => {
+        const mod = current && CM.panels[current];
+        if (mod && mod.resize) mod.resize();
+      }, 120);
+    });
+
+    const fromHash = () => {
+      const h = location.hash.slice(1);
+      if (h && CM.panels[h] && h !== current) {
+        if (glOk) CM.scene.skipIntro();
+        open(h);
+      } else if (!h && current) close();
+    };
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>

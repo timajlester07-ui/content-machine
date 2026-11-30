@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Content Machine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A personal command center: a particle world where every project stands in its own beam of light.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Particle world. Each figure is a project; click one to open it."></canvas>
+<div id="labels" class="labels"></div>
+
+<header class="hud-top">
+  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Content Machine</div>
+  <div class="clock num" id="clock"></div>
+</header>
+
+<section id="intro" class="intro">
+  <p class="greet" id="greet" aria-live="polite"></p>
+  <button class="btn" id="enterBtn" type="button" hidden>Enter the world <kbd>Enter</kbd></button>
+</section>
+<button class="skip" id="skipBtn" type="button">Skip intro</button>
+
+<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it</p>
+<nav class="dock" id="dock" aria-label="Projects" hidden></nav>
+
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-scroll">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow" id="sheetEyebrow">Dashboard</p>
+          <h1 id="sheetTitle"></h1>
+          <p class="sub" id="sheetSub"></p>
+        </div>
+        <button class="btn back" id="backBtn" type="button">Back to the world <span class="k">Esc</span></button>
+      </div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/panels/trading.js"></script>
+<script src="js/panels/btc.js"></script>
+<script src="js/panels/speaking.js"></script>
+<script src="js/panels/content.js"></script>
+<script src="js/panels/jarvis.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+/*
+ * BTC 15m Recorder: watches 15-minute BTC up/down rounds. Each round's target is the
+ * price when it opens; it closes UP if BTC finishes at or above the target.
+ * Live mode reads public tickers from Coinbase, Kraken and Bitstamp and uses the median.
+ * If none can be reached (offline, or a sandbox that blocks them) it runs a simulated feed
+ * and says so on screen.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const f = CM.fmt;
+  const ROUND = 15 * 60 * 1000;
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const FEEDS = [
+    { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/BTC-USD/spot', parse: (j) => +j.data.amount },
+    { name: 'Kraken', url: 'https://api.kraken.com/0/public/Ticker?pair=XBTUSD', parse: (j) => +Object.values(j.result)[0].c[0] },
+    { name: 'Bitstamp', url: 'https://www.bitstamp.net/api/v2/ticker/btcusd/', parse: (j) => +j.last },
+  ];
+  const B = (CM.btc = { mode: 'sim', speed: 1, feeds: 3, ticks: [], rounds: [], cur: null, log: [], vt: Date.now(), price: null, prev: null, sigma: 6, lastLog: 0, acc: 0 });
+  let simP = 64600 + Math.random() * 800;
+  let root = null;
+  let raf = 0;
+  let lastText = 0;
+
+  function ticker(start) {
+    const d = new Date(start + ROUND);
+    return `BTC15M-${String(d.getFullYear()).slice(2)}${MONTHS[d.getMonth()]}${f.pad(d.getDate())}${f.pad(d.getHours())}${f.pad(d.getMinutes())}`;
+  }
+
+  function estSigma() {
+    const t = B.ticks;
+    const n = Math.min(240, t.length - 1);
+    if (n < 20) return B.sigma;
+    let s = 0;
+    for (let i = t.length - n; i < t.length; i++) {
+      const dp = t[i].p - t[i - 1].p;
+      const dt = Math.max(1, (t[i].t - t[i - 1].t) / 1000);
+      s += (dp * dp) / dt;
+    }
+    return Math.max(0.5, Math.sqrt(s / n));
+  }
+
+  function pUp(price, strike, leftS) {
+    if (leftS <= 0) return price >= strike ? 1 : 0;
+    return CM.normCdf((price - strike) / (B.sigma * Math.sqrt(leftS)));
+  }
+
+  function addLog(t, msg) {
+    B.log.push(`${f.hms(t)}  ${msg}`);
+    if (B.log.length > 250) B.log.splice(0, B.log.length - 200);
+  }
+
+  function onTick(t, p) {
+    B.vt = t;
+    B.price = p;
+    B.ticks.push({ t, p });
+    if (B.ticks.length > 4200) B.ticks.splice(0, B.ticks.length - 3600);
+    const rs = Math.floor(t / ROUND) * ROUND;
+    if (!B.cur || B.cur.start !== rs) {
+      if (B.cur && B.cur.start < rs) {
+        const c = B.cur;
+        c.close = B.prev != null ? B.prev : p;
+        c.result = c.close >= c.strike ? 'UP' : 'DOWN';
+        if (c.call === 'UP' || c.call === 'DOWN') c.hit = c.call === c.result;
+        B.rounds.push(c);
+        if (B.rounds.length > 96) B.rounds.shift();
+        const callNote = c.hit === undefined ? '' : c.hit ? '  call hit' : '  call missed';
+        addLog(t, `closed ${c.ticker}  ${c.result}  ${f.usd(c.strike)} → ${f.usd(c.close)}${callNote}`);
+        if (B.mode === 'live') CM.store.set('btc-live', B.rounds.slice(-96));
+      }
+      B.cur = { start: rs, strike: p, ticker: ticker(rs), call: null };
+      addLog(t, `opened ${B.cur.ticker}  target ${f.usd(p)}`);
+    }
+    B.prev = p;
+    const left = (rs + ROUND - t) / 1000;
+    if (!B.cur.call && left <= 600) {
+      B.sigma = estSigma();
+      const P = pUp(p, B.cur.strike, left);
+      B.cur.pCall = P;
+      B.cur.call = P >= 0.62 ? 'UP' : P <= 0.38 ? 'DOWN' : 'SKIP';
+      addLog(t, `call ${B.cur.call} at ${Math.round(P * 100)}% with ${f.mmss(left)} left`);
+    }
+    if (t - B.lastLog >= 30000) {
+      B.lastLog = t;
+      B.sigma = estSigma();
+      const P = pUp(p, B.cur.strike, left);
+      const bid = Math.max(1, Math.min(98, Math.floor(P * 100)));
+      addLog(t, `BTC ${f.usd(p)} (${B.mode === 'live' ? B.feeds + '/3 feeds' : 'sim feed'})  |  ${B.cur.ticker}  Yes ${bid}c/${bid + 1}c  target ${f.usd(B.cur.strike)}  ${f.mmss(left)} left`);
+    }
+  }
+
+  function simStep() {
+    simP += CM.gauss() * 6.2 + (Math.random() < 0.002 ? CM.gauss() * 60 : 0);
+    return simP;
+  }
+
+  function prewarm() {
+    const now = Date.now();
+    let t = Math.floor((now - 12 * 3600 * 1000) / 1000) * 1000;
+    while (t < now) {
+      onTick(t, simStep());
+      t += 1000;
+    }
+  }
+
+  function resetForLive() {
+    B.mode = 'live';
+    B.ticks = [];
+    B.log = [];
+    B.cur = null;
+    B.prev = null;
+    B.lastLog = 0;
+    B.rounds = CM.store.get('btc-live', []) || [];
+    addLog(Date.now(), 'live feeds connected: Coinbase, Kraken, Bitstamp (median)');
+  }
+
+  async function fetchFeeds() {
+    const results = await Promise.allSettled(
+      FEEDS.map(async (fd) => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 3500);
+        try {
+          const r = await fetch(fd.url, { signal: ctl.signal, cache: 'no-store' });
+          const v = fd.parse(await r.json());
+          if (!isFinite(v) || v <= 0) throw new Error('bad price');
+          return v;
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+    return results.filter((r) => r.status === 'fulfilled').map((r) => r.value).sort((a, b) => a - b);
+  }
+
+  const median = (v) => (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2);
+
+  async function liveLoop() {
+    const vals = await fetchFeeds().catch(() => []);
+    B.feeds = vals.length;
+    if (vals.length) onTick(Date.now(), median(vals));
+    setTimeout(liveLoop, 5000);
+  }
+
+  // Start on the simulator so the screen is never empty, then switch to live if a feed answers.
+  prewarm();
+  const simTimer = setInterval(() => {
+    if (B.mode !== 'sim') return;
+    B.acc += 250 * B.speed;
+    while (B.acc >= 1000) {
+      B.acc -= 1000;
+      onTick(B.vt + 1000, simStep());
+    }
+  }, 250);
+  fetchFeeds()
+    .then((vals) => {
+      if (!vals.length) return;
+      clearInterval(simTimer);
+      resetForLive();
+      B.feeds = vals.length;
+      onTick(Date.now(), median(vals));
+      setTimeout(liveLoop, 5000);
+      if (root) mountInner(root);
+    })
+    .catch(() => {});
+
+  /* ---------- drawing ---------- */
+
+  function drawGauge(cv, P) {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h - 22;
+    const R = Math.max(20, Math.min(w / 2 - 22, h - 40));
+    const segs = 24;
+    ctx.lineWidth = 11;
+    for (let i = 0; i < segs; i++) {
+      const a0 = Math.PI + (i / segs) * Math.PI + 0.014;
+      const a1 = Math.PI + ((i + 1) / segs) * Math.PI - 0.014;
+      const mid = (i + 0.5) / segs;
+      const on = mid <= P;
+      ctx.strokeStyle = on ? (mid < 0.5 ? CM.hexA('#ff6161', 0.35 + (0.5 - mid)) : CM.hexA('#43d99a', 0.35 + (mid - 0.5))) : 'rgba(236,232,223,0.07)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, a0, a1);
+      ctx.stroke();
+    }
+    const a = Math.PI + P * Math.PI;
+    ctx.strokeStyle = '#ece8df';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18));
+    ctx.stroke();
+    ctx.fillStyle = '#ece8df';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = '600 24px ' + CM.FONTS.MONO;
+    ctx.fillStyle = P >= 0.5 ? '#43d99a' : '#ff6161';
+    ctx.fillText(Math.round(P * 100) + '%', cx, cy - R * 0.38);
+    ctx.font = '10px ' + CM.FONTS.MONO;
+    ctx.fillStyle = '#8b8a85';
+    ctx.fillText('DOWN', cx - R, cy + 16);
+    ctx.fillText('UP', cx + R, cy + 16);
+  }
+
+  const parts = [];
+  for (let i = 0; i < 1400; i++) parts.push({ u: Math.random() * 6.283, v: Math.random() * 6.283, s: 0.4 + Math.random() * 0.9, r: Math.random() });
+
+  function drawVortex(cv, P, dt) {
+    const { ctx, w, h } = CM.canvas(cv);
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    const cx = w / 2;
+    const cy = h / 2;
+    const S = Math.min(w * 0.42, h) * 2.3;
+    const tilt = 1.12;
+    const ct = Math.cos(tilt);
+    const st = Math.sin(tilt);
+    const speed = 0.25 + Math.min(1.5, Math.abs(P - 0.5) * 3);
+    for (const p of parts) {
+      p.u += dt * p.s * speed;
+      p.v += dt * p.s * 0.6;
+      const rr = 1 + 0.42 * Math.cos(p.v);
+      const x = rr * Math.cos(p.u);
+      const y0 = rr * Math.sin(p.u);
+      const z0 = 0.42 * Math.sin(p.v);
+      const y = y0 * ct - z0 * st;
+      const z = y0 * st + z0 * ct;
+      const k = S / (4.2 - z);
+      const a = 0.25 + 0.55 * ((z + 1.5) / 3);
+      ctx.fillStyle = p.r < P ? CM.hexA('#43d99a', a) : CM.hexA('#ff6161', a);
+      ctx.fillRect(cx + x * k, cy + y * k, 1.6, 1.6);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------- panel ---------- */
+
+  const $ = (id) => root.querySelector('#' + id);
+
+  function renderText() {
+    const c = B.cur;
+    if (!c || B.price == null) return;
+    const left = (c.start + ROUND - B.vt) / 1000;
+    const P = pUp(B.price, c.strike, left);
+    const live = B.mode === 'live';
+    const src = $('bxSrc');
+    src.textContent = live ? `Live · ${B.feeds}/3 feeds` : 'Simulated feed';
+    src.className = 'pill ' + (live ? (B.feeds ? 'is-on' : 'is-warn') : 'is-warn');
+    $('bxSrcNote').textContent = live
+      ? 'Median of Coinbase, Kraken and Bitstamp, polled every 5 seconds.'
+      : 'Public price feeds could not be reached here, so prices come from a random walk. Open the page with network access for live data.';
+    $('bxSpeedWrap').hidden = live;
+    $('bxPrice').textContent = f.usd(B.price);
+    const d = B.price - c.strike;
+    const pd = $('bxDist');
+    pd.textContent = `${d >= 0 ? '+' : '-'}${f.usd(Math.abs(d)).slice(1)} from target`;
+    pd.className = 'fine num ' + (d >= 0 ? 'up' : 'down');
+    $('bxFeeds').textContent = `${live ? B.feeds + '/3 feeds' : 'simulated'} · ${f.hms(B.vt)}`;
+    $('bxTicker').textContent = c.ticker;
+    $('bxLeft').textContent = `${f.mmss(left)} left · Yes ${Math.max(1, Math.min(98, Math.floor(P * 100)))}c / ${Math.max(2, Math.min(99, Math.floor(P * 100) + 1))}c`;
+    $('bxBar').style.width = (100 * (1 - left / 900)).toFixed(1) + '%';
+    $('bxStrike').textContent = f.usd(c.strike);
+    $('bxCall').textContent = c.call ? (c.call === 'SKIP' ? 'Skipped this round' : `Called ${c.call} at ${Math.round(c.pCall * 100)}%`) : `Calls at 10:00 left`;
+
+    const calls = B.rounds.filter((r) => r.hit !== undefined);
+    const hits = calls.filter((r) => r.hit).length;
+    $('bxRec').textContent = calls.length ? `${hits}–${calls.length - hits}` : '—';
+    $('bxRecNote').textContent = calls.length ? `${Math.round((hits / calls.length) * 100)}% hit rate over ${calls.length} calls` : 'No finished calls yet';
+
+    const recent = B.rounds.slice(-10).reverse();
+    $('bxStrip').innerHTML =
+      recent
+        .map(
+          (r) =>
+            `<span class="chip ${r.result === 'UP' ? 'up' : 'down'}"><b class="num">${f.hm(r.start + ROUND)}</b> ${r.result === 'UP' ? '▲' : '▼'} ${r.result} <span class="num">${f.usd0(r.strike)} → ${f.usd0(r.close)}</span></span>`
+        )
+        .join('') || '<span class="fine">Finished rounds show up here.</span>';
+
+    const last = B.rounds.slice(-48);
+    const ups = last.filter((r) => r.result === 'UP').length;
+    $('bxUpShare').textContent = last.length ? `${ups} up · ${last.length - ups} down` : '';
+    $('bxHeat').innerHTML =
+      last
+        .map((r) => {
+          const ch = (r.close - r.strike) / r.strike;
+          const k = Math.min(1, Math.abs(ch) / 0.003);
+          const col = r.result === 'UP' ? '67,217,154' : '255,97,97';
+          const mark = r.hit === undefined ? '' : r.hit ? '✓' : '✗';
+          return `<div class="cell" style="background:rgba(${col},${(0.18 + 0.6 * k).toFixed(2)})" title="${r.ticker}: ${r.result}, ${f.usd(r.strike)} → ${f.usd(r.close)}"><span class="num">${f.hm(r.start)}</span><b class="num">${f.pct(ch, 2)}</b><i>${mark}</i></div>`;
+        })
+        .join('') || '<p class="empty">Rounds fill this grid as they finish.</p>';
+
+    const log = $('bxLog');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    log.textContent = B.log.slice(-120).join('\n');
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+
+  function renderChart() {
+    const c = B.cur;
+    if (!c) return;
+    const from = B.vt - 45 * 60 * 1000;
+    const src = B.ticks.filter((t) => t.t >= from);
+    const stepN = Math.max(1, Math.floor(src.length / 600));
+    const pts = [];
+    for (let i = 0; i < src.length; i += stepN) pts.push({ x: src[i].t, y: src[i].p });
+    if (src.length) pts.push({ x: src[src.length - 1].t, y: src[src.length - 1].p });
+    CM.lineChart($('bxChart'), pts, {
+      color: '#5fe0c8',
+      xMin: from,
+      xMax: c.start + ROUND,
+      xFmt: f.hm,
+      yFmt: (v) => f.usd0(v),
+      ref: c.strike,
+      refFrom: c.start,
+      refLabel: 'target',
+      shade: [c.start, c.start + ROUND],
+      empty: 'Waiting for prices…',
+    });
+  }
+
+  let lastFrame = 0;
+  function loop(ts) {
+    if (!root) return;
+    const dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0.016;
+    lastFrame = ts;
+    const c = B.cur;
+    const P = c && B.price != null ? pUp(B.price, c.strike, (c.start + ROUND - B.vt) / 1000) : 0.5;
+    drawVortex($('bxVortex'), P, dt);
+    if (ts - lastText > 250) {
+      lastText = ts;
+      renderText();
+      renderChart();
+      drawGauge($('bxGauge'), P);
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function mountInner(el) {
+    el.innerHTML = `
+    <div class="src-row">
+      <span class="pill" id="bxSrc"></span>
+      <span class="fine" id="bxSrcNote"></span>
+      <span class="seg" id="bxSpeedWrap" role="group" aria-label="Simulation speed">
+        ${[1, 10, 60].map((s) => `<button type="button" data-speed="${s}" aria-pressed="${B.speed === s}">${s}×</button>`).join('')}
+      </span>
+    </div>
+    <div class="grid">
+      <article class="card s3"><h3>BTC · ${B.mode === 'live' ? 'median of 3' : 'simulated'}</h3><p class="big num" id="bxPrice"></p><p class="fine num" id="bxFeeds"></p></article>
+      <article class="card s3"><h3>Round</h3><p class="mid num" id="bxTicker"></p><div class="bar" aria-hidden="true"><i id="bxBar"></i></div><p class="fine num" id="bxLeft"></p></article>
+      <article class="card s3"><h3>Target</h3><p class="big num" id="bxStrike"></p><p class="fine num" id="bxDist"></p></article>
+      <article class="card s3"><h3>Bot calls</h3><p class="big num" id="bxRec"></p><p class="fine num" id="bxRecNote"></p><p class="fine" id="bxCall"></p></article>
+      <div class="s12 strip" id="bxStrip" aria-label="Recent rounds"></div>
+      <article class="card s8"><header class="card-h"><h3>Price · last 45 minutes</h3>
+        <span class="legend"><i class="sw" style="--c:#5fe0c8"></i>BTC <i class="sw dash" style="--c:#ffb03b"></i>Target, current round</span></header>
+        <canvas class="chart" id="bxChart" style="height:280px"></canvas></article>
+      <article class="card s4"><header class="card-h"><h3>Chance it closes up</h3></header>
+        <canvas id="bxGauge" style="height:150px;width:100%"></canvas>
+        <canvas id="bxVortex" style="height:160px;width:100%" aria-hidden="true"></canvas>
+        <p class="fine">Green particles are the share of outcomes that finish above target.</p></article>
+      <article class="card s5"><header class="card-h"><h3>Last 48 rounds</h3><span class="fine num" id="bxUpShare"></span></header>
+        <div class="heat" id="bxHeat"></div>
+        <p class="fine">Green closed up, red closed down. Brighter means a bigger move. ✓ and ✗ mark the bot's calls.</p></article>
+      <article class="card s7"><header class="card-h"><h3>Recorder</h3><span class="fine">A line every 30 seconds</span></header>
+        <pre class="log" id="bxLog" tabindex="0"></pre></article>
+      <article class="card s12"><header class="card-h"><h3>How the call works</h3></header>
+        <p class="prose">With ten minutes left in a round, the bot estimates BTC's volatility from the last few minutes of prices, then works out the chance the price ends at or above the target.
+        It calls UP at 62% or higher, DOWN at 38% or lower, and skips anything in between. The Yes price is that chance in cents.</p></article>
+    </div>`;
+    el.querySelectorAll('[data-speed]').forEach((b) =>
+      b.addEventListener('click', () => {
+        B.speed = +b.dataset.speed;
+        el.querySelectorAll('[data-speed]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      })
+    );
+    lastText = 0;
+  }
+
+  CM.panels['btc-15m'] = {
+    eyebrow: 'Recorder · BTC 15-minute rounds',
+    sub: 'Every 15-minute BTC up/down round: the median price across three exchanges, the target, the implied Yes price, the bot’s call and the result.',
+    status: () => (B.price ? `${f.usd0(B.price)} · ${B.mode === 'live' ? 'live' : 'sim'}` : 'connecting'),
+    summary: () => {
+      const calls = B.rounds.filter((r) => r.hit !== undefined);
+      const hits = calls.filter((r) => r.hit).length;
+      const left = B.cur ? (B.cur.start + ROUND - B.vt) / 1000 : 0;
+      return `BTC ${B.price ? f.usd(B.price) : '—'} (${B.mode === 'live' ? `live, ${B.feeds}/3 feeds` : 'simulated feed'}). Round ${B.cur ? B.cur.ticker : '—'} has ${f.mmss(left)} left. Calls ${hits}–${calls.length - hits}.`;
+    },
+    mount(el) {
+      root = el;
+      mountInner(el);
+      lastFrame = 0;
+      raf = requestAnimationFrame(loop);
+    },
+    unmount() {
+      root = null;
+      cancelAnimationFrame(raf);
+    },
+  };
+})();
