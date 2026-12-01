@@ -7,7 +7,8 @@ A personal command center. It opens with a particle vortex that collapses into a
 | **Jarvis** | Talk or type. Jarvis answers out loud. It knows today's workout, logs lifts ("log bench 300 at RPE 7") and bodyweight ("bodyweight 181.4"), and reads you your TikTok numbers, the BTC price, the trading bot and the days to Nationals. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
 | **Lifting** | Road to 1,700, carried over from the original Jarvis app: six 4-week Ramp blocks, a 7-week Peak and a Taper into USPA Nationals (Jul 7, 2027). It has every session with loads and plates from your maxes (585/345/575), set check-offs, top singles with RPE that feed the estimated total, new maxes at the end of each block, extra exercises, notes, bodyweight with a 7-day average, and nutrition targets that change for training days, the trim, carb-up, weigh-in and meet day. |
 | **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks from today's training. |
-| **Trading Bots** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener, checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
+| **Coin Bot** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener, checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
+| **Options Bot** | Put credit spreads on SPY and QQQ on an **Alpaca paper account**: orders fill against real option quotes with paper money. It sells the ~0.20-delta put 30–45 days out and buys the put $5 below, takes profit at 50% of the credit, stops at 2× the credit, and closes at 21 days left. It compares its real win rate with the odds the market priced in at entry. It refuses to run against a live account. |
 | **BTC 15m Recorder** | 15-minute BTC up/down rounds. It uses the median of Coinbase, Kraken and Bitstamp, the target, the implied Yes price, its own calls and hit rate, a heatmap and a recorder log. It is live when the exchanges are reachable and a labelled simulation when they aren't. |
 
 ## Run it (recommended: with the server)
@@ -66,6 +67,19 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 
 Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. A stop can fill well past −20% when the price gaps, and a coin whose pool disappears is closed at a total loss, the way it would be for real.
 
+## Options bot setup
+
+1. Make a free account at [alpaca.markets](https://alpaca.markets) and switch to the **Paper** account.
+2. Make sure the paper account has options trading at **level 3** (needed for spreads), and set the paper balance you want to test with (for example $5,000).
+3. Generate **paper** API keys and add them to `.env`:
+   ```
+   ALPACA_API_KEY_ID=...
+   ALPACA_API_SECRET_KEY=...
+   ```
+4. Restart Jarvis. The bot checks every minute and only opens spreads between 10:00 and 3:30 ET on market days.
+
+It uses Alpaca's free option data (`indicative`, where option quotes are adjusted and trades delayed) unless you set `ALPACA_OPTIONS_FEED=opra` with a paid data plan. The fills come from Alpaca's paper engine either way. Every rule can be changed in `.env` (see `.env.example`). Each spread lasts days to weeks, so the 30-trade gate takes a few months; shorten `OPTIONS_DTE_MIN`/`OPTIONS_DTE_MAX` if you want faster feedback.
+
 ## Voice
 
 Jarvis speaks with your browser's built-in voice. It picks a British male voice when one is installed, and **Voice on/Muted** toggles it. Talking to Jarvis uses the browser's speech recognition, which Chrome, Edge and Safari have. Where it isn't available, the talk button opens the Jarvis console so you can type. Browsers only let a page speak after you click or press a key, so the spoken welcome plays when you enter the world.
@@ -102,6 +116,8 @@ js/voice.js         speaking and listening
 js/scene.js         Three.js intro, particle world, figures, camera
 js/app.js           systems list, greeting, talk button, routing
 js/panels/*.js      one file per dashboard
+server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)
+server/options.mjs  options bot (Alpaca paper account)
 server/server.mjs   data, live TikTok, Claude
 scripts/build.mjs   bundles everything into dist/
 ```

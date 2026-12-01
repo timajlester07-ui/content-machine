@@ -265,7 +265,7 @@
 
   CM.panels['trading-bots'] = {
     eyebrow: LIVE ? 'Dashboard · real prices, paper money' : 'Dashboard · simulation',
-    sub: 'One trader, paper money only. It finds fresh Solana coins, runs a safety check on each, and trades by the rules below. Real money stays off until the gate passes.',
+    sub: 'The coin bot: paper money on fresh Solana coins. It runs a safety check on each and trades by the rules below. Separate from the options bot. Real money stays off until the gate passes.',
     status: () => {
       const v = vm();
       return v ? `${f.usd(v.equity)} paper · ${v.mode === 'live' ? 'real prices' : 'sim'}` : 'connecting';

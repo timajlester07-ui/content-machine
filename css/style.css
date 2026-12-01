@@ -390,3 +390,11 @@ textarea { resize: vertical; }
 .mini .eyebrow { margin: 0; font-size: 9.5px; }
 .mini b { font-size: 22px; font-weight: 500; }
 .mini .fine { margin: 0; }
+
+/* Options bot setup */
+.setup { margin-bottom: 12px; }
+.steps-list { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: #d8d5cd; max-width: 75ch; }
+.steps-list a { color: var(--ink); }
+.code { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: #060607; border: 1px solid var(--line); font: 12px/1.6 var(--f-mono); color: #cfcbc2; overflow-x: auto; white-space: pre; }
+code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; background: rgba(236, 232, 223, 0.08); }
+.tbl th:last-child:not(.r), .tbl td:last-child:not(.r) { padding-left: 14px; }

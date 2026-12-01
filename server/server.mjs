@@ -7,25 +7,18 @@
 // Run: npm start   (then open http://localhost:3000)
 // Settings live in a .env file next to package.json. See .env.example.
 
+import './env.mjs'; // must stay first: loads .env before the bots read their settings
 import http from 'node:http';
 import { readFile, writeFile, mkdir, stat, rename } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTrader } from './trader.mjs';
+import { createOptionsBot } from './options.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
 
-// ---- .env (tiny parser so the server has no required dependencies) ----
-const envFile = path.join(ROOT, '.env');
-if (existsSync(envFile)) {
-  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
-  }
-}
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -60,6 +53,10 @@ let store = await readJSON('store.json', {});
 // ---- Paper trader on real prices (runs as long as the server runs) ----
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
+
+// ---- Options bot on an Alpaca paper account (only when keys are in .env) ----
+const optionsBot = createOptionsBot({ readJSON, writeJSON });
+await optionsBot.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -251,7 +248,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -277,6 +274,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/trader/reset' && req.method === 'POST') {
       trader.reset();
       return send(res, 200, trader.state());
+    }
+    if (p === '/api/options') return send(res, 200, optionsBot.state());
+    if (p === '/api/options/running' && req.method === 'POST') {
+      optionsBot.setRunning(JSON.parse(await readBody(req)).running);
+      return send(res, 200, optionsBot.state());
+    }
+    if (p === '/api/options/reset' && req.method === 'POST') {
+      optionsBot.reset();
+      return send(res, 200, optionsBot.state());
     }
 
     if (p.startsWith('/api/kv/') && req.method === 'PUT') {
@@ -351,4 +357,6 @@ server.listen(PORT, HOST, () => {
   console.log(`  Claude answers: ${claude ? `on (${MODEL})` : 'off (add ANTHROPIC_API_KEY to .env, then npm install)'}`);
   console.log(`  TikTok: live public stats for @${HANDLE}${TIKTOK_KEY ? ', official API configured' : ''}`);
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
+  const o = optionsBot.state();
+  console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });

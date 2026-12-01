@@ -133,7 +133,12 @@
       return say(CM.tiktok.describe());
     }
     if (/\b(btc|bitcoin)\b/.test(l) && !/^open/.test(l) && CM.panels['btc-15m']) return say(CM.panels['btc-15m'].summary());
-    if (/\b(trading|bot|paper)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) return say(CM.panels['trading-bots'].summary());
+    if (/\b(options?|spreads?|alpaca)\b/.test(l) && !/^open/.test(l) && CM.panels['options-bot']) return say(CM.panels['options-bot'].summary());
+    if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
+      const parts = [CM.panels['trading-bots'].summary()];
+      if (/\bbots\b|trading/.test(l) && CM.panels['options-bot']) parts.push(CM.panels['options-bot'].summary());
+      return say(parts.join(' '));
+    }
     if (/\b(time|date|what day)\b/.test(l) && l.length < 30) {
       const d = new Date();
       return say(`It's ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} on ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
