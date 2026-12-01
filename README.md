@@ -71,6 +71,16 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 
 Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. Open positions are checked every 5 seconds, and the stop and take profit are judged on what selling would return after fees and slippage, so the record lands close to −20% and +40%. A stop can still fill past −20% when a coin crashes between two checks, and a coin whose pool disappears for a minute is closed at a total loss, the way it would be for real.
 
+### Before the coin bot goes live (agreed plan)
+
+1. Paper-test for a week and reach at least 100 trades, positive after fees.
+2. Replay the paper record three ways (no daily rules, a hard +$50 daily profit cap, a give-back stop) and pick the one that earned the most.
+3. Build live mode with these safety rules:
+   - **Daily stop-loss:** stop for the day at −$50 (5% of $1,000).
+   - **Give-back stop:** once up $50 on the day, stop if half of the day's peak profit is given back; the stop rises with the peak.
+   - **Kill switch:** stop completely if the account falls 20% below its starting balance, until reviewed.
+4. Start live with $250 for a week and compare real fills with paper before scaling to $1,000.
+
 ## Copy bot
 
 Runs on the server with no keys. It's slow on purpose: testing one wallet means reading hundreds of its transactions and replaying up to 50 of its buys on minute candles, so expect hours before the first wallet is approved and longer before the first copy. Most wallets fail; the dashboard shows why.
