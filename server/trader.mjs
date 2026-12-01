@@ -814,7 +814,7 @@ export function createTrader({ readJSON, writeJSON }) {
         open: s.open.map((p) => ({ addr: p.addr, sym: p.sym, url: p.url, size: p.size, entry: p.entryRaw, price: p.price, pct: (p.qty * p.price) / p.size - 1, held: Math.round((Date.now() - p.openedAt) / 1000), liq: p.liq })),
         closed: s.closed.slice(-60), equity: s.equity.slice(-600), thoughts: s.thoughts.slice(-30),
         stats: s.stats, maxDD: s.maxDD, rules: RULES, filters: filterReport(), queue: queue.length, lastTick: s.lastTick, lastError,
-        checkedLastHour: s.checkedAt.length, retrying: Object.keys(s.retry).length, sources: s.sources, variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000, learning: learnReport(),
+        runs: s.runs || [], checkedLastHour: s.checkedAt.length, retrying: Object.keys(s.retry).length, sources: s.sources, variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000, learning: learnReport(),
       };
     },
     tick, // exposed for tests
@@ -847,9 +847,11 @@ export function createTrader({ readJSON, writeJSON }) {
       save();
     },
     reset() {
-      s = fresh();
-      queue.length = 0; // variants restart with the record
-      think('Reset to $250 paper money.');
+      // Keep what protects the next run: the copycat name memory and the coins waiting for a re-check.
+      const keep = { names: s.names, retry: s.retry, runs: (s.runs || []).concat({ startedAt: s.startedAt, endedAt: Date.now(), start: s.start, end: equityNow(), trades: s.stats.n, wins: s.stats.wins }) };
+      s = { ...fresh(), ...keep };
+      queue.length = 0; // rule tests and learning restart with the record
+      think(`Reset to $250 paper money. Previous run: ${keep.runs[keep.runs.length - 1].trades} trades, ended at ${usd(keep.runs[keep.runs.length - 1].end)}. Copycat memory kept.`);
       save();
     },
   };
