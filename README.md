@@ -95,6 +95,15 @@ It also runs three things that don't change its trading, to learn what works:
 - **Coin stats at buy.** Pool size, age, market cap, 5-minute and 1-hour price change, buy share, trade count, RugCheck score and warnings, and socials. The dashboard compares winners' medians with losers'.
 - **After selling.** Each sold coin is followed for 2 hours. This shows whether take-profits left money behind and whether stopped-out coins came back.
 
+**It learns from all of this.** It checks its rule tests every 10 minutes, following the owner's learning rules:
+- **Adopts** a stricter entry rule on its own only when that test made at least $0.50 more per trade than the current rules over 30+ trades, and was ahead on both older and newer trades. The change goes in a log with its evidence and date, and the tests restart on the new rules plus a test one step stricter.
+- **Re-checks** every adopted rule 30 trades later and undoes it if profit per trade didn't improve.
+- **Retires** a test that clearly loses on both older and newer trades.
+- **Finds new ideas** in the coin stats once it has 40+ trades with stats: a single threshold that would have cut losers on older and newer trades alike. Each idea becomes a new test that has to prove itself going forward before it can be adopted.
+- **Suggests exit tests** from the after-sale data: a higher take-profit if most take-profits kept climbing, a wider stop if most stopped coins came back.
+- **Proposes** any exit change (take-profit, stop or trailing) to the owner, with Approve and Reject buttons on the dashboard. It never loosens anything or changes size or limits on its own.
+- **Says plainly** if it is still negative after 100 trades.
+
 Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. Open positions are checked every 2 seconds, and the stop and take profit are judged on what selling would return after fees and slippage, so the record lands close to −20% and +40%. A stop can still fill past −20% when a coin crashes between two checks, and a coin whose pool disappears for a minute is closed at a total loss, the way it would be for real.
 
 ### Before the coin bot goes live (agreed plan)

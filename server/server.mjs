@@ -292,6 +292,11 @@ const server = http.createServer(async (req, res) => {
       const r = await trader.sellNow(String(JSON.parse(await readBody(req, 5000)).addr || ''));
       return send(res, r.error ? 409 : 200, { ...r, state: trader.state() });
     }
+    if (p === '/api/trader/proposal' && req.method === 'POST') {
+      const b = JSON.parse(await readBody(req, 5000));
+      const r = trader.decideProposal(b.id, !!b.approve);
+      return send(res, r.error ? 409 : 200, { ...r, state: trader.state() });
+    }
     if (p === '/api/trader/reset' && req.method === 'POST') {
       trader.reset();
       return send(res, 200, trader.state());

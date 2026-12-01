@@ -166,7 +166,7 @@
         mode: 'live', running: live.running, start: live.start, cash: live.cash, equity: live.equityNow, curve: live.equity,
         open: live.open, closed: live.closed, thoughts: live.thoughts, stats: live.stats, maxDD: live.maxDD, filters: live.filters,
         lastError: live.lastError, queue: live.queue, startedAt: live.startedAt,
-        variants: live.variants || null, afterSale: live.afterSale || null, features: live.features || null,
+        variants: live.variants || null, afterSale: live.afterSale || null, features: live.features || null, learning: live.learning || null,
         rules: [
           ['Size', `${f.usd0(R.size)} a trade`], ['Max open', `${R.maxOpen} positions`], ['Take profit', `+${Math.round(R.takeProfit * 100)}%`, 'up'],
           ['Stop loss', `${Math.round(R.stopLoss * 100)}%`, 'down'], ['Time stop', `${R.maxHoldMin} min`], ['Fees', `${R.fee * 100}% each side + real slippage`],
@@ -292,6 +292,24 @@
 
     $('tbRules').innerHTML = v.rules.map(([k, x, c]) => `<div><dt>${k}</dt><dd class="num ${c || ''}">${CM.esc(x)}</dd></div>`).join('');
 
+    // Learning: what it adopted, what it undid, what it's asking the owner.
+    const LN = v.learning;
+    $('tbLearnCard').hidden = !LN;
+    if (LN) {
+      const when = (t) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      $('tbLearn').innerHTML = `
+        ${LN.proposals.map((p) => `<div class="callout"><b>Needs your OK:</b> ${CM.esc(p.what)}<br><span class="fine">${CM.esc(p.evidence)}</span><div class="row"><button class="btn small primary" type="button" data-prop="${p.id}" data-ok="1">Approve</button><button class="btn small" type="button" data-prop="${p.id}" data-ok="0">Reject</button></div></div>`).join('')}
+        ${LN.alerts.length ? `<ul class="cardlist">${LN.alerts.slice(0, 3).map((a) => `<li><span class="fine num">${when(a.t)}</span> ${CM.esc(a.msg)}</li>`).join('')}</ul>` : ''}
+        <dl class="kv">
+          <div><dt>Rules it learned</dt><dd>${LN.rules.length ? LN.rules.map((r) => CM.esc(r.text)).join('<br>') : 'none yet: it needs 30+ trades in a rule test first'}</dd></div>
+          <div><dt>Exits</dt><dd>${CM.esc(LN.exit)}${LN.exitChanged ? ' <span class="tag">approved by you</span>' : ''}</dd></div>
+          <div><dt>It may change alone</dt><dd>add a stricter entry rule that beat the current rules on 30+ trades, older and newer; undo it if 30 trades later it didn't help</dd></div>
+          <div><dt>Needs your OK</dt><dd>any exit change, anything looser; never touches size or limits</dd></div>
+        </dl>
+        <h4 class="eyebrow">Change log</h4>
+        <ol class="thoughts">${LN.changes.length ? LN.changes.map((c) => `<li><time class="num">${when(c.t)}</time><span><b>${CM.esc(c.what)}</b>. ${CM.esc(c.evidence)}</span></li>`).join('') : '<li><span class="fine">No changes yet. Every change lands here with its evidence and date.</span></li>'}</ol>`;
+    }
+
     // Rule tests: the same coins traded under different rules with pretend money.
     const V = v.variants;
     $('tbVariantsCard').hidden = !V;
@@ -382,6 +400,7 @@
           <ul class="gate" id="tbGate"></ul><p class="fine">Real money stays off until every check passes.</p></article>
         <article class="card s12"><header class="card-h"><h3>Paper equity</h3><span class="fine">${LIVE ? 'One point a minute' : 'One point every 10 seconds'}</span></header>
           <canvas class="chart" id="tbChart" style="height:220px"></canvas></article>
+        <article class="card s12" id="tbLearnCard" hidden><header class="card-h"><h3>What it's learning</h3><span class="fine">checks its rule tests every 10 minutes</span></header><div id="tbLearn"></div></article>
         <article class="card s12" id="tbVariantsCard" hidden><header class="card-h"><h3>Rule tests</h3><span class="fine">the same coins, at the same moment and price, each with its own pretend $250</span></header>
           <div class="tbl-wrap"><table class="tbl" id="tbVariants"></table></div><p class="fine" id="tbVariantsNote"></p></article>
         <article class="card s12" id="tbAfterCard" hidden><header class="card-h"><h3>After selling</h3><span class="fine">every sold coin is followed for 2 hours</span></header><div class="mini-row" id="tbAfter"></div></article>
@@ -422,6 +441,19 @@
         clearTimeout(armTimer);
         if (LIVE) sellLive(id);
         else sellSim(Number(id.slice(3)));
+      });
+      $('tbLearn').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-prop]');
+        if (!b) return;
+        b.disabled = true;
+        try {
+          const r = await fetch('/api/trader/proposal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.dataset.prop), approve: b.dataset.ok === '1' }) });
+          const j = await r.json();
+          if (j.state) live = j.state;
+        } catch (err) {
+          liveErr = "Can't reach the Jarvis server.";
+        }
+        render();
       });
       $('tbReset').addEventListener('click', () => ($('tbConfirm').hidden = false));
       $('tbNo').addEventListener('click', () => ($('tbConfirm').hidden = true));

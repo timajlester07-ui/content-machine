@@ -34,13 +34,42 @@ const AFTER_MIN = 120; // follow each sold coin this long after the sale
 // Rule tests: each variant sees the same coins at the same moment and price as the bot, with its
 // own pretend $250, 3 slots and $25 per trade. Entry rules only ever ADD conditions to the bot's,
 // so every coin a variant could buy has already passed the bot's own checks (and RugCheck).
+// A rule is { key, op: 'min' | 'max', value } on one coin stat. 'min' blocks a coin whose stat is
+// unknown; 'max' lets it through.
 export const VARIANTS = [
-  { id: 'now', name: 'Current rules', desc: 'The bot\'s rules, started fresh at the same time as the others.' },
-  { id: 'A', name: 'A · Bigger pools', desc: 'Only pools with at least $50,000 of liquidity.', minLiquidity: 50000 },
-  { id: 'B', name: "B · Don't chase", desc: 'Skip coins already up more than 30% in the last 5 minutes.', maxChg5m: 0.3 },
-  { id: 'C', name: 'C · Let winners run', desc: 'No +40% take-profit. At +20% the stop moves to break-even, then trails 20% below the peak.', exit: 'trail' },
-  { id: 'D', name: 'D · Fresh buying', desc: 'Buys must be at least 60% of trades in the last 5 minutes.', minBuyShare5m: 0.6 },
+  { id: 'now', name: 'Current rules', desc: "The bot's rules, started fresh at the same time as the others.", rules: [] },
+  { id: 'A', name: 'A · Bigger pools', desc: 'Only pools with at least $50,000 of liquidity.', rules: [{ key: 'liq', op: 'min', value: 50000 }] },
+  { id: 'B', name: "B · Don't chase", desc: 'Skip coins already up more than 30% in the last 5 minutes.', rules: [{ key: 'chg5m', op: 'max', value: 0.3 }] },
+  { id: 'C', name: 'C · Let winners run', desc: 'No +40% take-profit. At +20% the stop moves to break-even, then trails 20% below the peak.', rules: [], exit: 'trail' },
+  { id: 'D', name: 'D · Fresh buying', desc: 'Buys must be at least 60% of trades in the last 5 minutes.', rules: [{ key: 'buyShare5m', op: 'min', value: 0.6 }] },
 ];
+
+export const STAT = {
+  liq: ['pool size', 'usd'], ageMin: ['pool age', 'min'], mcap: ['market cap', 'usd'], vol5m: ['5-min volume', 'usd'], vol1h: ['1-hour volume', 'usd'],
+  chg5m: ['5-min price change', 'pct'], chg1h: ['1-hour price change', 'pct'], chg6h: ['6-hour price change', 'pct'], buyShare5m: ['5-min buy share', 'share'],
+  buyShare1h: ['1-hour buy share', 'share'], txns5m: ['5-min trade count', 'n'], rcScore: ['RugCheck score', 'n'], rcWarnings: ['RugCheck warnings', 'n'], socials: ['socials and websites', 'n'],
+};
+const fmtStat = (key, v) => {
+  const kind = (STAT[key] || [])[1];
+  if (kind === 'usd') return '$' + Math.round(v).toLocaleString('en-US');
+  if (kind === 'pct') return (v >= 0 ? '+' : '') + Math.round(v * 100) + '%';
+  if (kind === 'share') return Math.round(v * 100) + '%';
+  if (kind === 'min') return v >= 120 ? (v / 60).toFixed(1) + 'h' : Math.round(v) + ' min';
+  return String(Math.round(v * 10) / 10);
+};
+export const ruleText = (r) => `${(STAT[r.key] || [r.key])[0]} ${r.op === 'min' ? 'at least' : 'at most'} ${fmtStat(r.key, r.value)}`;
+export const exitText = (e) => (e === 'trail' ? 'no take-profit; break-even stop at +20%, then a 20% trailing stop' : e && typeof e === 'object' ? `take profit at +${Math.round((e.tp ?? RULES.takeProfit) * 100)}%, stop at ${Math.round((e.sl ?? RULES.stopLoss) * 100)}%` : `take profit at +${Math.round(RULES.takeProfit * 100)}%, stop at ${Math.round(RULES.stopLoss * 100)}%`);
+
+/** First rule this coin breaks, as a reason, or null if it passes them all. */
+export function ruleBlocks(rules, f) {
+  for (const r of rules || []) {
+    const v = f ? f[r.key] : null;
+    if (r.op === 'min' && !(v != null && v >= r.value)) return `${ruleText(r)} (it has ${v == null ? 'unknown' : fmtStat(r.key, v)})`;
+    if (r.op === 'max' && v != null && v > r.value) return `${ruleText(r)} (it has ${fmtStat(r.key, v)})`;
+  }
+  return null;
+}
+export const variantBlocks = (v, f) => ruleBlocks(v.rules, f);
 
 /** What a coin looked like when it was bought, from its DexScreener pair and RugCheck summary. */
 export function featuresOf(pair, rc) {
@@ -67,14 +96,6 @@ export function featuresOf(pair, rc) {
   };
 }
 
-/** Does a variant's extra entry rule allow this coin? Returns null if yes, or the reason. */
-export function variantBlocks(v, f) {
-  if (v.minLiquidity && !(f.liq >= v.minLiquidity)) return `pool under $${v.minLiquidity.toLocaleString('en-US')}`;
-  if (v.maxChg5m != null && f.chg5m != null && f.chg5m > v.maxChg5m) return `already up ${(f.chg5m * 100).toFixed(0)}% in 5 min`;
-  if (v.minBuyShare5m != null && !(f.buyShare5m >= v.minBuyShare5m)) return `buys only ${f.buyShare5m == null ? '?' : Math.round(f.buyShare5m * 100)}% of the last 5 min`;
-  return null;
-}
-
 /** Exit decision on the after-costs change `ch`. Trailing variants move the stop up with the peak. */
 export function exitFor(exit, p, ch, heldMin) {
   if (exit === 'trail') {
@@ -84,7 +105,72 @@ export function exitFor(exit, p, ch, heldMin) {
     if (ch <= stop) return stop > RULES.stopLoss ? (stop === 0 ? 'break-even stop' : 'trailing stop') : 'stop loss';
     return heldMin >= RULES.maxHoldMin ? 'time stop' : null;
   }
-  return ch >= RULES.takeProfit ? 'take profit' : ch <= RULES.stopLoss ? 'stop loss' : heldMin >= RULES.maxHoldMin ? 'time stop' : null;
+  const tp = exit && typeof exit === 'object' && exit.tp != null ? exit.tp : RULES.takeProfit;
+  const sl = exit && typeof exit === 'object' && exit.sl != null ? exit.sl : RULES.stopLoss;
+  return ch >= tp ? 'take profit' : ch <= sl ? 'stop loss' : heldMin >= RULES.maxHoldMin ? 'time stop' : null;
+}
+
+/* ======================================================================================
+ * Learning (pure, exported for tests)
+ * The owner's rules: under 30 trades is noise; a change must hold on older AND newer trades;
+ * the bot may only TIGHTEN entries by itself; exits, loosening, size and limits need the owner;
+ * every change is re-checked after 30 more trades and undone if it didn't help.
+ * ==================================================================================== */
+export const LEARN = { minTrades: 30, minEdge: 0.5, searchMin: 40, keepShare: 0.5, maxBooks: 6, recheckAfter: 30 };
+const perTrade = (a) => (a.length ? a.reduce((x, t) => x + t.pnl, 0) / a.length : 0);
+const halves = (a) => {
+  const s = a.slice().sort((x, y) => x.t - y.t);
+  const m = Math.floor(s.length / 2);
+  return [s.slice(0, m), s.slice(m)];
+};
+
+/** Does challenger `v` beat baseline `b` (closed trades)? Needs 30+ each and a lead in both halves. */
+export function beats(v, b) {
+  if (v.length < LEARN.minTrades || b.length < LEARN.minTrades) return null;
+  const all = [...v.map((t) => t.t), ...b.map((t) => t.t)].sort((x, y) => x - y);
+  const mid = all[Math.floor(all.length / 2)];
+  const part = (a, early) => a.filter((t) => (early ? t.t < mid : t.t >= mid));
+  const d1 = perTrade(part(v, true)) - perTrade(part(b, true));
+  const d2 = perTrade(part(v, false)) - perTrade(part(b, false));
+  const d = perTrade(v) - perTrade(b);
+  return { d, d1, d2, wins: d >= LEARN.minEdge && d1 > 0 && d2 > 0, loses: d <= -LEARN.minEdge && d1 < 0 && d2 < 0 };
+}
+
+/** Search past trades for one stat threshold that would have cut losers on older AND newer trades. */
+export function searchRule(trades, skip = () => false) {
+  const tr = trades.filter((t) => t.feat);
+  if (tr.length < LEARN.searchMin) return null;
+  const H = halves(tr);
+  let best = null;
+  for (const key of Object.keys(STAT)) {
+    const vals = tr.map((t) => t.feat[key]).filter((v) => v != null && isFinite(v)).sort((a, b) => a - b);
+    if (vals.length < LEARN.minTrades) continue;
+    for (const q of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+      const value = vals[Math.floor(q * (vals.length - 1))];
+      for (const op of ['max', 'min']) {
+        const rule = { key, op, value };
+        if (skip(rule)) continue;
+        let score = Infinity;
+        for (const h of H) {
+          const kept = h.filter((t) => !ruleBlocks([rule], t.feat));
+          const d = perTrade(kept) - perTrade(h);
+          if (kept.length < Math.max(8, h.length * LEARN.keepShare) || d < LEARN.minEdge) {
+            score = -Infinity;
+            break;
+          }
+          score = Math.min(score, d);
+        }
+        if (score > 0 && (!best || score > best.score)) best = { rule, score, kept: tr.filter((t) => !ruleBlocks([rule], t.feat)).length, n: tr.length };
+      }
+    }
+  }
+  return best;
+}
+
+/** One step stricter than a rule that just won. */
+export function tighter(r) {
+  const v = r.op === 'min' ? (r.key.startsWith('buyShare') ? Math.min(0.95, r.value + 0.1) : r.value * 1.6) : r.value >= 0 ? r.value * 0.6 : r.value * 1.4;
+  return { key: r.key, op: r.op, value: v };
 }
 const SCAN_MS = 60_000;
 
@@ -136,10 +222,12 @@ export function createTrader({ readJSON, writeJSON }) {
   let lastError = '';
   const queue = [];
 
-  const freshVariants = () => VARIANTS.map((v) => ({ id: v.id, startedAt: Date.now(), cash: RULES.startCash, open: [], closed: [], peak: RULES.startCash, maxDD: 0 }));
+  const newBook = (def) => ({ id: def.id, def, startedAt: Date.now(), cash: RULES.startCash, open: [], closed: [], peak: RULES.startCash, maxDD: 0 });
+  const freshVariants = () => VARIANTS.map((v) => newBook(v));
+  const freshLearn = () => ({ rules: [], exit: null, changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -176,7 +264,7 @@ export function createTrader({ readJSON, writeJSON }) {
   }
   function updateVariants(map) {
     for (const book of s.variants) {
-      const v = VARIANTS.find((x) => x.id === book.id);
+      const v = book.def;
       for (const p of book.open.slice()) {
         const pair = map.get(p.addr);
         if (!pair || !(Number(pair.liquidity?.usd) > 0)) {
@@ -192,7 +280,7 @@ export function createTrader({ readJSON, writeJSON }) {
         p.liq = Number(pair.liquidity.usd);
         const value = p.qty * p.price;
         const ch = (value * (1 - RULES.fee - impact(value, p.liq))) / p.size - 1;
-        const why = exitFor(v.exit, p, ch, (Date.now() - p.openedAt) / 60000);
+        const why = exitFor(v.exit || s.learn.exit || 'fixed', p, ch, (Date.now() - p.openedAt) / 60000);
         if (why) vSell(book, p, why);
       }
       const eq = book.cash + book.open.reduce((a, p) => a + p.qty * p.price, 0);
@@ -232,7 +320,7 @@ export function createTrader({ readJSON, writeJSON }) {
       const value = p.qty * p.price;
       const ch = (value * (1 - RULES.fee - impact(value, p.liq))) / p.size - 1;
       const heldMin = (Date.now() - p.openedAt) / 60000;
-      const why = exitFor('fixed', p, ch, heldMin);
+      const why = exitFor(s.learn.exit || 'fixed', p, ch, heldMin);
       if (why) sell(p, why);
       else keep.push(p);
     }
@@ -310,8 +398,14 @@ export function createTrader({ readJSON, writeJSON }) {
       s.stats.passed++;
       const feat = featuresOf(pair, rc);
       const price0 = Number(pair.priceUsd);
+      // Rules the bot learned (and kept) apply to it and to every rule test built on top of it.
+      const learned = ruleBlocks(s.learn.rules, feat);
+      if (learned) {
+        skip(pair, addr, `learned rule: ${learned}`);
+        continue;
+      }
       for (const book of s.variants) {
-        const v = VARIANTS.find((x) => x.id === book.id);
+        const v = book.def;
         if (variantBlocks(v, feat) || book.open.length >= RULES.maxOpen || book.cash < RULES.size || book.open.some((p) => p.addr === addr)) continue;
         const c = RULES.fee + impact(RULES.size, liq);
         book.cash -= RULES.size;
@@ -387,6 +481,10 @@ export function createTrader({ readJSON, writeJSON }) {
       if (queue.length) await evaluate(queue.splice(0, 10));
       await followUpSkipped();
       await followUpSold();
+      if (Date.now() - s.learn.lastRun >= 10 * 60000) {
+        s.learn.lastRun = Date.now();
+        learnStep();
+      }
       lastError = '';
     } catch (e) {
       lastError = e.message;
@@ -417,7 +515,7 @@ export function createTrader({ readJSON, writeJSON }) {
   }
   function variantReport() {
     return s.variants.map((b) => {
-      const v = VARIANTS.find((x) => x.id === b.id);
+      const v = b.def;
       const eq = b.cash + b.open.reduce((a, p) => a + p.qty * p.price, 0);
       return { id: b.id, name: v.name, desc: v.desc, startedAt: b.startedAt, equity: eq, open: b.open.length, maxDD: b.maxDD, ...statsOf(b.closed) };
     });
@@ -453,6 +551,143 @@ export function createTrader({ readJSON, writeJSON }) {
     };
   }
 
+  function logChange(what, evidence, extra = {}) {
+    const c = { id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what, evidence, tradesAt: s.stats.n, ...extra };
+    s.learn.changes.push(c);
+    if (s.learn.changes.length > 100) s.learn.changes.shift();
+    think(`Change: ${what}. Evidence: ${evidence}`);
+    return c;
+  }
+  function alertOwner(msg) {
+    s.learn.alerts.push({ t: Date.now(), msg });
+    if (s.learn.alerts.length > 30) s.learn.alerts.shift();
+    think(msg);
+  }
+  const sig = (r) => `${r.key}|${r.op}|${Number(r.value).toPrecision(2)}`;
+  const describe = (def) => [...(def.rules || []).map(ruleText), def.exit ? exitText(def.exit) : null].filter(Boolean).join('; ');
+  function addChallenger(def) {
+    if (s.variants.length >= LEARN.maxBooks) return false;
+    def.id = def.id || 'L' + s.learn.nextId++;
+    s.variants.push(newBook(def));
+    for (const r of def.rules || []) s.learn.tried.push({ sig: sig(r), t: Date.now() });
+    think(`New rule test: ${def.name} (${def.desc})`);
+    return true;
+  }
+  /** After the bot's rules change, every test restarts from the new rules so the comparison is fair. */
+  function restartTests(keep) {
+    s.variants = [newBook(VARIANTS[0]), ...keep.map((d) => {
+      if (!d.id) d.id = 'L' + s.learn.nextId++;
+      return newBook(d);
+    })];
+  }
+  const fu = (x) => (x < 0 ? '-$' : '$') + Math.abs(x).toFixed(2);
+
+  function learnStep() {
+    const L = s.learn;
+    const base = s.variants.find((b) => b.id === 'now');
+    // 1. Rule tests: adopt a stricter entry rule that clearly beats the current rules; propose an
+    //    exit change to the owner; retire a test that clearly loses.
+    for (const b of s.variants.filter((x) => x.id !== 'now')) {
+      const r = base && beats(b.closed, base.closed);
+      if (!r) continue;
+      if (r.wins && b.def.exit) {
+        if (!L.proposals.some((p) => p.bookId === b.id && p.status === 'open')) {
+          L.proposals.push({ id: L.nextId++, t: Date.now(), status: 'open', bookId: b.id, kind: 'exit', exit: b.def.exit, what: `Change exits to: ${exitText(b.def.exit)}`, evidence: `On the same coins, "${b.def.name}" made ${fu(r.d)} more per trade than the current rules over ${b.closed.length} vs ${base.closed.length} trades, and was ahead on both older (${fu(r.d1)}) and newer (${fu(r.d2)}) trades.` });
+          alertOwner(`Proposal for you: ${b.def.name} is beating the current exits. Exit changes need your approval: open the Coin Bot dashboard.`);
+        }
+      } else if (r.wins && (b.def.rules || []).length) {
+        const added = b.def.rules.filter((x) => !L.rules.some((y) => y.key === x.key && y.op === x.op && y.value === x.value));
+        L.rules.push(...added.map((x) => ({ ...x, adoptedAt: Date.now(), tradesAt: s.stats.n })));
+        logChange(`Adopted: ${added.map(ruleText).join('; ')}`, `On the same coins it made ${fu(r.d)} more per trade than the current rules (${b.closed.length} vs ${base.closed.length} trades) and was ahead on both older (${fu(r.d1)}) and newer (${fu(r.d2)}) trades. Re-check after ${LEARN.recheckAfter} more trades.`, { kind: 'adopt', rules: added, recheckAt: s.stats.n + LEARN.recheckAfter });
+        // Restart the tests on the new rules: the other ideas again, plus one step stricter.
+        const others = s.variants.filter((x) => x.id !== 'now' && x !== b).map((x) => x.def);
+        const next = added.map((x) => {
+          const t = tighter(x);
+          return { name: `Stricter: ${ruleText(t)}`, desc: `One step past the rule just adopted: ${ruleText(t)}.`, rules: [t], learned: true };
+        });
+        restartTests([...others, ...next].slice(0, LEARN.maxBooks - 1));
+        return; // one change at a time
+      } else if (r.loses && b.closed.length >= LEARN.minTrades + 10) {
+        s.variants = s.variants.filter((x) => x !== b);
+        think(`Retired the rule test "${b.def.name}": it made ${fu(-r.d)} less per trade than the current rules, on both older and newer trades.`);
+      }
+    }
+    // 2. Re-check each adopted rule 30 trades later; undo it if results didn't improve.
+    for (const c of L.changes.filter((x) => x.kind === 'adopt' && !x.rechecked && s.stats.n >= x.recheckAt)) {
+      c.rechecked = true;
+      const closed = s.closed;
+      const shift = s.stats.n - closed.length; // the record keeps the last 200 trades
+      const before = closed.slice(Math.max(0, c.tradesAt - shift - LEARN.recheckAfter), c.tradesAt - shift);
+      const after = closed.slice(c.tradesAt - shift, c.tradesAt - shift + LEARN.recheckAfter);
+      if (before.length >= 10 && perTrade(after) <= perTrade(before)) {
+        L.rules = L.rules.filter((x) => !c.rules.some((y) => y.key === x.key && y.op === x.op && y.value === x.value));
+        logChange(`Undid: ${c.rules.map(ruleText).join('; ')}`, `In the ${after.length} trades after adopting it, profit per trade was ${fu(perTrade(after))} against ${fu(perTrade(before))} before: no improvement`, { kind: 'undo' });
+        alertOwner(`Undid my earlier rule "${c.rules.map(ruleText).join('; ')}": it didn't improve results.`);
+      } else think(`Re-checked "${c.rules.map(ruleText).join('; ')}": profit per trade ${fu(perTrade(after))} after vs ${fu(perTrade(before))} before. Keeping it.`);
+    }
+    for (const c of L.changes.filter((x) => x.kind === 'exit' && !x.rechecked && s.stats.n >= x.recheckAt)) {
+      c.rechecked = true;
+      const closed = s.closed.slice(-LEARN.recheckAfter);
+      const earlier = s.closed.slice(-2 * LEARN.recheckAfter, -LEARN.recheckAfter);
+      if (earlier.length >= 10 && perTrade(closed) <= perTrade(earlier)) {
+        L.proposals.push({ id: L.nextId++, t: Date.now(), status: 'open', kind: 'exit', exit: c.prevExit || null, what: `Undo the exit change: go back to ${exitText(c.prevExit || 'fixed')}`, evidence: `In the ${closed.length} trades since the change, profit per trade was ${fu(perTrade(closed))} against ${fu(perTrade(earlier))} before.` });
+        alertOwner('The exit change you approved has not improved results after 30 trades. Proposal: undo it. Open the Coin Bot dashboard.');
+      }
+    }
+    // 3. Look for a new idea in the coin stats, and test it going forward.
+    const recent = (r) => L.tried.some((x) => x.sig === sig(r) && Date.now() - x.t < 7 * 864e5) || L.rules.some((y) => y.key === r.key && y.op === r.op);
+    if (s.variants.length < LEARN.maxBooks) {
+      const found = searchRule(s.closed, recent);
+      if (found) {
+        addChallenger({ name: `Learned: ${ruleText(found.rule)}`, desc: `Found in the bot's last ${found.n} trades: keeping only coins with ${ruleText(found.rule)} would have kept ${found.kept} of them and made at least ${fu(found.score)} more per trade, on older and newer trades alike. Now tested going forward.`, rules: [found.rule], learned: true });
+      }
+    }
+    // 4. After-sale data can suggest exit tests (adopting one still needs the owner).
+    const A = afterReport();
+    if (s.variants.length < LEARN.maxBooks && A.takeProfits >= 15 && A.kept / A.takeProfits >= 0.5 && !s.variants.some((b) => b.def.exit && b.def.exit.tp) && !L.tried.some((x) => x.sig === 'exit-tp')) {
+      L.tried.push({ sig: 'exit-tp', t: Date.now() });
+      addChallenger({ name: 'Learned: take profit at +80%', desc: `${A.kept} of ${A.takeProfits} take-profits kept climbing another 50%+ after the bot sold. Testing a higher take-profit.`, rules: [], exit: { tp: 0.8 }, learned: true });
+    }
+    if (s.variants.length < LEARN.maxBooks && A.stops >= 15 && A.recovered / A.stops >= 0.5 && !s.variants.some((b) => b.def.exit && b.def.exit.sl) && !L.tried.some((x) => x.sig === 'exit-sl')) {
+      L.tried.push({ sig: 'exit-sl', t: Date.now() });
+      addChallenger({ name: 'Learned: stop at -30%', desc: `${A.recovered} of ${A.stops} stopped-out coins came back to the entry price within 2 hours. Testing a wider stop.`, rules: [], exit: { sl: -0.3 }, learned: true });
+    }
+    // 5. Say it plainly after 100 trades if it isn't working.
+    if (!L.said100 && s.stats.n >= 100 && s.stats.gw - s.stats.gl < 0) {
+      L.said100 = true;
+      alertOwner(`After ${s.stats.n} trades the coin bot is down ${fu(s.stats.gw - s.stats.gl)} after fees. It is not working; don't put real money on it as it stands.`);
+    }
+  }
+
+  function decideProposal(id, approve) {
+    const p = s.learn.proposals.find((x) => x.id === Number(id) && x.status === 'open');
+    if (!p) return { error: 'That proposal is no longer open.' };
+    p.status = approve ? 'approved' : 'rejected';
+    p.decidedAt = Date.now();
+    if (approve) {
+      const prevExit = s.learn.exit;
+      s.learn.exit = p.exit && p.exit !== 'fixed' ? p.exit : null;
+      logChange(`Owner approved: ${p.what}`, p.evidence, { kind: 'exit', prevExit, recheckAt: s.stats.n + LEARN.recheckAfter });
+      const b = s.variants.find((x) => x.id === p.bookId);
+      if (b) restartTests(s.variants.filter((x) => x.id !== 'now' && x !== b).map((x) => x.def));
+    } else {
+      think(`Owner rejected: ${p.what}.`);
+      s.variants = s.variants.filter((x) => x.id !== p.bookId);
+    }
+    save();
+    return { ok: true };
+  }
+
+  function learnReport() {
+    const L = s.learn;
+    return {
+      rules: L.rules.map((r) => ({ text: ruleText(r), adoptedAt: r.adoptedAt })),
+      exit: exitText(L.exit || 'fixed'), exitChanged: !!L.exit,
+      changes: L.changes.slice(-20).reverse(), proposals: L.proposals.filter((p) => p.status === 'open'), alerts: L.alerts.slice(-8).reverse(),
+      lastRun: L.lastRun,
+    };
+  }
+
   function filterReport() {
     const checked = s.skipped.filter((x) => x.after != null);
     const dodged = checked.filter((x) => x.change <= -0.5).length;
@@ -482,6 +717,11 @@ export function createTrader({ readJSON, writeJSON }) {
         }
         think(`New rule: skip copycat coins (a different coin using a name seen in the last ${RULES.copycatHours} hours). Learned ${Object.keys(s.names).length} names from earlier activity.`);
       }
+      if (s.variants) for (const b of s.variants) if (!b.def) b.def = VARIANTS.find((v) => v.id === b.id) || { id: b.id, name: b.id, desc: '', rules: [] };
+      if (!s.learn) {
+        s.learn = freshLearn();
+        think('Learning is on. Ideas found in the coin stats become new rule tests; a stricter entry rule that clearly beats the current rules on 30+ trades (older and newer) is adopted, logged and re-checked 30 trades later. Exit changes, loosening, size and limits need your approval.');
+      }
       if (!s.variants) {
         s.variants = freshVariants();
         think('New: rule tests. Four rule variants and a fresh copy of the current rules each trade the same coins with their own pretend $250. Every buy also records what the coin looked like, and every sold coin is followed for 2 hours. Open positions are now checked every 2 seconds.');
@@ -498,10 +738,13 @@ export function createTrader({ readJSON, writeJSON }) {
         open: s.open.map((p) => ({ addr: p.addr, sym: p.sym, url: p.url, size: p.size, entry: p.entryRaw, price: p.price, pct: (p.qty * p.price) / p.size - 1, held: Math.round((Date.now() - p.openedAt) / 1000), liq: p.liq })),
         closed: s.closed.slice(-60), equity: s.equity.slice(-600), thoughts: s.thoughts.slice(-30),
         stats: s.stats, maxDD: s.maxDD, rules: RULES, filters: filterReport(), queue: queue.length, lastTick: s.lastTick, lastError,
-        variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000,
+        variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000, learning: learnReport(),
       };
     },
     tick, // exposed for tests
+    decideProposal,
+    _learn: () => learnStep(),
+    _s: () => s,
     checkPositions, // exposed for tests
     /** Sell one open position now, at a fresh real price. */
     async sellNow(addr) {
