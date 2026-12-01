@@ -13,6 +13,9 @@ A personal command center. It opens with a particle vortex that collapses into a
 
 ## Run it (recommended: with the server)
 
+**On a Mac, the easy way:** double-click `start-jarvis.command`. It installs what's needed the first time, opens Jarvis in your browser, and keeps your Mac awake while the bots run. Leave its window open; closing it stops Jarvis.
+
+
 Needs [Node.js](https://nodejs.org) 18 or newer.
 
 ```sh
