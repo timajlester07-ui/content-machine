@@ -1683,11 +1683,13 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
         mode: 'live', running: live.running, start: live.start, cash: live.cash, equity: live.equityNow, curve: live.equity,
         open: live.open, closed: live.closed, thoughts: live.thoughts, stats: live.stats, maxDD: live.maxDD, filters: live.filters,
         lastError: live.lastError, queue: live.queue, startedAt: live.startedAt,
+        variants: live.variants || null, afterSale: live.afterSale || null, features: live.features || null,
         rules: [
           ['Size', `${f.usd0(R.size)} a trade`], ['Max open', `${R.maxOpen} positions`], ['Take profit', `+${Math.round(R.takeProfit * 100)}%`, 'up'],
           ['Stop loss', `${Math.round(R.stopLoss * 100)}%`, 'down'], ['Time stop', `${R.maxHoldMin} min`], ['Fees', `${R.fee * 100}% each side + real slippage`],
           ['Liquidity', `at least ${f.usd0(R.minLiquidity)}`], ['Pool age', `under ${R.maxAgeHours}h`], ['1h volume', `at least ${f.usd0(R.minVolume1h)}`],
           ['Flow', 'more buys than sells (1h)'], ['RugCheck', 'no "danger" risks'],
+          ['Copycats', `skip a coin whose name another coin used in the last ${R.copycatHours || 24}h`], ['Checks', `open positions every ${live.checkEverySec || 5} seconds`],
         ],
       };
     }
@@ -1807,6 +1809,43 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 
     $('tbRules').innerHTML = v.rules.map(([k, x, c]) => `<div><dt>${k}</dt><dd class="num ${c || ''}">${CM.esc(x)}</dd></div>`).join('');
 
+    // Rule tests: the same coins traded under different rules with pretend money.
+    const V = v.variants;
+    $('tbVariantsCard').hidden = !V;
+    if (V) {
+      const n0 = Math.min(...V.map((x) => x.n));
+      $('tbVariants').innerHTML = `<thead><tr><th>Rules</th><th class="r">Trades</th><th class="r">Win rate</th><th class="r">Avg win / loss</th><th class="r">Net</th><th class="r">Now</th></tr></thead><tbody>${V.map(
+        (x) => `<tr><td><b>${CM.esc(x.name)}</b><br><span class="fine">${CM.esc(x.desc)}</span></td><td class="r num">${x.n}${x.open ? ` <small>+${x.open} open</small>` : ''}</td><td class="r num">${x.winRate == null ? '—' : Math.round(x.winRate * 100) + '%'}</td>
+          <td class="r num">${x.avgWin == null ? '—' : f.signed(x.avgWin)} / ${x.avgLoss == null ? '—' : f.signed(x.avgLoss)}</td><td class="r num ${x.net >= 0 ? 'up' : 'down'}">${f.signed(x.net)}</td><td class="r num">${f.usd(x.equity)}</td></tr>`
+      ).join('')}</tbody>`;
+      $('tbVariantsNote').textContent = n0 < 30
+        ? `Started ${new Date(V[0].startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Under 30 trades each, differences are mostly luck. Judge at 30, trust at 100.`
+        : 'Every variant has 30+ trades. A clear lead that holds up to 100 trades is worth switching to.';
+    }
+
+    // After selling: what the coin did in the 2 hours after.
+    const A = v.afterSale;
+    $('tbAfterCard').hidden = !A;
+    if (A) {
+      $('tbAfter').innerHTML = [
+        ['Take-profits followed', A.takeProfits, A.tracking ? `${A.tracking} sold coins still being followed` : 'each followed for 2 hours'],
+        ['Kept climbing', A.takeProfits ? `${A.kept} of ${A.takeProfits}` : '—', 'went another +50% or more after we sold'],
+        ['Typical high after', A.tpMedianMore == null ? '—' : f.pct(A.tpMedianMore), 'median best price after a take-profit'],
+        ['Stops that came back', A.stops ? `${A.recovered} of ${A.stops}` : '—', `back to our entry price within 2h · ${A.dead} fell another 50% or died`],
+      ].map(([k, x, n]) => `<div class="mini"><span class="eyebrow">${k}</span><b class="num">${x}</b><span class="fine">${n}</span></div>`).join('');
+    }
+
+    // What winners have in common (medians at the moment of buying).
+    const FT = v.features;
+    $('tbFeatCard').hidden = !FT;
+    if (FT) {
+      const fmt = (x, kind) => (x == null ? '—' : kind === 'usd' ? f.usd0(x) : kind === 'pct' ? f.pct(x) : kind === 'share' ? Math.round(x * 100) + '%' : kind === 'min' ? (x >= 120 ? (x / 60).toFixed(1) + 'h' : Math.round(x) + 'm') : (Math.round(x * 10) / 10).toString());
+      $('tbFeat').innerHTML = FT.n
+        ? `<thead><tr><th>At the moment of buying</th><th class="r">Winners (${FT.wins})</th><th class="r">Losers (${FT.losses})</th></tr></thead><tbody>${FT.rows.map((r) => `<tr><td>${CM.esc(r.label)}</td><td class="r num">${fmt(r.winners, r.kind)}</td><td class="r num">${fmt(r.losers, r.kind)}</td></tr>`).join('')}</tbody>`
+        : '<tbody><tr><td class="empty">Fills in from the next trade on: every buy now records what the coin looked like.</td></tr></tbody>';
+      $('tbFeatNote').textContent = FT.n < 30 ? `${FT.n} trade${FT.n === 1 ? '' : 's'} recorded. Medians; under 30 trades a difference here is a hint, not a rule.` : `${FT.n} trades recorded. Medians at the moment of buying.`;
+    }
+
     const fc = $('tbFilters');
     fc.hidden = !v.filters;
     if (v.filters) {
@@ -1860,6 +1899,11 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
           <ul class="gate" id="tbGate"></ul><p class="fine">Real money stays off until every check passes.</p></article>
         <article class="card s12"><header class="card-h"><h3>Paper equity</h3><span class="fine">${LIVE ? 'One point a minute' : 'One point every 10 seconds'}</span></header>
           <canvas class="chart" id="tbChart" style="height:220px"></canvas></article>
+        <article class="card s12" id="tbVariantsCard" hidden><header class="card-h"><h3>Rule tests</h3><span class="fine">the same coins, at the same moment and price, each with its own pretend $250</span></header>
+          <div class="tbl-wrap"><table class="tbl" id="tbVariants"></table></div><p class="fine" id="tbVariantsNote"></p></article>
+        <article class="card s12" id="tbAfterCard" hidden><header class="card-h"><h3>After selling</h3><span class="fine">every sold coin is followed for 2 hours</span></header><div class="mini-row" id="tbAfter"></div></article>
+        <article class="card s12" id="tbFeatCard" hidden><header class="card-h"><h3>What winners have in common</h3></header>
+          <div class="tbl-wrap"><table class="tbl" id="tbFeat"></table></div><p class="fine" id="tbFeatNote"></p></article>
         <article class="card s12" id="tbFilters" hidden>
           <header class="card-h"><h3>How accurate are the filters?</h3><span class="fine">Every skipped coin is checked again an hour later</span></header>
           <div class="mini-row" id="tbFilterStats"></div>
@@ -2506,7 +2550,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
   }
 
   function rulesCard(r) {
-    r = r || { symbols: ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN'], riskPct: 0.01, maxOpen: 4, dailyLossPct: 0.03, delta: 0.6, rr: 2, earningsDays: 5, swing: { dteMin: 14, dteMax: 30, maxHoldDays: 5 }, day: { dteMin: 1, dteMax: 9 } };
+    r = r || { symbols: ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'GOOGL', 'AMD', 'NFLX', 'JPM'], riskPct: 0.01, maxOpen: 4, dailyLossPct: 0.03, delta: 0.6, rr: 2, earningsDays: 5, swing: { dteMin: 14, dteMax: 30, maxHoldDays: 5 }, day: { dteMin: 1, dteMax: 9 } };
     const rows = [
       ['Symbols', r.symbols.join(', ')],
       ['Swing', `trend: daily · zones: 4-hour · entry: 1-hour · options ${r.swing.dteMin}–${r.swing.dteMax} days out · up to ${r.swing.maxHoldDays} days`],

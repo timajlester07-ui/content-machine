@@ -85,7 +85,17 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 | RugCheck | no risk rated "danger" | |
 | Copycats | skip a coin whose name a different coin used in the last 24 h | `TRADER_COPYCAT_HOURS` |
 
-Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. Open positions are checked every 5 seconds, and the stop and take profit are judged on what selling would return after fees and slippage, so the record lands close to −20% and +40%. A stop can still fill past −20% when a coin crashes between two checks, and a coin whose pool disappears for a minute is closed at a total loss, the way it would be for real.
+It also runs three things that don't change its trading, to learn what works:
+- **Rule tests.** Five pretend $250 accounts trade the same coins at the same moment and price:
+  - the current rules, started fresh;
+  - **A**, $50k+ pools only;
+  - **B**, skip coins up more than 30% in 5 minutes;
+  - **C**, no take-profit, with a break-even stop at +20% then a 20% trailing stop;
+  - **D**, at least 60% buys in the last 5 minutes.
+- **Coin stats at buy.** Pool size, age, market cap, 5-minute and 1-hour price change, buy share, trade count, RugCheck score and warnings, and socials. The dashboard compares winners' medians with losers'.
+- **After selling.** Each sold coin is followed for 2 hours. This shows whether take-profits left money behind and whether stopped-out coins came back.
+
+Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. Open positions are checked every 2 seconds, and the stop and take profit are judged on what selling would return after fees and slippage, so the record lands close to −20% and +40%. A stop can still fill past −20% when a coin crashes between two checks, and a coin whose pool disappears for a minute is closed at a total loss, the way it would be for real.
 
 ### Before the coin bot goes live (agreed plan)
 
