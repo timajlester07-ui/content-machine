@@ -143,6 +143,7 @@ The rules, chosen by the owner on Dec 1, 2026:
 - **Zone:** when price closes past the last swing, the candle at the start of that move is the demand (or supply) zone. A zone dies when price closes through it, and only its first return counts.
 - **Entry:** price comes back into the zone, then a candle closes back out of it and past the candle before.
 - **Exits:** a stop just past the zone and a target at 2× the risk, both on the stock's price. There's also a backup stop if the option loses half its value. Day trades close by 3:30. Swing trades close after 5 trading days or the day before earnings.
+- **Orders:** buys at the ask (the free option quotes are adjusted, and bids below the ask missed fills), and cancels if not filled in 2 minutes.
 - **Size:** contracts with delta about 0.60, sized so a stop-out loses about 1% of the account. At most 4 open, one per symbol, and no new trades after a 3% down day.
 - **Earnings:** no swing trades within 5 trading days of an earnings report (dates from Nasdaq's public calendar). If the calendar can't be read, swing trades on single stocks are blocked.
 
@@ -161,7 +162,7 @@ The rules, chosen by the owner on Dec 1, 2026:
    ```
 4. Restart Jarvis. The bot checks every minute and only opens spreads between 10:00 and 3:30 ET on market days.
 
-It uses Alpaca's free option data (`indicative`, where option quotes are adjusted and trades delayed) unless you set `ALPACA_OPTIONS_FEED=opra` with a paid data plan. The fills come from Alpaca's paper engine either way. Every rule can be changed in `.env` (see `.env.example`). Each spread lasts days to weeks, so the 30-trade gate takes a few months; shorten `OPTIONS_DTE_MIN`/`OPTIONS_DTE_MAX` if you want faster feedback.
+It uses Alpaca's free option data (`indicative`, where option quotes are adjusted and trades delayed; they look wider than the real market, so each leg's bid/ask may be up to $0.50, set with `OPTIONS_MAX_LEG_SPREAD`) unless you set `ALPACA_OPTIONS_FEED=opra` with a paid data plan. The fills come from Alpaca's paper engine either way. Every rule can be changed in `.env` (see `.env.example`). Each spread lasts days to weeks, so the 30-trade gate takes a few months; shorten `OPTIONS_DTE_MIN`/`OPTIONS_DTE_MAX` if you want faster feedback.
 
 ## Voice
 

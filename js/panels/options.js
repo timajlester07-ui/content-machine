@@ -73,7 +73,7 @@ ALPACA_API_SECRET_KEY=your-paper-secret</pre></li>
   }
 
   function rulesCard(r) {
-    r = r || { symbols: ['SPY', 'QQQ'], qty: 1, maxOpen: 4, dteMin: 30, dteMax: 45, delta: 0.2, width: 5, minCreditPct: 0.2, takeProfit: 0.5, stopMult: 2, exitDte: 21, maxLegSpread: 0.15 };
+    r = r || { symbols: ['SPY', 'QQQ'], qty: 1, maxOpen: 4, dteMin: 30, dteMax: 45, delta: 0.2, width: 5, minCreditPct: 0.2, takeProfit: 0.5, stopMult: 2, exitDte: 21, maxLegSpread: 0.5 };
     const rows = [
       ['Trade', `Put credit spreads on ${r.symbols.join(', ')}`],
       ['Expiration', `${r.dteMin}–${r.dteMax} days out`],

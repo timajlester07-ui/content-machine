@@ -31,7 +31,8 @@ function config() {
     deltaBand: 0.06, // accept 0.14-0.26 when 0.20 itself isn't listed
     width: numEnv('OPTIONS_WIDTH', 5),
     minCreditPct: numEnv('OPTIONS_MIN_CREDIT_PCT', 0.2),
-    maxLegSpread: numEnv('OPTIONS_MAX_LEG_SPREAD', 0.15), // widest bid/ask allowed on a leg
+    maxLegSpread: numEnv('OPTIONS_MAX_LEG_SPREAD', 0.5), // widest bid/ask allowed on a leg. The free 'indicative' feed
+    // shows SPY/QQQ options far wider than they trade, so $0.15 blocked every entry (owner raised it to $0.50, Dec 1).
     takeProfit: numEnv('OPTIONS_TAKE_PROFIT', 0.5),
     stopMult: numEnv('OPTIONS_STOP_MULT', 2),
     exitDte: numEnv('OPTIONS_EXIT_DTE', 21),

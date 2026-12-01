@@ -516,7 +516,9 @@ export function createPaBot({ readJSON, writeJSON }) {
     const riskUsd = equity * C.riskPct;
     const qty = contractsFor({ riskUsd, r: sig.r, delta: k.delta, bid: k.bid, ask: k.ask, equity, maxPremiumPct: C.maxPremiumPct });
     if (qty < 1) return skip(`one contract would risk more than ${money(riskUsd)} with this stop`);
-    const limit = optTick(Math.min(k.ask, k.mid + (k.ask - k.bid) * 0.25), sym, 'buy');
+    // Pay the ask (owner's choice, Dec 1): Alpaca's free quotes are adjusted, and bids below the ask
+    // missed real setups. Paying the ask fills like a market order and the cost shows in the results.
+    const limit = optTick(k.ask, sym, 'buy');
     const order = await api(C.trading, '/v2/orders', { method: 'POST', body: { symbol: k.sym, qty: String(qty), side: 'buy', type: 'limit', limit_price: limit.toFixed(2), time_in_force: 'day' } });
     const pos = {
       id: order.id, status: 'opening', sym, strat, side: sig.side, contract: k.sym, strike: k.strike, exp: k.exp, qty, limit, placedAt: Date.now(),
