@@ -25,7 +25,19 @@ export const OWNER = Object.freeze({
   maxSmallPct: num('COPY_MAX_SMALL_PCT', 0.2),
   dailyLossPct: num('COPY_DAILY_LOSS_PCT', 0.03),
   copyDelaySec: 10,
+  // Owner decision (Dec 1, 2026): a SMALL buy by ONE approved wallet may be copied at half size.
+  // Two or more independent wallets still get full size. MID still needs two wallets.
+  soloSmall: env('COPY_SOLO_SMALL', '1') !== '0',
+  soloSizeFactor: 0.5,
 });
+
+// Signals blocked by exactly one of these are tracked as "would have traded" (no money moves).
+// Safety, pauses and "already holding it" never qualify.
+export const GHOST_RULES = new Set([
+  'independent wallets agree', 'price not moved since wallet buy', 'price impact', 'top 10 holders', 'deployer holding',
+  'liquidity locked or burned', 'buy at least median size', 'market not falling', 'max open positions', 'SMALL exposure',
+  'daily loss limit', 'two losses in a row', 'enough cash',
+]);
 
 export const DEFAULTS = Object.freeze({
   stop: { LARGE: 0.08, MID: 0.15, SMALL: 0.25 },
@@ -260,6 +272,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     paused: { tiers: {}, windows: {}, conditions: {}, wallets: {} },
     day: { date: etParts().date, startEquity: OWNER.account, tierLosses: {} },
     recentBuys: {}, lastSig: {}, lastWeekly: 0, entriesBlocked: null,
+    ghosts: [], ghostClosed: [], ownerChanges: {},
   });
   const save = () => writeJSON('copybot.json', s).catch(() => {});
   const think = (msg) => {
@@ -707,7 +720,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       if (!sw) continue;
       await usdOf(sw).catch(() => null);
       if (sw.side === 'sell') {
-        for (const p of s.open) if (p.mint === sw.mint && p.wallets.includes(w.addr) && !p.walletsSold.includes(w.addr)) p.walletsSold.push(w.addr);
+        for (const p of [...s.open, ...s.ghosts]) if (p.mint === sw.mint && p.wallets.includes(w.addr) && !p.walletsSold.includes(w.addr)) p.walletsSold.push(w.addr);
         const rb = s.recentBuys[sw.mint];
         if (rb) for (const b of rb) if (b.wallet === w.addr) b.sold = true;
       } else {
@@ -723,17 +736,27 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   async function evaluate(sw, w) {
     const sig = { t: Date.now(), walletBuyT: sw.t, mint: sw.mint, wallet: w.addr, wallets: [w.addr], checks: [], decision: 'skip' };
     // margin: how much room the check had (1 = lots, 0 = right at the limit). 'min' checks need value >= limit.
+    // The first failure of a GHOST_RULES check doesn't stop the evaluation: the rest still run, so
+    // a signal blocked by that one rule alone can be tracked as "would have traded". Any second
+    // failure, or any other rule, stops it as before.
     const check = (name, pass, value, limit, detail, kind = 'max') => {
       let margin = null;
       if (limit != null && value != null && limit > 0 && value >= 0) margin = kind === 'min' ? Math.min(1, value / limit - 1) : 1 - value / limit;
       sig.checks.push({ name, pass, value, limit, detail, kind, margin });
-      return pass;
+      if (pass) return true;
+      if (GHOST_RULES.has(name) && !sig.softFail) {
+        sig.softFail = { name, detail: detail || name };
+        return true;
+      }
+      sig.softFail = null; // two failures: not a near miss
+      return false;
     };
     const done = () => {
       s.signals.push(sig);
       if (s.signals.length > 3000) s.signals.splice(0, s.signals.length - 3000);
       const failed = sig.checks.filter((c) => !c.pass).map((c) => c.detail || c.name);
-      if (sig.decision === 'copy') think(`Copied ${sig.sym || short(sig.mint)} (${sig.tier}) after ${short(w.addr)} bought: every check passed.`);
+      if (sig.decision === 'copy') think(`Copied ${sig.sym || short(sig.mint)} (${sig.tier}${sig.solo ? ', one wallet, half size' : ''}) after ${short(w.addr)} bought: every check passed.`);
+      else if (sig.ghost) think(`Skipped ${sig.sym || short(sig.mint)} from ${short(w.addr)} (${sig.tier}): ${failed[0]}. It passed everything else, so I'm tracking it as "would have traded".`);
       else think(`Skipped ${sig.sym || short(sig.mint)} from ${short(w.addr)}${sig.tier ? ` (${sig.tier})` : ''}: ${failed[0] || 'not verified'}.`);
       return sig;
     };
@@ -788,13 +811,20 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
         if (fsrc && !sources.has(fsrc)) sources.set(fsrc, b.wallet);
       }
       sig.wallets = [...sources.values()];
-      if (!check('independent wallets agree', sources.size >= ad.consensusWallets[tier], sources.size, ad.consensusWallets[tier], `only ${sources.size} independent approved wallet(s) bought within ${ad.consensusWindowMin[tier] >= 60 ? ad.consensusWindowMin[tier] / 60 + 'h' : ad.consensusWindowMin[tier] + ' min'}`, 'min')) return done();
+      // Owner decision: in SMALL one approved wallet is enough, at half size.
+      const need = tier === 'SMALL' && OWNER.soloSmall ? 1 : ad.consensusWallets[tier];
+      sig.solo = tier === 'SMALL' && OWNER.soloSmall && sources.size < ad.consensusWallets[tier];
+      if (!check('independent wallets agree', sources.size >= need, sources.size, need, `only ${sources.size} independent approved wallet(s) bought within ${ad.consensusWindowMin[tier] >= 60 ? ad.consensusWindowMin[tier] / 60 + 'h' : ad.consensusWindowMin[tier] + ' min'}`, 'min')) return done();
       check('no unlock or team sale scheduled', true, null, null, 'no unlock data available for Solana tokens; passes where data does not exist');
     }
 
     // Price: did we miss it, and does our size move the market?
     const stopPct = ad.stop[tier];
-    const { risk, size } = positionSize(eq, tier, stopPct);
+    let { risk, size } = positionSize(eq, tier, stopPct);
+    if (sig.solo) {
+      risk *= OWNER.soloSizeFactor;
+      size *= OWNER.soloSizeFactor;
+    }
     sig.size = size;
     sig.risk = risk;
     if (tier === 'SMALL') {
@@ -838,12 +868,18 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       if (!check('simulated sell works', !!sq && sq.impact < ad.impact[tier] * 2, sq ? sq.impact : null, ad.impact[tier] * 2, sq ? `selling it back would cost ${(sq.impact * 100).toFixed(2)}% in impact` : 'a sell of our size found no route')) return done();
     }
 
+    // Blocked by exactly one rule: track what it would have done, with no money.
+    if (sig.softFail) {
+      sig.ghost = openGhost(sig, info, bq, stopPct, decimals);
+      return done();
+    }
+
     // Every check passed: enter now (10+ seconds after the wallet), with impact and fees.
     sig.decision = 'copy';
     const feeUsd = size * ad.fee;
     const pos = {
       id: Date.now().toString(36), mint: sw.mint, sym: info.sym, url: info.url, tier, decimals, size, risk, feesUsd: feeUsd,
-      tokens: bq.tokens * (1 - ad.fee), entry: bq.price * (1 + ad.fee), openedAt: Date.now(), walletBuyT: sw.t, wallets: sig.wallets.length ? sig.wallets : [w.addr], walletsSold: [],
+      tokens: bq.tokens * (1 - ad.fee), entry: bq.price * (1 + ad.fee), openedAt: Date.now(), walletBuyT: sw.t, wallets: sig.wallets.length ? sig.wallets : [w.addr], walletsSold: [], solo: !!sig.solo,
       stopPct, stop: bq.price * (1 + ad.fee) * (1 - stopPct), target: bq.price * (1 + ad.fee) * (1 + 2 * stopPct), half: false, peak: bq.price, mark: bq.price,
       equityAtEntry: eq, checks: sig.checks, window: sig.window, market: sig.market || null, move, impact: bq.impact, top10: sig.top10 ?? null, deployer: sig.deployer ?? null, lastSafety: Date.now(),
     };
@@ -853,8 +889,61 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     return done();
   }
 
+  /* ---------- "would have traded": paper-on-paper positions for near misses ---------- */
+  function openGhost(sig, info, bq, stopPct, decimals) {
+    if (s.ghosts.some((g) => g.mint === sig.mint)) return false;
+    if (s.ghosts.length >= 40) return false;
+    const entry = bq.price * (1 + A().fee);
+    s.ghosts.push({
+      id: Date.now().toString(36), mint: sig.mint, sym: info.sym, url: info.url, tier: sig.tier, decimals, size: sig.size,
+      tokens: (sig.size / entry), entry, openedAt: Date.now(), wallets: sig.wallets.length ? sig.wallets : [sig.wallet], walletsSold: [],
+      stopPct, stop: entry * (1 - stopPct), target: entry * (1 + 2 * stopPct), half: false, peak: bq.price, mark: bq.price,
+      liq: info.liquidity || 0, cashBack: 0, blockedBy: sig.softFail.name, blockedDetail: sig.softFail.detail, solo: !!sig.solo,
+    });
+    return true;
+  }
+  // Paper value of selling `tokens` of a ghost at its mark: pool impact from liquidity, plus fees.
+  function ghostSell(g, tokens) {
+    const v = tokens * g.mark;
+    const imp = g.liq > 0 ? Math.min(0.5, v / (g.liq / 2)) : 0.5;
+    return v * (1 - imp - A().fee);
+  }
+  async function manageGhosts() {
+    if (!s.ghosts.length) return;
+    const pairs = await bestPairs(s.ghosts.map((g) => g.mint));
+    for (const g of [...s.ghosts]) {
+      const pr = pairs.get(g.mint);
+      if (pr) {
+        g.mark = Number(pr.priceUsd) || g.mark;
+        g.liq = Number(pr.liquidity && pr.liquidity.usd) || g.liq;
+        g.missing = 0;
+      } else g.missing = (g.missing || 0) + 1;
+      g.peak = Math.max(g.peak, g.mark);
+      let why = null;
+      if (g.missing >= 3) why = 'pool disappeared';
+      else if (g.walletsSold.length >= Math.ceil(g.wallets.length / 2)) why = 'copied wallet sold';
+      else if (g.mark <= g.stop) why = g.half ? 'stop at entry / trailing stop' : 'stop';
+      if (why) {
+        const last = why === 'pool disappeared' ? g.tokens * g.mark * 0.5 * (1 - A().fee) : ghostSell(g, g.tokens);
+        const proceeds = g.cashBack + last;
+        s.ghosts = s.ghosts.filter((x) => x !== g);
+        s.ghostClosed.push({ ...g, closedAt: Date.now(), why, proceeds, pnl: proceeds - g.size, pct: proceeds / g.size - 1 });
+        if (s.ghostClosed.length > 500) s.ghostClosed.shift();
+        continue;
+      }
+      if (!g.half && g.mark >= g.target) {
+        g.cashBack += ghostSell(g, g.tokens / 2);
+        g.tokens /= 2;
+        g.half = true;
+        g.stop = Math.max(g.stop, g.entry);
+      }
+      if (g.half) g.stop = Math.max(g.stop, g.peak * (1 - g.stopPct));
+    }
+  }
+
   /* ---------- managing open positions ---------- */
   async function manage() {
+    await manageGhosts().catch((e) => think(`Tracking "would have traded" signals: ${e.message}`));
     if (!s.open.length) return;
     const pairs = await bestPairs(s.open.map((p) => p.mint));
     for (const p of [...s.open]) {
@@ -1204,6 +1293,13 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     async start() {
       s = (await readJSON('copybot.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      s.ghosts = s.ghosts || [];
+      s.ghostClosed = s.ghostClosed || [];
+      s.ownerChanges = s.ownerChanges || {};
+      if (OWNER.soloSmall && !s.ownerChanges.soloSmall) {
+        s.ownerChanges.soloSmall = Date.now();
+        logChange('Owner approved: copy a SMALL buy from one approved wallet at half size', 'owner decision on Dec 1, 2026, because the two-wallet rule allowed almost no trades. Two or more wallets still get full size; MID still needs two', 0);
+      }
       if (!s.thoughts.length) think(`Copy bot started in PAPER mode with ${usd(OWNER.account)}. First job: find wallets worth copying. Expect hours before the first copy: most wallets fail the replay test.`);
       think(FAST ? 'Using your own Solana connection for wallet tests (faster).' : 'Using the free public Solana network for wallet tests. Add SOLANA_RPC_URL in .env to go faster.');
       setInterval(manageLoop, 15000);
@@ -1222,9 +1318,9 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       return {
         mode: 'paper', running: s.running, startedAt: s.startedAt, owner: OWNER, adaptive: s.adaptive, entriesBlocked: s.entriesBlocked,
         account: { equity: eq, cash: s.cash, start: s.start, dayStart: s.day.startEquity },
-        open: s.open.map((p) => ({ sym: p.sym, url: p.url, tier: p.tier, size: p.size, entry: p.entry, mark: p.mark, stop: p.stop, target: p.target, half: p.half, pnl: p.tokens * p.mark + sum((p.partials || []).map((x) => x.usd)) - p.size, wallets: p.wallets.length, walletsSold: p.walletsSold.length, openedAt: p.openedAt })),
-        closed: closed.slice(-60).map((c) => ({ sym: c.sym, url: c.url, tier: c.tier, pnl: c.pnl, pct: c.pct, why: c.why, held: c.held, closedAt: c.closedAt, fees: c.feesUsd })),
-        signals: s.signals.slice(-40).reverse().map((g) => ({ t: g.t, sym: g.sym, tier: g.tier, decision: g.decision, wallet: short(g.wallet), failed: (g.checks.find((c) => !c.pass) || {}).detail || null, url: g.url })),
+        open: s.open.map((p) => ({ solo: !!p.solo, sym: p.sym, url: p.url, tier: p.tier, size: p.size, entry: p.entry, mark: p.mark, stop: p.stop, target: p.target, half: p.half, pnl: p.tokens * p.mark + sum((p.partials || []).map((x) => x.usd)) - p.size, wallets: p.wallets.length, walletsSold: p.walletsSold.length, openedAt: p.openedAt })),
+        closed: closed.slice(-60).map((c) => ({ solo: !!c.solo, sym: c.sym, url: c.url, tier: c.tier, pnl: c.pnl, pct: c.pct, why: c.why, held: c.held, closedAt: c.closedAt, fees: c.feesUsd })),
+        signals: s.signals.slice(-40).reverse().map((g) => ({ ghost: !!g.ghost, solo: !!g.solo, t: g.t, sym: g.sym, tier: g.tier, decision: g.decision, wallet: short(g.wallet), failed: (g.checks.find((c) => !c.pass) || {}).detail || null, url: g.url })),
         wallets: {
           approved: wallets.filter((w) => w.status === 'approved').map((w) => ({ addr: w.addr, short: short(w.addr), tiers: TIERS.filter((t) => w.tiers[t]?.approved), replay: Object.fromEntries(TIERS.map((t) => [t, w.tiers[t] ? { n: w.tiers[t].n, net: w.tiers[t].net } : null])), paused: s.paused.wallets[w.addr] || null, winRate: w.winRate })),
           needsOwner: wallets.filter((w) => w.status === 'needs-owner').map((w) => ({ addr: w.addr, short: short(w.addr), reasons: w.reasons })),
@@ -1238,6 +1334,16 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
           retrying: wallets.filter((w) => w.status === 'retry').length,
         },
         tierStats, golive, overall: statsOf(closed), paused: s.paused,
+        soloStats: { solo: statsOf(closed.filter((c) => c.solo)), multi: statsOf(closed.filter((c) => c.tier === 'SMALL' && !c.solo)) },
+        ghosts: {
+          open: s.ghosts.map((g) => ({ sym: g.sym, url: g.url, tier: g.tier, blockedBy: g.blockedBy, detail: g.blockedDetail, size: g.size, pnl: g.cashBack + ghostSell(g, g.tokens) - g.size, openedAt: g.openedAt, half: g.half })),
+          closed: s.ghostClosed.slice(-40).reverse().map((g) => ({ sym: g.sym, url: g.url, tier: g.tier, blockedBy: g.blockedBy, detail: g.blockedDetail, pnl: g.pnl, pct: g.pct, why: g.why, closedAt: g.closedAt })),
+          byRule: Object.entries(s.ghostClosed.reduce((a, g) => {
+            (a[g.blockedBy] = a[g.blockedBy] || []).push(g);
+            return a;
+          }, {})).map(([rule, arr]) => ({ rule, ...statsOf(arr) })).sort((a, b) => b.n - a.n),
+          overall: statsOf(s.ghostClosed),
+        },
         reviews: s.reviews.slice(-15).reverse(), changes: s.changes.slice(-30).reverse(), proposals: s.proposals.filter((p) => p.status === 'open'),
         alerts: s.alerts.slice(-10).reverse(), weekly: s.weekly[s.weekly.length - 1] || null, thoughts: s.thoughts.slice(-40),
         equityCurve: s.equity.slice(-1000), feedDown,

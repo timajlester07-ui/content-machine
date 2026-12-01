@@ -102,9 +102,10 @@
       ${W.approved.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Wallet</th><th>Tiers</th><th class="r">Copier replay</th><th>Status</th></tr></thead><tbody>${W.approved.map((w) => `<tr><td class="num">${esc(w.short)}</td><td>${w.tiers.join(', ')}</td><td class="r num">${w.tiers.map((t) => `${t}: ${money(w.replay[t].net)} / ${w.replay[t].n}`).join(' · ')}</td><td>${w.paused ? `<span class="tag down">paused: ${esc(w.paused)}</span>` : '<span class="tag up">watching</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No wallet has passed the replay test yet. Most fail: that is the point of the test.</p>'}
       ${W.rejectedReasons.length ? `<p class="fine">Most common reasons wallets fail: ${W.rejectedReasons.map(([r, n]) => `${esc(r)} (${n})`).join(' · ')}</p>` : ''}`;
 
+const soloTag = (x) => (x.solo ? ' <span class="tag">1 wallet · half size</span>' : '');
     $('cbOpen').innerHTML = st.open.length
       ? `<table class="tbl"><thead><tr><th>Token</th><th>Tier</th><th class="r">Size</th><th class="r">Entry → now</th><th class="r">Stop</th><th class="r">P/L</th><th>Wallets sold</th></tr></thead><tbody>${st.open
-          .map((p) => `<tr><td>${link(p.sym, p.url)}</td><td>${p.tier}</td><td class="r num">${f.usd(p.size)}</td><td class="r num">${p.entry.toPrecision(3)} → ${p.mark.toPrecision(3)}</td><td class="r num">${p.stop.toPrecision(3)}${p.half ? ' (half sold)' : ''}</td><td class="r num ${p.pnl >= 0 ? 'up' : 'down'}">${money(p.pnl)}</td><td class="num">${p.walletsSold} of ${p.wallets}</td></tr>`)
+          .map((p) => `<tr><td>${link(p.sym, p.url)}</td><td>${p.tier}${soloTag(p)}</td><td class="r num">${f.usd(p.size)}</td><td class="r num">${p.entry.toPrecision(3)} → ${p.mark.toPrecision(3)}</td><td class="r num">${p.stop.toPrecision(3)}${p.half ? ' (half sold)' : ''}</td><td class="r num ${p.pnl >= 0 ? 'up' : 'down'}">${money(p.pnl)}</td><td class="num">${p.walletsSold} of ${p.wallets}</td></tr>`)
           .join('')}</tbody></table>`
       : '<p class="empty">Nothing open. The default answer to every trade is no.</p>';
 
@@ -118,7 +119,7 @@
     $('cbSignals').innerHTML = `<thead><tr><th>Time</th><th>Token</th><th>Tier</th><th>Wallet</th><th>Decision</th></tr></thead><tbody>${
       st.signals
         .slice(0, 20)
-        .map((g) => `<tr><td class="num">${when(g.t)}</td><td>${link(g.sym || '?', g.url)}</td><td>${g.tier || ''}</td><td class="num">${esc(g.wallet)}</td><td>${g.decision === 'copy' ? '<span class="tag up">copied</span>' : `<span class="fine">${esc(g.failed || 'skipped')}</span>`}</td></tr>`)
+        .map((g) => `<tr><td class="num">${when(g.t)}</td><td>${link(g.sym || '?', g.url)}</td><td>${g.tier || ''}</td><td class="num">${esc(g.wallet)}</td><td>${g.decision === 'copy' ? `<span class="tag up">copied</span>${soloTag(g)}` : `${g.ghost ? '<span class="tag">would have traded</span> ' : ''}<span class="fine">${esc(g.failed || 'skipped')}</span>`}</td></tr>`)
         .join('') || '<tr><td colspan="5" class="empty">Every buy from an approved wallet lands here, copied or skipped, with the reason.</td></tr>'
     }</tbody>`;
 
@@ -127,9 +128,25 @@
         .slice()
         .reverse()
         .slice(0, 15)
-        .map((c) => `<tr><td class="num">${when(c.closedAt)}</td><td>${link(c.sym, c.url)}</td><td>${c.tier}</td><td>${esc(c.why)}</td><td class="r num ${c.pnl >= 0 ? 'up' : 'down'}">${money(c.pnl)} <small>${f.pct(c.pct)}</small></td></tr>`)
+        .map((c) => `<tr><td class="num">${when(c.closedAt)}</td><td>${link(c.sym, c.url)}</td><td>${c.tier}${soloTag(c)}</td><td>${esc(c.why)}</td><td class="r num ${c.pnl >= 0 ? 'up' : 'down'}">${money(c.pnl)} <small>${f.pct(c.pct)}</small></td></tr>`)
         .join('') || '<tr><td colspan="5" class="empty">No closed copies yet.</td></tr>'
     }</tbody>`;
+
+    const G = st.ghosts || { open: [], closed: [], byRule: [], overall: { n: 0 } };
+    const so = st.soloStats || { solo: { n: 0 }, multi: { n: 0 } };
+    const statLine = (x) => (x.n ? `${x.n} trades · ${pct(x.winRate)} wins · <span class="${x.net >= 0 ? 'up' : 'down'}">${money(x.net)}</span> after fees` : 'no trades yet');
+    $('cbGhosts').innerHTML = `
+      <div class="mini-row">
+        <div class="mini"><span class="eyebrow">One-wallet copies</span><b class="num">${so.solo.n}</b><span class="fine">${statLine(so.solo)}</span></div>
+        <div class="mini"><span class="eyebrow">Two+ wallet copies (SMALL)</span><b class="num">${so.multi.n}</b><span class="fine">${statLine(so.multi)}</span></div>
+        <div class="mini"><span class="eyebrow">Would have traded</span><b class="num">${G.overall.n}</b><span class="fine">${G.overall.n ? statLine(G.overall) : 'finished near misses'}${G.open.length ? ` · ${G.open.length} still running` : ''}</span></div>
+      </div>
+      <p class="fine">Signals that passed every check but one. They're followed with the same exits and fees, with no money, to show what each rule costs or saves.</p>
+      ${G.byRule.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Blocked only by</th><th class="r">Signals</th><th class="r">Would have won</th><th class="r">Net if taken</th></tr></thead><tbody>${G.byRule.map((r) => `<tr><td>${esc(r.rule)}</td><td class="r num">${r.n}</td><td class="r num">${r.wins} (${pct(r.winRate)})</td><td class="r num ${r.net >= 0 ? 'up' : 'down'}">${money(r.net)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${G.open.length || G.closed.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Token</th><th>Tier</th><th>Blocked by</th><th>Result</th><th class="r">P/L if taken</th></tr></thead><tbody>${[
+        ...G.open.map((g) => `<tr><td>${link(g.sym, g.url)}</td><td>${g.tier}</td><td class="fine">${esc(g.detail)}</td><td><span class="tag">running</span></td><td class="r num ${g.pnl >= 0 ? 'up' : 'down'}">${money(g.pnl)}</td></tr>`),
+        ...G.closed.slice(0, 15).map((g) => `<tr><td>${link(g.sym, g.url)}</td><td>${g.tier}</td><td class="fine">${esc(g.detail)}</td><td>${esc(g.why)}</td><td class="r num ${g.pnl >= 0 ? 'up' : 'down'}">${money(g.pnl)} <small>${f.pct(g.pct)}</small></td></tr>`),
+      ].join('')}</tbody></table></div>` : '<p class="empty">None yet. They start once wallets are approved and buying.</p>'}`;
 
     $('cbReviews').innerHTML = st.reviews.length
       ? st.reviews.map((r) => `<li><span class="tag ${r.kind === 'rule break' ? 'down' : ''}">${esc(r.kind)}</span> <b>${esc(r.sym)}</b> ${money(r.pnl)}: weakest check ${esc(r.weakest)}; ${r.lateEntry ? 'late entry; ' : ''}exit ${esc(r.exit)}${r.breaks.length ? '; ' + esc(r.breaks.join('; ')) : ''}</li>`).join('')
@@ -169,6 +186,7 @@
         <article class="card s12"><header class="card-h"><h3>Results by tier</h3><span class="fine">100 paper trades per tier before going live is even considered</span></header><div class="tbl-wrap" id="cbTiers"></div></article>
         <article class="card s7"><header class="card-h"><h3>Signals</h3><span class="fine">every buy from an approved wallet</span></header><div class="tbl-wrap"><table class="tbl" id="cbSignals"></table></div></article>
         <article class="card s5"><header class="card-h"><h3>Closed copies</h3></header><div class="tbl-wrap"><table class="tbl" id="cbClosed"></table></div></article>
+        <article class="card s12"><header class="card-h"><h3>One-wallet copies and "would have traded"</h3><span class="fine">your Dec 1 changes: is one wallet enough, and which rules cost money?</span></header><div id="cbGhosts"></div></article>
         <article class="card s6"><header class="card-h"><h3>Loss reviews</h3></header><ul class="cardlist" id="cbReviews"></ul></article>
         <article class="card s6"><header class="card-h"><h3>Changes it made to itself</h3></header><ol class="thoughts" id="cbChanges"></ol></article>
         <article class="card s6"><header class="card-h"><h3>Weekly review</h3></header><div id="cbWeekly"></div></article>
