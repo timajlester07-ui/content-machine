@@ -43,7 +43,6 @@ export const VARIANTS = [
   { id: 'B', name: "B · Don't chase", desc: 'Skip coins already up more than 30% in the last 5 minutes.', rules: [{ key: 'chg5m', op: 'max', value: 0.3 }] },
   { id: 'C', name: 'C · Let winners run', desc: 'No +40% take-profit. At +20% the stop moves to break-even, then trails 20% below the peak.', rules: [], exit: 'trail' },
   { id: 'D', name: 'D · Fresh buying', desc: 'Buys must be at least 60% of trades in the last 5 minutes.', rules: [{ key: 'buyShare5m', op: 'min', value: 0.6 }] },
-  { id: 'H60', name: 'H · Hold up to 60 min', desc: 'Same rules, but the time stop is 60 minutes instead of 30: does selling at 30 minutes help or cost?', rules: [], exit: { hold: 60 } },
 ];
 
 export const STAT = {
@@ -119,7 +118,7 @@ export function exitFor(exit, p, ch, heldMin) {
  * the bot may only TIGHTEN entries by itself; exits, loosening, size and limits need the owner;
  * every change is re-checked after 30 more trades and undone if it didn't help.
  * ==================================================================================== */
-export const LEARN = { minTrades: 30, minEdge: 0.5, searchMin: 40, keepShare: 0.5, maxBooks: 7, recheckAfter: 30 };
+export const LEARN = { minTrades: 30, minEdge: 0.5, searchMin: 40, keepShare: 0.5, maxBooks: 6, recheckAfter: 30 };
 const perTrade = (a) => (a.length ? a.reduce((x, t) => x + t.pnl, 0) / a.length : 0);
 const halves = (a) => {
   const s = a.slice().sort((x, y) => x.t - y.t);
@@ -806,9 +805,13 @@ export function createTrader({ readJSON, writeJSON }) {
       }
       if (!s.ownerHold30) {
         s.ownerHold30 = Date.now();
-        if (!s.variants.some((b) => b.def.exit && b.def.exit.hold)) s.variants.push(newBook(VARIANTS.find((v) => v.id === 'H60')));
-        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost. A rule test holding up to 60 minutes runs alongside to check it.', tradesAt: s.stats.n, kind: 'owner' });
-        think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120). A rule test with a 60-minute time stop runs alongside to check it.`);
+        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost.', tradesAt: s.stats.n, kind: 'owner' });
+        think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120): every trade is sold after ${RULES.maxHoldMin} minutes no matter what.`);
+      }
+      // Owner: 30 minutes only, no 60-minute comparison.
+      if (s.variants.some((b) => b.id === 'H60')) {
+        s.variants = s.variants.filter((b) => b.id !== 'H60');
+        think('Removed the 60-minute rule test at your request: 30 minutes is the only time stop.');
       }
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);
