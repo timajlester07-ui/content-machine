@@ -243,7 +243,9 @@ export function statsOf(trades) {
  * ==================================================================================== */
 
 export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
-  const RPC = env('SOLANA_RPC_URL', 'https://api.mainnet-beta.solana.com');
+  const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com';
+  const RPC = env('SOLANA_RPC_URL', PUBLIC_RPC);
+  const FAST = RPC !== PUBLIC_RPC;
   let s = null;
   let feedDown = {};
   const txCache = new Map();
@@ -285,7 +287,8 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       return run;
     };
   }
-  const rpcGate = gate(num('COPY_RPC_GAP_MS', 160));
+  const rpcGate = gate(num('COPY_RPC_GAP_MS', FAST ? 105 : 160)); // heavy work: wallet tests and mining
+  const pollGate = gate(250); // light work: watching approved wallets, always on the public network
   const geckoGate = gate(2100);
   const jupGate = gate(250);
   const rcGate = gate(1200);
@@ -325,16 +328,16 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     throw new Error(`${name}: rate limited`);
   }
 
-  const rpc = (method, params) =>
-    rpcGate(async () => {
-      const j = await getJSON(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, 'Solana RPC');
+  const rpc = (method, params, light = false) =>
+    (light ? pollGate : rpcGate)(async () => {
+      const j = await getJSON(light ? PUBLIC_RPC : RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, 'Solana RPC');
       if (j && j.error) throw new Error(`Solana RPC: ${j.error.message}`);
       return j && j.result;
     });
-  const sigsFor = (addr, opts) => rpc('getSignaturesForAddress', [addr, { limit: 1000, ...opts }]);
-  async function txFor(sig) {
+  const sigsFor = (addr, opts, light = false) => rpc('getSignaturesForAddress', [addr, { limit: 1000, ...opts }], light);
+  async function txFor(sig, light = false) {
     if (txCache.has(sig)) return txCache.get(sig);
-    const t = await rpc('getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }]);
+    const t = await rpc('getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], light);
     txCache.set(sig, t);
     if (txCache.size > 5000) txCache.delete(txCache.keys().next().value);
     return t;
@@ -412,7 +415,17 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     return r;
   }
 
+  const candleCache = new Map();
   async function candles(pool, fromMs, hours = 16) {
+    const key = pool + ':' + Math.floor(fromMs / 3.6e6);
+    const hit = candleCache.get(key);
+    if (hit && Date.now() - hit.at < 30 * 60000) return hit.c.filter((c) => c[0] * 1000 >= fromMs - 120000);
+    const res = await fetchCandles(pool, Math.floor(fromMs / 3.6e6) * 3.6e6, hours + 1);
+    candleCache.set(key, { at: Date.now(), c: res });
+    if (candleCache.size > 400) candleCache.delete(candleCache.keys().next().value);
+    return res.filter((c) => c[0] * 1000 >= fromMs - 120000);
+  }
+  async function fetchCandles(pool, fromMs, hours) {
     const before = Math.floor(Math.min(Date.now(), fromMs + hours * 3.6e6) / 1000);
     const j = await geckoGate(() => getJSON(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}/ohlcv/minute?aggregate=1&limit=1000&currency=usd&before_timestamp=${before}`, {}, 'GeckoTerminal'));
     const list = j?.data?.attributes?.ohlcv_list || [];
@@ -441,6 +454,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   async function discover() {
     const lists = await Promise.allSettled([
       getJSON('https://api.dexscreener.com/token-boosts/top/v1', {}, 'DexScreener'),
+      getJSON('https://api.dexscreener.com/token-boosts/latest/v1', {}, 'DexScreener'),
       getJSON('https://api.dexscreener.com/token-profiles/latest/v1', {}, 'DexScreener'),
     ]);
     const mints = [...new Set(lists.flatMap((r) => (r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : [])).filter((x) => x.chainId === 'solana').map((x) => x.tokenAddress))].filter((m) => !s.tokensMined.includes(m));
@@ -449,7 +463,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     const winners = [...pairs.entries()]
       .map(([m, p]) => ({ mint: m, p, i: pairInfo(p) }))
       .filter((x) => x.i.liquidity >= 30000 && x.i.ageDays >= 0.1 && x.i.ageDays <= 7 && (Number(x.p.priceChange?.h24) || 0) >= 50 && (Number(x.p.volume?.h24) || 0) >= 100000)
-      .slice(0, 2);
+      .slice(0, 4);
     for (const w of winners) {
       s.tokensMined.push(w.mint);
       if (s.tokensMined.length > 500) s.tokensMined.shift();
@@ -499,10 +513,16 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     if (sigs.length >= 500 && span < 6) return reject(`bot: ${sigs.length} transactions in ${span.toFixed(1)} hours`);
 
     const swaps = [];
-    for (const x of sigs) {
+    for (let i = 0; i < sigs.length; i++) {
+      const x = sigs[i];
       const tx = await txFor(x.signature).catch(() => null);
       const sw = tx && parseSwap(tx, addr, x.signature);
       if (sw) swaps.push(await usdOf(sw).catch(() => null));
+      // Halfway through with almost no completed trades: it can't reach the minimum. Stop early.
+      if (i === 299 && sigs.length > 300) {
+        const soFar = roundTrips(swaps.filter(Boolean)).filter((t) => t.closed).length;
+        if (soFar < 10) return reject(`only ${soFar} closed trades in its last 300 transactions (needs ${A().walletMinClosed} overall)`);
+      }
     }
     const ok = swaps.filter(Boolean);
     const trips = roundTrips(ok);
@@ -616,13 +636,13 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   async function pollWallet(w) {
     const opts = { limit: 20 };
     if (s.lastSig[w.addr]) opts.until = s.lastSig[w.addr];
-    const sigs = ((await sigsFor(w.addr, opts)) || []).filter((x) => !x.err);
+    const sigs = ((await sigsFor(w.addr, opts, true)) || []).filter((x) => !x.err);
     if (!sigs.length) return;
     const first = !s.lastSig[w.addr];
     s.lastSig[w.addr] = sigs[0].signature;
     if (first) return; // just remember where we are
     for (const x of sigs.reverse()) {
-      const tx = await txFor(x.signature).catch(() => null);
+      const tx = await txFor(x.signature, true).catch(() => null);
       const sw = tx && parseSwap(tx, w.addr, x.signature);
       if (!sw) continue;
       await usdOf(sw).catch(() => null);
@@ -1118,9 +1138,10 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       s = (await readJSON('copybot.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
       if (!s.thoughts.length) think(`Copy bot started in PAPER mode with ${usd(OWNER.account)}. First job: find wallets worth copying. Expect hours before the first copy: most wallets fail the replay test.`);
+      think(FAST ? 'Using your own Solana connection for wallet tests (faster).' : 'Using the free public Solana network for wallet tests. Add SOLANA_RPC_URL in .env to go faster.');
       setInterval(manageLoop, 15000);
       setInterval(watchLoop, 20000);
-      setInterval(scoreLoop, 30000);
+      setInterval(scoreLoop, 3000); // busy flag keeps it to one wallet at a time
       manageLoop();
       scoreLoop();
     },
