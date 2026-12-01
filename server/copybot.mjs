@@ -451,6 +451,42 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   }
 
   /* ---------- wallet discovery ---------- */
+  /** Wallets that bought real size in at least two different trending coins recently. */
+  async function discoverTrending() {
+    s.lastDiscover = Date.now();
+    const pools = [];
+    for (const page of [1, 2]) {
+      const j = await geckoGate(() => getJSON(`https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?page=${page}`, {}, 'GeckoTerminal'));
+      for (const d of (j && j.data) || []) pools.push({ address: d.attributes.address, name: d.attributes.name });
+    }
+    const buyers = new Map(); // wallet -> { pools:Set, usd }
+    for (const pool of pools) {
+      let j;
+      try {
+        j = await geckoGate(() => getJSON(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool.address}/trades?trade_volume_in_usd_greater_than=100`, {}, 'GeckoTerminal'));
+      } catch {
+        continue;
+      }
+      for (const t of (j && j.data) || []) {
+        const a = t.attributes;
+        if (a.kind !== 'buy' || a.is_anomalous) continue;
+        const b = buyers.get(a.tx_from_address) || { pools: new Set(), usd: 0 };
+        b.pools.add(pool.address);
+        b.usd += Number(a.volume_in_usd) || 0;
+        buyers.set(a.tx_from_address, b);
+      }
+    }
+    const fresh = [...buyers.entries()]
+      .filter(([addr, b]) => b.pools.size >= 2 && !s.wallets[addr] && !s.candidates.includes(addr))
+      .sort((a, b) => b[1].pools.size - a[1].pools.size || b[1].usd - a[1].usd)
+      .slice(0, 40)
+      .map(([addr]) => addr);
+    s.candidates.push(...fresh);
+    if (s.candidates.length > 400) s.candidates.splice(0, s.candidates.length - 400);
+    think(`Checked ${pools.length} trending pools: ${buyers.size} wallets bought $100+, ${fresh.length} new ones bought at least 2 different coins and were queued for testing.`);
+    return fresh.length;
+  }
+
   async function discover() {
     const lists = await Promise.allSettled([
       getJSON('https://api.dexscreener.com/token-boosts/top/v1', {}, 'DexScreener'),
@@ -550,10 +586,15 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     // The copier replay: last 50 buys entered 10 seconds late, our size, our exits, our fees.
     const results = [];
     let unreplayable = 0;
+    let vanished = 0;
     for (const t of recent) {
       const p = pairs.get(t.mint);
       if (!p) {
-        unreplayable++;
+        // The coin's pool is gone (usually rugged or abandoned). Skipping it would flatter the wallet,
+        // so a copier is assumed to have taken a full SMALL stop-loss plus fees on it.
+        const { size } = positionSize(OWNER.account, 'SMALL', A().stop.SMALL);
+        results.push({ tier: 'SMALL', pnl: -size * (A().stop.SMALL + 2 * A().fee), t: t.firstBuy.t, vanished: true });
+        vanished++;
         continue;
       }
       const info = pairInfo(p);
@@ -573,6 +614,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       results.push({ tier, pnl: r.pnl, t: t.firstBuy.t });
     }
     w.replayed = results.length;
+    w.vanished = vanished;
     w.unreplayable = unreplayable;
     if (results.length < 30) return reject(`only ${results.length} of its last ${recent.length} buys could be replayed (needs 30)`);
     const last30 = results.filter((r) => Date.now() - r.t < 30 * 864e5);
@@ -679,7 +721,9 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     };
     if (!s.running) return done(check('bot running', false, null, null, 'paused by owner'));
     if (s.entriesBlocked) return done(check('no unresolved rule break', false, null, null, s.entriesBlocked));
-    if (Object.keys(feedDown).length) return done(check('data feeds up', false, null, null, `data feed down: ${Object.entries(feedDown).map(([k, v]) => `${k} (${v})`).join(', ')}`));
+    // Only the feeds an entry decision uses can block it (GeckoTerminal is for wallet tests).
+    const down = Object.entries(feedDown).filter(([k]) => ['DexScreener', 'Jupiter', 'RugCheck', 'Coinbase', 'Solana RPC'].includes(k));
+    if (down.length) return done(check('data feeds up', false, null, null, `data feed down: ${down.map(([k, v]) => `${k} (${v})`).join(', ')}`));
 
     const pairs = await bestPairs([sw.mint]);
     const p = pairs.get(sw.mint);
@@ -1124,8 +1168,13 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       // Weekly re-check of approved wallets first, then new candidates.
       const stale = Object.values(s.wallets).find((w) => w.status === 'approved' && Date.now() - w.scoredAt > 7 * 864e5);
       if (stale) await scoreWallet(stale.addr);
-      else if (s.candidates.length) await scoreWallet(s.candidates.shift());
-      else await discover();
+      else if (s.candidates.length < 40 && Date.now() - (s.lastDiscover || 0) > 10 * 60000) {
+        const n = await discoverTrending().catch((e) => {
+          think(`Trending-pool wallet search failed (${e.message}); trying early buyers instead.`);
+          return 0;
+        });
+        if (!n && !s.candidates.length) await discover();
+      } else if (s.candidates.length) await scoreWallet(s.candidates.shift());
     } catch (e) {
       think(`Finding wallets: ${e.message}`);
     }
