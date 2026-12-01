@@ -389,6 +389,14 @@ textarea { resize: vertical; }
   .talk { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
   .macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Trading: filter accuracy */
+.mini-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+@media (max-width: 760px) { .mini-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mini { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: #0d0d0f; border: 1px solid var(--line); }
+.mini .eyebrow { margin: 0; font-size: 9.5px; }
+.mini b { font-size: 22px; font-weight: 500; }
+.mini .fine { margin: 0; }
 </style>
 <canvas id="gl" aria-label="Particle world. Each figure is one of your systems; click one to open it."></canvas>
 <div id="labels" class="labels"></div>
@@ -1486,42 +1494,34 @@ textarea { resize: vertical; }
 })();
 </script>
 <script>
-/* Trading Bots: one paper trader on a simulated fresh-coin feed, gated before real money. */
+/*
+ * Trading Bots: one paper trader, gated before real money.
+ * With the Jarvis server running, the bot lives on the server and trades paper money on REAL
+ * Solana prices (DexScreener) with RugCheck as its safety check, and this panel shows it.
+ * Without the server, a clearly labelled simulation runs here instead.
+ */
 (function () {
   'use strict';
   const CM = window.CM;
   const f = CM.fmt;
-  const KEY = 'trading';
-  const RULES = { size: 25, maxOpen: 3, tp: 0.4, sl: -0.2, maxHold: 60, fee: 0.01, tickMs: 2000 };
+  const LIVE = !!(CM.server && CM.server.trader);
   const GATE = { trades: 50, pf: 1.5, dd: 0.25 };
-  const SYL = ['mo', 'th', 'za', 'pe', 'ki', 'lu', 'ra', 'bo', 'ni', 'xo', 'fu', 'gli', 'do', 'wa', 'ski', 'pu', 'mee', 'tor', 'bon', 'ka'];
-
   let root = null;
+  let live = null; // last state from the server
+  let liveErr = '';
+
+  /* ---------- simulation (only without the server) ---------- */
+  const KEY = 'trading';
+  const SIM = { size: 25, maxOpen: 3, tp: 0.4, sl: -0.2, maxHold: 60, fee: 0.01, tickMs: 2000 };
+  const SYL = ['mo', 'th', 'za', 'pe', 'ki', 'lu', 'ra', 'bo', 'ni', 'xo', 'fu', 'gli', 'do', 'wa', 'ski', 'pu', 'mee', 'tor', 'bon', 'ka'];
   let lastSave = 0;
-
-  function fresh() {
-    return { v: 1, running: true, start: 250, cash: 250, open: [], closed: [], stats: { n: 0, wins: 0, gw: 0, gl: 0 }, equity: [], thoughts: [], peak: 250, maxDD: 0, tick: 0 };
-  }
-
-  function load() {
-    let s = CM.store.get(KEY, null);
-    if (!s || s.v !== 1) {
-      s = fresh();
-      const now = Date.now();
-      for (let i = 900; i > 0; i--) step(s, now - i * RULES.tickMs);
-      CM.store.set(KEY, s);
-    }
-    return s;
-  }
-
+  const freshSim = () => ({ v: 1, running: true, start: 250, cash: 250, open: [], closed: [], stats: { n: 0, wins: 0, gw: 0, gl: 0 }, equity: [], thoughts: [], peak: 250, maxDD: 0, tick: 0 });
   const coin = () => '$' + (SYL[(Math.random() * SYL.length) | 0] + SYL[(Math.random() * SYL.length) | 0]).toUpperCase();
-  const equityOf = (s) => s.cash + s.open.reduce((a, p) => a + p.size * (p.price / p.entry), 0);
-
+  const simEquity = (s) => s.cash + s.open.reduce((a, p) => a + p.size * (p.price / p.entry), 0);
   function think(s, t, msg) {
     s.thoughts.push({ t, msg });
     if (s.thoughts.length > 30) s.thoughts.shift();
   }
-
   function step(s, now) {
     for (const p of s.open) {
       let r = CM.gauss() * 0.045 + 0.0015;
@@ -1531,9 +1531,9 @@ textarea { resize: vertical; }
     }
     s.open = s.open.filter((p) => {
       const ch = p.price / p.entry - 1;
-      const why = ch >= RULES.tp ? 'take profit' : ch <= RULES.sl ? 'stop loss' : p.held >= RULES.maxHold ? 'time stop' : null;
+      const why = ch >= SIM.tp ? 'take profit' : ch <= SIM.sl ? 'stop loss' : p.held >= SIM.maxHold ? 'time stop' : null;
       if (!why) return true;
-      const net = p.size * (p.price / p.entry) * (1 - RULES.fee);
+      const net = p.size * (p.price / p.entry) * (1 - SIM.fee);
       const pnl = net - p.size;
       s.cash += net;
       s.stats.n++;
@@ -1541,7 +1541,7 @@ textarea { resize: vertical; }
         s.stats.wins++;
         s.stats.gw += pnl;
       } else s.stats.gl -= pnl;
-      s.closed.push({ sym: p.sym, pnl, pct: pnl / p.size, why, held: p.held, t: now });
+      s.closed.push({ sym: p.sym, pnl, pct: pnl / p.size, why, held: p.held * 2, t: now });
       if (s.closed.length > 60) s.closed.shift();
       think(s, now, `Sold ${p.sym} on ${why}: ${f.signed(pnl)}.`);
       return false;
@@ -1549,16 +1549,16 @@ textarea { resize: vertical; }
     if (Math.random() < 0.16) {
       const name = coin();
       if (Math.random() > 0.55) think(s, now, `Skipped ${name}. It failed the safety check.`);
-      else if (s.open.length >= RULES.maxOpen) think(s, now, `${name} passed the safety check, but ${RULES.maxOpen} positions are already open.`);
-      else if (s.cash < RULES.size) think(s, now, `${name} passed, but cash is under ${f.usd(RULES.size)}.`);
+      else if (s.open.length >= SIM.maxOpen) think(s, now, `${name} passed the safety check, but ${SIM.maxOpen} positions are already open.`);
+      else if (s.cash < SIM.size) think(s, now, `${name} passed, but cash is under ${f.usd(SIM.size)}.`);
       else {
         const price = Math.random() * 0.002 + 0.00001;
-        s.cash -= RULES.size;
-        s.open.push({ sym: name, entry: price * (1 + RULES.fee), price, size: RULES.size, held: 0, t: now });
-        think(s, now, `Bought ${f.usd(RULES.size)} of ${name} after it passed the safety check.`);
+        s.cash -= SIM.size;
+        s.open.push({ sym: name, entry: price * (1 + SIM.fee), price, size: SIM.size, held: 0, t: now });
+        think(s, now, `Bought ${f.usd(SIM.size)} of ${name} after it passed the safety check.`);
       }
     }
-    const e = equityOf(s);
+    const e = simEquity(s);
     s.peak = Math.max(s.peak, e);
     s.maxDD = Math.max(s.maxDD, (s.peak - e) / s.peak);
     s.tick++;
@@ -1567,117 +1567,213 @@ textarea { resize: vertical; }
       if (s.equity.length > 500) s.equity.shift();
     }
   }
-
-  let st = load();
-
-  function save() {
-    CM.store.set(KEY, st);
-    lastSave = Date.now();
+  let sim = null;
+  if (!LIVE) {
+    sim = CM.store.get(KEY, null);
+    if (!sim || sim.v !== 1) {
+      sim = freshSim();
+      const now = Date.now();
+      for (let i = 900; i > 0; i--) step(sim, now - i * SIM.tickMs);
+    }
+    // Older saves counted hold time in ticks; the view expects seconds.
+    const saveSim = () => {
+      CM.store.set(KEY, sim);
+      lastSave = Date.now();
+    };
+    setInterval(() => {
+      if (!sim.running) return;
+      step(sim, Date.now());
+      if (Date.now() - lastSave > 10000) saveSim();
+      if (root) render();
+    }, SIM.tickMs);
+    window.addEventListener('pagehide', saveSim);
   }
 
-  setInterval(() => {
-    if (!st.running) return;
-    step(st, Date.now());
-    if (Date.now() - lastSave > 10000) save();
+  /* ---------- live (server) ---------- */
+  async function pull() {
+    try {
+      const r = await fetch('/api/trader', { cache: 'no-store' });
+      live = await r.json();
+      liveErr = '';
+    } catch (e) {
+      liveErr = "Can't reach the Jarvis server.";
+    }
     if (root) render();
-  }, RULES.tickMs);
-  window.addEventListener('pagehide', save);
+  }
+  async function post(path, body) {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+      live = await r.json();
+    } catch (e) {
+      liveErr = "Can't reach the Jarvis server.";
+    }
+    render();
+  }
+  if (LIVE) {
+    pull();
+    setInterval(() => (root ? pull() : null), 5000);
+    setInterval(() => (!root ? pull() : null), 60000);
+  }
 
-  function gate() {
-    const s = st.stats;
+  /* ---------- one view model for both ---------- */
+  function vm() {
+    if (LIVE) {
+      if (!live || live.error) return null;
+      const R = live.rules;
+      return {
+        mode: 'live', running: live.running, start: live.start, cash: live.cash, equity: live.equityNow, curve: live.equity,
+        open: live.open, closed: live.closed, thoughts: live.thoughts, stats: live.stats, maxDD: live.maxDD, filters: live.filters,
+        lastError: live.lastError, queue: live.queue, startedAt: live.startedAt,
+        rules: [
+          ['Size', `${f.usd0(R.size)} a trade`], ['Max open', `${R.maxOpen} positions`], ['Take profit', `+${Math.round(R.takeProfit * 100)}%`, 'up'],
+          ['Stop loss', `${Math.round(R.stopLoss * 100)}%`, 'down'], ['Time stop', `${R.maxHoldMin} min`], ['Fees', `${R.fee * 100}% each side + real slippage`],
+          ['Liquidity', `at least ${f.usd0(R.minLiquidity)}`], ['Pool age', `under ${R.maxAgeHours}h`], ['1h volume', `at least ${f.usd0(R.minVolume1h)}`],
+          ['Flow', 'more buys than sells (1h)'], ['RugCheck', 'no "danger" risks'],
+        ],
+      };
+    }
+    return {
+      mode: 'sim', running: sim.running, start: sim.start, cash: sim.cash, equity: simEquity(sim), curve: sim.equity,
+      open: sim.open.map((p) => ({ sym: p.sym, size: p.size, pct: p.price / p.entry - 1, held: p.held * 2 })),
+      closed: sim.closed, thoughts: sim.thoughts, stats: sim.stats, maxDD: sim.maxDD, filters: null,
+      rules: [
+        ['Size', `${f.usd0(SIM.size)} a trade`], ['Max open', `${SIM.maxOpen} positions`], ['Take profit', `+${SIM.tp * 100}%`, 'up'],
+        ['Stop loss', `${SIM.sl * 100}%`, 'down'], ['Time stop', f.dur((SIM.maxHold * SIM.tickMs) / 1000)], ['Fees + slippage', `${SIM.fee * 100}% each side`],
+      ],
+    };
+  }
+
+  function gate(v) {
+    const s = v.stats;
     const pf = s.gl > 0 ? s.gw / s.gl : s.gw > 0 ? Infinity : 0;
     return [
       { label: `${GATE.trades} closed paper trades`, pass: s.n >= GATE.trades, val: `${Math.min(s.n, GATE.trades)} / ${GATE.trades}` },
-      { label: 'Profitable after fees and slippage', pass: equityOf(st) > st.start, val: f.signed(equityOf(st) - st.start) },
+      { label: 'Profitable after fees and slippage', pass: v.equity > v.start, val: f.signed(v.equity - v.start) },
       { label: `Profit factor at least ${GATE.pf}`, pass: pf >= GATE.pf, val: pf === Infinity ? '∞' : pf.toFixed(2) },
-      { label: `Worst drawdown under ${GATE.dd * 100}%`, pass: st.maxDD < GATE.dd, val: (st.maxDD * 100).toFixed(1) + '%' },
+      { label: `Worst drawdown under ${GATE.dd * 100}%`, pass: v.maxDD < GATE.dd, val: (v.maxDD * 100).toFixed(1) + '%' },
     ];
   }
 
   const $ = (id) => root.querySelector('#' + id);
+  const link = (sym, url) => (url && /^https:\/\//.test(url) ? `<a href="${CM.esc(url)}" target="_blank" rel="noopener">${CM.esc(sym)}</a>` : CM.esc(sym));
+  const priceFmt = (p) => (p >= 1 ? '$' + p.toFixed(4) : '$' + Number(p).toPrecision(3));
 
   function render() {
     if (!root) return;
-    const e = equityOf(st);
-    const s = st.stats;
-    const state = $('tbState');
-    state.textContent = st.running ? 'On' : 'Paused';
-    state.className = 'pill ' + (st.running ? 'is-on' : '');
-    $('tbEquity').textContent = f.usd(e);
-    const ch = $('tbChange');
-    ch.textContent = `${f.signed(e - st.start)} (${f.pct((e - st.start) / st.start)}) since ${f.usd0(st.start)} start`;
-    ch.className = 'fine num ' + (e >= st.start ? 'up' : 'down');
-    $('tbToggle').textContent = st.running ? 'Pause paper trading' : 'Start paper trading';
+    const v = vm();
+    const src = $('tbSrc');
+    if (!v) {
+      src.textContent = 'Connecting';
+      src.className = 'pill is-warn';
+      $('tbSrcNote').textContent = liveErr || 'Waiting for the paper trader on the Jarvis server…';
+      return;
+    }
+    src.textContent = v.mode === 'live' ? 'Real prices · paper money' : 'Simulated market';
+    src.className = 'pill ' + (v.mode === 'live' ? (v.lastError ? 'is-warn' : 'is-on') : 'is-warn');
+    $('tbSrcNote').textContent =
+      v.mode === 'live'
+        ? v.lastError
+          ? `Market data problem: ${v.lastError}. Retrying every 20 seconds.`
+          : `New Solana coins from DexScreener, safety check by RugCheck, prices every 20 seconds. Running on the Jarvis server since ${new Date(v.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${v.queue ? ` · ${v.queue} coins waiting to be checked` : ''}. No real orders are ever sent.`
+        : 'Coins and prices here are made up. Run the Jarvis server (npm start) to paper trade on real Solana prices.';
 
+    const state = $('tbState');
+    state.textContent = v.running ? 'On' : 'Paused';
+    state.className = 'pill ' + (v.running ? 'is-on' : '');
+    $('tbEquity').textContent = f.usd(v.equity);
+    const ch = $('tbChange');
+    ch.textContent = `${f.signed(v.equity - v.start)} (${f.pct((v.equity - v.start) / v.start)}) since ${f.usd0(v.start)} start`;
+    ch.className = 'fine num ' + (v.equity >= v.start ? 'up' : 'down');
+    $('tbToggle').textContent = v.running ? 'Pause new buys' : 'Resume';
+
+    const s = v.stats;
     const pf = s.gl > 0 ? (s.gw / s.gl).toFixed(2) : s.gw > 0 ? '∞' : '—';
+    const losses = s.n - s.wins;
     $('tbRecord').innerHTML = [
       ['Closed trades', s.n],
       ['Win rate', s.n ? Math.round((s.wins / s.n) * 100) + '%' : '—'],
-      ['Net P/L', f.signed(e - st.start)],
+      ['Average win', s.wins ? f.signed(s.gw / s.wins) : '—'],
+      ['Average loss', losses ? f.signed(-s.gl / losses) : '—'],
       ['Profit factor', pf],
-      ['Worst drawdown', (st.maxDD * 100).toFixed(1) + '%'],
-      ['Cash', f.usd(st.cash)],
+      ['Worst drawdown', (v.maxDD * 100).toFixed(1) + '%'],
+      ['Cash', f.usd(v.cash)],
     ]
-      .map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`)
+      .map(([k, x]) => `<div><dt>${k}</dt><dd class="num">${x}</dd></div>`)
       .join('');
 
-    const g = gate();
+    const g = gate(v);
     const passed = g.every((x) => x.pass);
     const gp = $('tbGatePill');
     gp.textContent = passed ? 'Ready' : `${g.filter((x) => x.pass).length} of ${g.length} met`;
     gp.className = 'pill ' + (passed ? 'is-on' : 'is-warn');
-    $('tbGate').innerHTML = g
-      .map((x) => `<li class="${x.pass ? 'pass' : ''}"><span class="tick" aria-hidden="true">${x.pass ? '✓' : '○'}</span><span>${x.label}</span><span class="num">${x.val}</span></li>`)
-      .join('');
+    $('tbGate').innerHTML = g.map((x) => `<li class="${x.pass ? 'pass' : ''}"><span class="tick" aria-hidden="true">${x.pass ? '✓' : '○'}</span><span>${x.label}</span><span class="num">${x.val}</span></li>`).join('');
 
-    CM.lineChart($('tbChart'), st.equity, {
-      color: '#43d99a',
-      yFmt: (v) => '$' + v.toFixed(0),
-      xFmt: f.hm,
-      ref: st.start,
-      refColor: '#8b8a85',
-      refLabel: 'start',
-      empty: 'The equity curve draws itself as the trader runs.',
+    CM.lineChart($('tbChart'), v.curve, {
+      color: '#43d99a', yFmt: (y) => '$' + y.toFixed(0), xFmt: f.hm, ref: v.start, refColor: '#8b8a85', refLabel: 'start',
+      empty: v.mode === 'live' ? 'The equity curve starts after the first minute of trading.' : 'The equity curve draws itself as the trader runs.',
     });
 
-    $('tbOpenN').textContent = `${st.open.length} of ${RULES.maxOpen}`;
-    $('tbOpen').innerHTML = st.open.length
-      ? `<table class="tbl"><thead><tr><th>Coin</th><th>Size</th><th>P/L</th><th>Held</th></tr></thead><tbody>${st.open
-          .map((p) => {
-            const c = p.price / p.entry - 1;
-            return `<tr><td>${CM.esc(p.sym)}</td><td class="num">${f.usd(p.size)}</td><td class="num ${c >= 0 ? 'up' : 'down'}">${f.pct(c)}</td><td class="num">${f.dur((p.held * RULES.tickMs) / 1000)}</td></tr>`;
-          })
+    $('tbOpenN').textContent = `${v.open.length} open`;
+    $('tbOpen').innerHTML = v.open.length
+      ? `<table class="tbl"><thead><tr><th>Coin</th>${v.mode === 'live' ? '<th>Entry → now</th>' : ''}<th>P/L</th><th>Held</th></tr></thead><tbody>${v.open
+          .map((p) => `<tr><td>${link(p.sym, p.url)}</td>${v.mode === 'live' ? `<td class="num">${priceFmt(p.entry)} → ${priceFmt(p.price)}</td>` : ''}<td class="num ${p.pct >= 0 ? 'up' : 'down'}">${f.pct(p.pct)}</td><td class="num">${f.dur(p.held)}</td></tr>`)
           .join('')}</tbody></table>`
-      : '<p class="empty">Nothing open. It waits for a coin that passes every filter.</p>';
+      : `<p class="empty">Nothing open. It waits for a coin that passes every check.</p>`;
 
-    $('tbThoughts').innerHTML = st.thoughts
-      .slice(-8)
+    $('tbThoughts').innerHTML = v.thoughts
+      .slice(-10)
       .reverse()
       .map((t) => `<li><time class="num">${f.hms(t.t)}</time><span>${CM.esc(t.msg)}</span></li>`)
       .join('');
 
     $('tbTrades').innerHTML = `<thead><tr><th>Time</th><th>Coin</th><th>Exit</th><th>Held</th><th class="r">P/L</th></tr></thead><tbody>${
-      st.closed
-        .slice(-10)
+      v.closed
+        .slice(-12)
         .reverse()
         .map(
           (t) =>
-            `<tr><td class="num">${f.hm(t.t)}</td><td>${CM.esc(t.sym)}</td><td><span class="tag ${t.why === 'take profit' ? 'up' : t.why === 'stop loss' ? 'down' : ''}">${t.why}</span></td><td class="num">${f.dur((t.held * RULES.tickMs) / 1000)}</td><td class="num r ${t.pnl >= 0 ? 'up' : 'down'}">${f.signed(t.pnl)} <small>${f.pct(t.pct)}</small></td></tr>`
+            `<tr><td class="num">${f.hm(t.t)}</td><td>${link(t.sym, t.url)}</td><td><span class="tag ${t.why === 'take profit' ? 'up' : t.why === 'stop loss' || t.why === 'liquidity pulled' ? 'down' : ''}">${t.why}</span></td><td class="num">${f.dur(t.held)}</td><td class="num r ${t.pnl >= 0 ? 'up' : 'down'}">${f.signed(t.pnl)} <small>${f.pct(t.pct)}</small></td></tr>`
         )
         .join('') || '<tr><td colspan="5" class="empty">Closed trades land here.</td></tr>'
     }</tbody>`;
+
+    $('tbRules').innerHTML = v.rules.map(([k, x, c]) => `<div><dt>${k}</dt><dd class="num ${c || ''}">${CM.esc(x)}</dd></div>`).join('');
+
+    const fc = $('tbFilters');
+    fc.hidden = !v.filters;
+    if (v.filters) {
+      const F = v.filters;
+      $('tbFilterStats').innerHTML = [
+        ['Skipped coins checked', F.checked, `${F.waiting} still waiting for their 1-hour check`],
+        ['Rugs dodged', F.dodged, 'fell 50% or more, or vanished'],
+        ['Winners missed', F.missed, `rose ${Math.round(v.mode === 'live' ? live.rules.takeProfit * 100 : 40)}% or more`],
+        ['Average skipped coin', F.avgChange == null ? '—' : f.pct(F.avgChange), 'price change one hour later'],
+      ]
+        .map(([k, x, n]) => `<div class="mini"><span class="eyebrow">${k}</span><b class="num">${x}</b><span class="fine">${n}</span></div>`)
+        .join('');
+      $('tbSkipped').innerHTML = F.recent.length
+        ? `<thead><tr><th>Coin</th><th>Why it was skipped</th><th class="r">1h later</th></tr></thead><tbody>${F.recent
+            .map((x) => `<tr><td>${link('$' + x.sym, x.url)}</td><td>${CM.esc(x.reason)}</td><td class="num r ${x.change >= 0 ? 'up' : 'down'}">${x.after === 0 ? 'gone' : f.pct(x.change)}</td></tr>`)
+            .join('')}</tbody>`
+        : '<tbody><tr><td class="empty">The first skipped coins get their 1-hour check about an hour after the server starts.</td></tr></tbody>';
+    }
   }
 
   CM.panels['trading-bots'] = {
-    eyebrow: 'Dashboard · paper money',
-    sub: 'One trader, paper money only. It scans fresh coins, runs a safety check on each, and trades by the rules below. Market data here is simulated.',
-    status: () => `${f.usd(equityOf(st))} paper · ${st.running ? 'on' : 'paused'}`,
+    eyebrow: LIVE ? 'Dashboard · real prices, paper money' : 'Dashboard · simulation',
+    sub: 'One trader, paper money only. It finds fresh Solana coins, runs a safety check on each, and trades by the rules below. Real money stays off until the gate passes.',
+    status: () => {
+      const v = vm();
+      return v ? `${f.usd(v.equity)} paper · ${v.mode === 'live' ? 'real prices' : 'sim'}` : 'connecting';
+    },
     summary: () => {
-      const e = equityOf(st);
-      return `Paper trader is ${st.running ? 'running' : 'paused'}. Equity ${f.usd(e)} (${f.signed(e - st.start)}) over ${st.stats.n} closed trades, ${st.open.length} open. Live gate: ${gate().filter((x) => x.pass).length} of 4 checks met.`;
+      const v = vm();
+      if (!v) return 'The paper trader is starting on the server.';
+      return `Paper trader on ${v.mode === 'live' ? 'real Solana prices' : 'a simulated market'} is ${v.running ? 'running' : 'paused'}. Equity ${f.usd(v.equity)} (${f.signed(v.equity - v.start)}) over ${v.stats.n} closed trades, ${v.open.length} open. Live gate: ${gate(v).filter((x) => x.pass).length} of 4 checks met.`;
     },
     mount(el) {
       el.innerHTML = `
+      <div class="src-row"><span class="pill" id="tbSrc"></span><span class="fine" id="tbSrcNote"></span></div>
       <div class="grid">
         <article class="card s4">
           <header class="card-h"><h3>Paper trader</h3><span class="pills"><span class="pill" id="tbState"></span><span class="pill">Paper</span></span></header>
@@ -1694,40 +1790,40 @@ textarea { resize: vertical; }
         <article class="card s4"><header class="card-h"><h3>Record</h3></header><dl class="kv" id="tbRecord"></dl></article>
         <article class="card s4"><header class="card-h"><h3>Live trading gate</h3><span class="pill" id="tbGatePill"></span></header>
           <ul class="gate" id="tbGate"></ul><p class="fine">Real money stays off until every check passes.</p></article>
-        <article class="card s12"><header class="card-h"><h3>Paper equity</h3><span class="fine">One point every 10 seconds</span></header>
+        <article class="card s12"><header class="card-h"><h3>Paper equity</h3><span class="fine">${LIVE ? 'One point a minute' : 'One point every 10 seconds'}</span></header>
           <canvas class="chart" id="tbChart" style="height:220px"></canvas></article>
+        <article class="card s12" id="tbFilters" hidden>
+          <header class="card-h"><h3>How accurate are the filters?</h3><span class="fine">Every skipped coin is checked again an hour later</span></header>
+          <div class="mini-row" id="tbFilterStats"></div>
+          <div class="tbl-wrap"><table class="tbl" id="tbSkipped"></table></div>
+        </article>
         <article class="card s6"><header class="card-h"><h3>Open positions</h3><span class="fine num" id="tbOpenN"></span></header><div class="tbl-wrap" id="tbOpen"></div></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="tbThoughts"></ol></article>
         <article class="card s8"><header class="card-h"><h3>Recent trades</h3></header><div class="tbl-wrap"><table class="tbl" id="tbTrades"></table></div></article>
-        <article class="card s4"><header class="card-h"><h3>Rules it follows</h3></header>
-          <dl class="kv">
-            <div><dt>Size</dt><dd class="num">${f.usd0(RULES.size)} a trade</dd></div>
-            <div><dt>Max open</dt><dd class="num">${RULES.maxOpen} positions</dd></div>
-            <div><dt>Take profit</dt><dd class="num up">+${RULES.tp * 100}%</dd></div>
-            <div><dt>Stop loss</dt><dd class="num down">${RULES.sl * 100}%</dd></div>
-            <div><dt>Time stop</dt><dd class="num">${f.dur((RULES.maxHold * RULES.tickMs) / 1000)}</dd></div>
-            <div><dt>Fees + slippage</dt><dd class="num">${RULES.fee * 100}% each side</dd></div>
-          </dl></article>
+        <article class="card s4"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv" id="tbRules"></dl></article>
       </div>`;
       root = el;
       $('tbToggle').addEventListener('click', () => {
-        st.running = !st.running;
-        save();
+        if (LIVE) return post('/api/trader/running', { running: !(live && live.running) });
+        sim.running = !sim.running;
+        CM.store.set(KEY, sim);
         render();
       });
       $('tbReset').addEventListener('click', () => ($('tbConfirm').hidden = false));
       $('tbNo').addEventListener('click', () => ($('tbConfirm').hidden = true));
       $('tbYes').addEventListener('click', () => {
-        st = fresh();
-        save();
         $('tbConfirm').hidden = true;
+        if (LIVE) return post('/api/trader/reset');
+        sim = freshSim();
+        CM.store.set(KEY, sim);
         render();
       });
       render();
+      if (LIVE) pull();
     },
     unmount() {
       root = null;
-      save();
+      if (sim) CM.store.set(KEY, sim);
     },
     resize: render,
   };

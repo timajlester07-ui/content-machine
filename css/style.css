@@ -382,3 +382,11 @@ textarea { resize: vertical; }
   .talk { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
   .macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Trading: filter accuracy */
+.mini-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+@media (max-width: 760px) { .mini-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mini { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: #0d0d0f; border: 1px solid var(--line); }
+.mini .eyebrow { margin: 0; font-size: 9.5px; }
+.mini b { font-size: 22px; font-weight: 500; }
+.mini .fine { margin: 0; }

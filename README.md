@@ -7,7 +7,7 @@ A personal command center. It opens with a particle vortex that collapses into a
 | **Jarvis** | Talk or type. Jarvis answers out loud. It knows today's workout, logs lifts ("log bench 300 at RPE 7") and bodyweight ("bodyweight 181.4"), and reads you your TikTok numbers, the BTC price, the trading bot and the days to Nationals. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
 | **Lifting** | Road to 1,700, carried over from the original Jarvis app: six 4-week Ramp blocks, a 7-week Peak and a Taper into USPA Nationals (Jul 7, 2027). It has every session with loads and plates from your maxes (585/345/575), set check-offs, top singles with RPE that feed the estimated total, new maxes at the end of each block, extra exercises, notes, bodyweight with a 7-day average, and nutrition targets that change for training days, the trim, carb-up, weigh-in and meet day. |
 | **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks from today's training. |
-| **Trading Bots** | A $250 paper trader on a simulated fresh-coin feed, with a live-trading gate that has to pass before real money. |
+| **Trading Bots** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener, checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
 | **BTC 15m Recorder** | 15-minute BTC up/down rounds. It uses the median of Coinbase, Kraken and Bitstamp, the target, the implied Yes price, its own calls and hit rate, a heatmap and a recorder log. It is live when the exchanges are reachable and a labelled simulation when they aren't. |
 
 ## Run it (recommended: with the server)
@@ -24,6 +24,7 @@ The server is what makes the data real and shared:
 
 - **Your data is saved on your computer** in `data/store.json`: lifting logs, bodyweight, ideas and settings. Every device that opens Jarvis through the server sees the same record. `data/` is git-ignored, so it never gets pushed.
 - **Live TikTok stats** come from your public profile every 15 minutes, and a follower history point is recorded each day.
+- **The trading bot runs on real prices** around the clock while the server is up, and its record is saved in `data/trader.json`. Without the server, the dashboard runs a clearly labelled simulation instead.
 - **Claude answers** open questions to Jarvis once `ANTHROPIC_API_KEY` is in `.env`. It uses `claude-opus-5-5` at low effort so replies are quick enough to speak. Change it with `JARVIS_MODEL`.
 
 ### Use it from your phone
@@ -45,6 +46,25 @@ Until your app is approved, TikTok's sandbox mode lets your own account sign in.
 Open `index.html`, or the single-file `dist/jarvis.html`. Everything works and saves in that browser. TikTok then shows the last pulled snapshot (marked "Snapshot"), and Jarvis answers its built-in commands but not open questions.
 
 Rebuild the single file after changes with `npm run build`.
+
+## Trading bot rules
+
+All of these are paper trades: real prices, fake money, nothing sent to any exchange.
+
+| Rule | Default | `.env` setting |
+| --- | --- | --- |
+| Size per trade | $25 | `TRADER_SIZE` |
+| Max open positions | 3 | `TRADER_MAX_OPEN` |
+| Take profit | +40% | `TRADER_TAKE_PROFIT` (0.4) |
+| Stop loss | −20% | `TRADER_STOP_LOSS` (-0.2) |
+| Time stop | 120 min | `TRADER_MAX_HOLD_MIN` |
+| Min pool liquidity | $10,000 | `TRADER_MIN_LIQUIDITY` |
+| Max pool age | 72 h | `TRADER_MAX_AGE_HOURS` |
+| Min volume, last hour | $10,000 | `TRADER_MIN_VOLUME_1H` |
+| Order flow | more buys than sells in the last hour | |
+| RugCheck | no risk rated "danger" | |
+
+Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. A stop can fill well past −20% when the price gaps, and a coin whose pool disappears is closed at a total loss, the way it would be for real.
 
 ## Voice
 

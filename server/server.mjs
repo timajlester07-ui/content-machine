@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createTrader } from './trader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -55,6 +56,10 @@ async function writeJSON(name, value) {
   await rename(file + '.tmp', file);
 }
 let store = await readJSON('store.json', {});
+
+// ---- Paper trader on real prices (runs as long as the server runs) ----
+const trader = createTrader({ readJSON, writeJSON });
+await trader.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -246,7 +251,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -262,7 +267,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (!authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
-    if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
+    if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, trader: true, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
+
+    if (p === '/api/trader') return send(res, 200, trader.state());
+    if (p === '/api/trader/running' && req.method === 'POST') {
+      trader.setRunning(JSON.parse(await readBody(req)).running);
+      return send(res, 200, trader.state());
+    }
+    if (p === '/api/trader/reset' && req.method === 'POST') {
+      trader.reset();
+      return send(res, 200, trader.state());
+    }
 
     if (p.startsWith('/api/kv/') && req.method === 'PUT') {
       const key = decodeURIComponent(p.slice(8));
@@ -335,4 +350,5 @@ server.listen(PORT, HOST, () => {
   console.log(`Jarvis is running at ${LOCAL_ONLY ? `http://localhost:${PORT}` : PUBLIC_URL}`);
   console.log(`  Claude answers: ${claude ? `on (${MODEL})` : 'off (add ANTHROPIC_API_KEY to .env, then npm install)'}`);
   console.log(`  TikTok: live public stats for @${HANDLE}${TIKTOK_KEY ? ', official API configured' : ''}`);
+  console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
 });
