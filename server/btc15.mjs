@@ -28,6 +28,9 @@ export const BRULES = {
   snapshotLeft: 10 * 60, // record both sets of odds here
   callUp: 0.62,
   callDown: 0.38,
+  minHistorySec: 20 * 60, // volatility needs 20 minutes of prices; a few minutes after a spike overstates it
+  minAsk: 0.1, // no long shots or near-sure things: a simple model is least reliable in the tails
+  maxAsk: 0.9,
 };
 
 const FEEDS = [
@@ -45,7 +48,7 @@ export function normCdf(x) {
 }
 
 /** Per-second volatility in $ from samples [{t, p}], using returns at least 10 s apart. */
-export function sigmaOf(samples, windowMs = 30 * 60000) {
+export function sigmaOf(samples, windowMs = 30 * 60000, minSec = BRULES.minHistorySec) {
   const now = samples.length ? samples[samples.length - 1].t : 0;
   const s = samples.filter((x) => x.t >= now - windowMs);
   let sum = 0;
@@ -59,7 +62,7 @@ export function sigmaOf(samples, windowMs = 30 * 60000) {
       prev = x;
     }
   }
-  return secs >= 300 ? Math.sqrt(sum / secs) : null;
+  return secs >= minSec ? Math.sqrt(sum / secs) : null;
 }
 
 /**
@@ -78,7 +81,7 @@ export const kalshiFee = (contracts, price, rate = BRULES.feeRate) => Math.ceil(
 export function decide(P, yesAsk, noAsk, cash, rules = BRULES) {
   const opts = [];
   for (const [side, ask, p] of [['yes', yesAsk, P], ['no', noAsk, 1 - P]]) {
-    if (!(ask > 0 && ask < 1)) continue;
+    if (!(ask >= rules.minAsk && ask <= rules.maxAsk)) continue;
     const contracts = Math.floor(Math.min(rules.size, cash) / ask);
     if (contracts < 1) continue;
     const fee = kalshiFee(contracts, ask, rules.feeRate);

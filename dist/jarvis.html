@@ -3228,7 +3228,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       <article class="card s12"><header class="card-h"><h3>How it works</h3></header>
         <p class="prose">Each round is one of Kalshi's 15-minute "BTC price up?" markets. The target is the previous round's settlement, and a round settles on the 60-second average of the CF Benchmarks index before the close.
         Every 2 seconds the server reads BTC from three exchanges and Kalshi's prices. The model turns distance-to-target and recent volatility into odds. With 10 minutes left it records its odds next to Kalshi's, so you can see which was more accurate.
-        It paper-trades only when its odds beat Kalshi's ask by 4¢ or more after Kalshi's fee. If Kalshi already prices rounds well, it will rarely trade. That would mean there's no easy edge here.</p></article>
+        It paper-trades only when its odds beat Kalshi's ask by 4¢ or more after Kalshi's fee, never on contracts under 10¢ or over 90¢, and only once it has 20 minutes of prices to judge volatility. If Kalshi already prices rounds well, it will rarely trade. That would mean there's no easy edge here.</p></article>
     </div>`;
     el.querySelectorAll('[data-speed]').forEach((b) =>
       b.addEventListener('click', () => {
