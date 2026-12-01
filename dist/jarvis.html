@@ -2307,7 +2307,7 @@ ALPACA_API_SECRET_KEY=your-paper-secret</pre></li>
       <div class="mini-row">
         <div class="mini"><span class="eyebrow">Approved</span><b class="num">${W.approved.length}</b><span class="fine">passed the copier replay</span></div>
         <div class="mini"><span class="eyebrow">Rejected</span><b class="num">${W.rejected}</b><span class="fine">failed a test</span></div>
-        <div class="mini"><span class="eyebrow">Waiting</span><b class="num">${W.candidates}</b><span class="fine">candidates to test</span></div>
+        <div class="mini"><span class="eyebrow">Waiting</span><b class="num">${W.candidates}</b><span class="fine">candidates to test${W.retrying ? ` · ${W.retrying} retrying (network gaps)` : ''}</span></div>
         <div class="mini"><span class="eyebrow">Needs you</span><b class="num">${W.needsOwner.length}</b><span class="fine">win rate over 80%</span></div>
       </div>
       ${W.approved.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Wallet</th><th>Tiers</th><th class="r">Copier replay</th><th>Status</th></tr></thead><tbody>${W.approved.map((w) => `<tr><td class="num">${esc(w.short)}</td><td>${w.tiers.join(', ')}</td><td class="r num">${w.tiers.map((t) => `${t}: ${money(w.replay[t].net)} / ${w.replay[t].n}`).join(' · ')}</td><td>${w.paused ? `<span class="tag down">paused: ${esc(w.paused)}</span>` : '<span class="tag up">watching</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No wallet has passed the replay test yet. Most fail: that is the point of the test.</p>'}

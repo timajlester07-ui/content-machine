@@ -337,7 +337,13 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   const sigsFor = (addr, opts, light = false) => rpc('getSignaturesForAddress', [addr, { limit: 1000, ...opts }], light);
   async function txFor(sig, light = false) {
     if (txCache.has(sig)) return txCache.get(sig);
-    const t = await rpc('getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], light);
+    const params = [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }];
+    let t = await rpc('getTransaction', params, light);
+    if (!t) {
+      await sleep(800); // busy public nodes sometimes answer null; ask once more
+      t = await rpc('getTransaction', params, light);
+    }
+    if (!t) return null;
     txCache.set(sig, t);
     if (txCache.size > 5000) txCache.delete(txCache.keys().next().value);
     return t;
@@ -549,17 +555,29 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     if (sigs.length >= 500 && span < 6) return reject(`bot: ${sigs.length} transactions in ${span.toFixed(1)} hours`);
 
     const swaps = [];
+    let missing = 0;
+    const unreadable = (seen) => missing / Math.max(1, seen) > 0.2;
+    const retryLater = (seen) => {
+      const tries = (prev.netRetries || 0) + 1;
+      s.wallets[addr] = { addr, status: 'retry', netRetries: tries, scoredAt: Date.now(), reasons: [`the Solana network didn't return ${missing} of ${seen} transactions`], tiers: {} };
+      if (tries <= 3) s.candidates.push(addr);
+      think(`Wallet ${short(addr)}: the Solana network didn't return ${missing} of ${seen} transactions, so it can't be judged fairly. ${tries <= 3 ? 'Will retry later.' : 'Gave up after 3 tries.'}`);
+      return s.wallets[addr];
+    };
     for (let i = 0; i < sigs.length; i++) {
       const x = sigs[i];
       const tx = await txFor(x.signature).catch(() => null);
+      if (!tx) missing++;
       const sw = tx && parseSwap(tx, addr, x.signature);
       if (sw) swaps.push(await usdOf(sw).catch(() => null));
       // Halfway through with almost no completed trades: it can't reach the minimum. Stop early.
       if (i === 299 && sigs.length > 300) {
         const soFar = roundTrips(swaps.filter(Boolean)).filter((t) => t.closed).length;
+        if (unreadable(300)) return retryLater(300);
         if (soFar < 10) return reject(`only ${soFar} closed trades in its last 300 transactions (needs ${A().walletMinClosed} overall)`);
       }
     }
+    if (unreadable(sigs.length)) return retryLater(sigs.length);
     const ok = swaps.filter(Boolean);
     const trips = roundTrips(ok);
     const closed = trips.filter((t) => t.closed);
@@ -1217,6 +1235,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
             return a;
           }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6),
           candidates: s.candidates.length,
+          retrying: wallets.filter((w) => w.status === 'retry').length,
         },
         tierStats, golive, overall: statsOf(closed), paused: s.paused,
         reviews: s.reviews.slice(-15).reverse(), changes: s.changes.slice(-30).reverse(), proposals: s.proposals.filter((p) => p.status === 'open'),
