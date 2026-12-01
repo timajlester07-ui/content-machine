@@ -31,7 +31,7 @@ export function config() {
     trading: env('PA_ALPACA_BASE_URL', 'https://paper-api.alpaca.markets').replace(/\/$/, ''),
     data: 'https://data.alpaca.markets',
     optionFeed: env('ALPACA_OPTIONS_FEED', 'indicative'),
-    symbols: env('PA_SYMBOLS', 'SPY,QQQ,AAPL,NVDA,TSLA,MSFT,AMZN').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean),
+    symbols: env('PA_SYMBOLS', 'SPY,QQQ,AAPL,NVDA,TSLA,MSFT,AMZN,META,GOOGL,AMD,NFLX,JPM').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean),
     funds: new Set(['SPY', 'QQQ', 'IWM', 'DIA']), // no earnings
     riskPct: numEnv('PA_RISK_PCT', 0.01),
     maxOpen: numEnv('PA_MAX_OPEN', 4),

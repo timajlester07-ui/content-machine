@@ -63,7 +63,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
   }
 
   function rulesCard(r) {
-    r = r || { symbols: ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN'], riskPct: 0.01, maxOpen: 4, dailyLossPct: 0.03, delta: 0.6, rr: 2, earningsDays: 5, swing: { dteMin: 14, dteMax: 30, maxHoldDays: 5 }, day: { dteMin: 1, dteMax: 9 } };
+    r = r || { symbols: ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'GOOGL', 'AMD', 'NFLX', 'JPM'], riskPct: 0.01, maxOpen: 4, dailyLossPct: 0.03, delta: 0.6, rr: 2, earningsDays: 5, swing: { dteMin: 14, dteMax: 30, maxHoldDays: 5 }, day: { dteMin: 1, dteMax: 9 } };
     const rows = [
       ['Symbols', r.symbols.join(', ')],
       ['Swing', `trend: daily · zones: 4-hour · entry: 1-hour · options ${r.swing.dteMin}–${r.swing.dteMax} days out · up to ${r.swing.maxHoldDays} days`],
