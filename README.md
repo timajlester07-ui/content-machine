@@ -77,7 +77,7 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 | Max open positions | 3 | `TRADER_MAX_OPEN` |
 | Take profit | +40% | `TRADER_TAKE_PROFIT` (0.4) |
 | Stop loss | −20% | `TRADER_STOP_LOSS` (-0.2) |
-| Time stop | 120 min | `TRADER_MAX_HOLD_MIN` |
+| Time stop | 30 min: sell no matter what | `TRADER_MAX_HOLD_MIN` |
 | Min pool liquidity | $10,000 | `TRADER_MIN_LIQUIDITY` |
 | Max pool age | 72 h | `TRADER_MAX_AGE_HOURS` |
 | Min pool age | 30 min (younger coins are re-checked later) | `TRADER_MIN_AGE_MIN` |

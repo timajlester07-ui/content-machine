@@ -18,7 +18,7 @@ export const RULES = {
   maxOpen: num('TRADER_MAX_OPEN', 3),
   takeProfit: num('TRADER_TAKE_PROFIT', 0.4), // +40%
   stopLoss: num('TRADER_STOP_LOSS', -0.2), // -20%
-  maxHoldMin: num('TRADER_MAX_HOLD_MIN', 120), // time stop
+  maxHoldMin: num('TRADER_MAX_HOLD_MIN', 30), // time stop: sell no matter what (owner, Dec 1; was 120)
   fee: 0.01, // DEX + priority fees, each side
   minLiquidity: num('TRADER_MIN_LIQUIDITY', 10000), // $ in the pool
   maxAgeHours: num('TRADER_MAX_AGE_HOURS', 72), // only fresh coins
@@ -43,6 +43,7 @@ export const VARIANTS = [
   { id: 'B', name: "B · Don't chase", desc: 'Skip coins already up more than 30% in the last 5 minutes.', rules: [{ key: 'chg5m', op: 'max', value: 0.3 }] },
   { id: 'C', name: 'C · Let winners run', desc: 'No +40% take-profit. At +20% the stop moves to break-even, then trails 20% below the peak.', rules: [], exit: 'trail' },
   { id: 'D', name: 'D · Fresh buying', desc: 'Buys must be at least 60% of trades in the last 5 minutes.', rules: [{ key: 'buyShare5m', op: 'min', value: 0.6 }] },
+  { id: 'H60', name: 'H · Hold up to 60 min', desc: 'Same rules, but the time stop is 60 minutes instead of 30: does selling at 30 minutes help or cost?', rules: [], exit: { hold: 60 } },
 ];
 
 export const STAT = {
@@ -59,7 +60,7 @@ const fmtStat = (key, v) => {
   return String(Math.round(v * 10) / 10);
 };
 export const ruleText = (r) => `${(STAT[r.key] || [r.key])[0]} ${r.op === 'min' ? 'at least' : 'at most'} ${fmtStat(r.key, r.value)}`;
-export const exitText = (e) => (e === 'trail' ? 'no take-profit; break-even stop at +20%, then a 20% trailing stop' : e && typeof e === 'object' ? `take profit at +${Math.round((e.tp ?? RULES.takeProfit) * 100)}%, stop at ${Math.round((e.sl ?? RULES.stopLoss) * 100)}%` : `take profit at +${Math.round(RULES.takeProfit * 100)}%, stop at ${Math.round(RULES.stopLoss * 100)}%`);
+export const exitText = (e) => (e === 'trail' ? `no take-profit; break-even stop at +20%, then a 20% trailing stop; sell after ${RULES.maxHoldMin} min` : e && typeof e === 'object' ? `take profit at +${Math.round((e.tp ?? RULES.takeProfit) * 100)}%, stop at ${Math.round((e.sl ?? RULES.stopLoss) * 100)}%, sell after ${e.hold ?? RULES.maxHoldMin} min` : `take profit at +${Math.round(RULES.takeProfit * 100)}%, stop at ${Math.round(RULES.stopLoss * 100)}%, sell after ${RULES.maxHoldMin} min`);
 
 /** First rule this coin breaks, as a reason, or null if it passes them all. */
 export function ruleBlocks(rules, f) {
@@ -104,11 +105,12 @@ export function exitFor(exit, p, ch, heldMin) {
     let stop = RULES.stopLoss;
     if (p.peakCh >= 0.2) stop = Math.max(0, (1 + p.peakCh) * 0.8 - 1);
     if (ch <= stop) return stop > RULES.stopLoss ? (stop === 0 ? 'break-even stop' : 'trailing stop') : 'stop loss';
-    return heldMin >= RULES.maxHoldMin ? 'time stop' : null;
+    return heldMin >= RULES.maxHoldMin ? `time stop (${RULES.maxHoldMin} min)` : null;
   }
   const tp = exit && typeof exit === 'object' && exit.tp != null ? exit.tp : RULES.takeProfit;
   const sl = exit && typeof exit === 'object' && exit.sl != null ? exit.sl : RULES.stopLoss;
-  return ch >= tp ? 'take profit' : ch <= sl ? 'stop loss' : heldMin >= RULES.maxHoldMin ? 'time stop' : null;
+  const hold = exit && typeof exit === 'object' && exit.hold != null ? exit.hold : RULES.maxHoldMin;
+  return ch >= tp ? 'take profit' : ch <= sl ? 'stop loss' : heldMin >= hold ? `time stop (${hold} min)` : null;
 }
 
 /* ======================================================================================
@@ -117,7 +119,7 @@ export function exitFor(exit, p, ch, heldMin) {
  * the bot may only TIGHTEN entries by itself; exits, loosening, size and limits need the owner;
  * every change is re-checked after 30 more trades and undone if it didn't help.
  * ==================================================================================== */
-export const LEARN = { minTrades: 30, minEdge: 0.5, searchMin: 40, keepShare: 0.5, maxBooks: 6, recheckAfter: 30 };
+export const LEARN = { minTrades: 30, minEdge: 0.5, searchMin: 40, keepShare: 0.5, maxBooks: 7, recheckAfter: 30 };
 const perTrade = (a) => (a.length ? a.reduce((x, t) => x + t.pnl, 0) / a.length : 0);
 const halves = (a) => {
   const s = a.slice().sort((x, y) => x.t - y.t);
@@ -243,7 +245,7 @@ export function createTrader({ readJSON, writeJSON }) {
   const freshLearn = () => ({ rules: [], exit: null, changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -801,6 +803,12 @@ export function createTrader({ readJSON, writeJSON }) {
         s.variants = freshVariants(); // the bot's rules changed, so the rule tests restart on the new rules
         s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner added: minimum pool age ${RULES.minAgeMin} minutes`, evidence: 'The 4 trades after more coin sources were added all lost ($41.85, one a -97% rug); every one was a pool 2-10 minutes old. Too-young coins are re-checked once they are old enough. Rule tests restarted on the new rules.', tradesAt: s.stats.n, kind: 'owner' });
         think(`New rule from you: skip pools younger than ${RULES.minAgeMin} minutes; they get re-checked once old enough. Rule tests restarted on the new rules.`);
+      }
+      if (!s.ownerHold30) {
+        s.ownerHold30 = Date.now();
+        if (!s.variants.some((b) => b.def.exit && b.def.exit.hold)) s.variants.push(newBook(VARIANTS.find((v) => v.id === 'H60')));
+        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost. A rule test holding up to 60 minutes runs alongside to check it.', tradesAt: s.stats.n, kind: 'owner' });
+        think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120). A rule test with a 60-minute time stop runs alongside to check it.`);
       }
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);
