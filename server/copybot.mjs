@@ -244,7 +244,7 @@ export function statsOf(trades) {
 
 export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
   const PUBLIC_RPC = 'https://api.mainnet-beta.solana.com';
-  const RPC = env('SOLANA_RPC_URL', PUBLIC_RPC);
+  const RPC = /api-key=\s*$/.test(env('SOLANA_RPC_URL', '')) ? PUBLIC_RPC : env('SOLANA_RPC_URL', PUBLIC_RPC); // a blank key means: not set up yet
   const FAST = RPC !== PUBLIC_RPC;
   let s = null;
   let feedDown = {};
