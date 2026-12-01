@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTrader } from './trader.mjs';
 import { createOptionsBot } from './options.mjs';
+import { createCopyBot } from './copybot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -57,6 +58,10 @@ await trader.start();
 // ---- Options bot on an Alpaca paper account (only when keys are in .env) ----
 const optionsBot = createOptionsBot({ readJSON, writeJSON });
 await optionsBot.start();
+
+// ---- Copy bot: paper copy-trading of Solana wallets under the owner's rules ----
+const copyBot = createCopyBot({ readJSON, writeJSON });
+await copyBot.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -248,7 +253,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -274,6 +279,17 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/trader/reset' && req.method === 'POST') {
       trader.reset();
       return send(res, 200, trader.state());
+    }
+    if (p === '/api/copy') return send(res, 200, copyBot.state());
+    if (p.startsWith('/api/copy/') && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req, 10_000)) || '{}');
+      if (p === '/api/copy/running') copyBot.setRunning(body.running);
+      else if (p === '/api/copy/resume') copyBot.resumeAfterBreak();
+      else if (p === '/api/copy/proposal') copyBot.decideProposal(String(body.id), !!body.approve);
+      else if (p === '/api/copy/approve-wallet') copyBot.approveWallet(String(body.addr));
+      else if (p === '/api/copy/review') await copyBot.reviewNow();
+      else return send(res, 404, { error: 'unknown' });
+      return send(res, 200, copyBot.state());
     }
     if (p === '/api/options') return send(res, 200, optionsBot.state());
     if (p === '/api/options/running' && req.method === 'POST') {
@@ -357,6 +373,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  Claude answers: ${claude ? `on (${MODEL})` : 'off (add ANTHROPIC_API_KEY to .env, then npm install)'}`);
   console.log(`  TikTok: live public stats for @${HANDLE}${TIKTOK_KEY ? ', official API configured' : ''}`);
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
+  console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   const o = optionsBot.state();
   console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });

@@ -8,6 +8,7 @@ A personal command center. It opens with a particle vortex that collapses into a
 | **Lifting** | Road to 1,700, carried over from the original Jarvis app: six 4-week Ramp blocks, a 7-week Peak and a Taper into USPA Nationals (Jul 7, 2027). It has every session with loads and plates from your maxes (585/345/575), set check-offs, top singles with RPE that feed the estimated total, new maxes at the end of each block, extra exercises, notes, bodyweight with a 7-day average, and nutrition targets that change for training days, the trim, carb-up, weigh-in and meet day. |
 | **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks from today's training. |
 | **Coin Bot** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener, checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
+| **Copy Bot** | Paper copy-trading of Solana wallets under the owner's written rules (`server/copybot.mjs`). It finds wallets that bought early in tokens that later pumped, and scores each one only by what a **copier** would have made: its last 50 buys replayed 10 seconds late with our size, exits and fees, per token tier. It copies a buy only when every entry check passes, manages tiered stops, half-at-target and trailing exits itself, reviews every loss, and runs a weekly review that may tighten (never loosen) its own entry rules with out-of-sample evidence. Owner limits: $1,000 paper, 1% risk per trade (SMALL 0.5%), 5 open, 20% max in SMALL, 3% daily loss. |
 | **Options Bot** | Put credit spreads on SPY and QQQ on an **Alpaca paper account**: orders fill against real option quotes with paper money. It sells the ~0.20-delta put 30–45 days out and buys the put $5 below, takes profit at 50% of the credit, stops at 2× the credit, and closes at 21 days left. It compares its real win rate with the odds the market priced in at entry. It refuses to run against a live account. |
 | **BTC 15m Recorder** | 15-minute BTC up/down rounds. It uses the median of Coinbase, Kraken and Bitstamp, the target, the implied Yes price, its own calls and hit rate, a heatmap and a recorder log. It is live when the exchanges are reachable and a labelled simulation when they aren't. |
 
@@ -70,6 +71,18 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 
 Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. A stop can fill well past −20% when the price gaps, and a coin whose pool disappears is closed at a total loss, the way it would be for real.
 
+## Copy bot
+
+Runs on the server with no keys. It's slow on purpose: testing one wallet means reading hundreds of its transactions and replaying up to 50 of its buys on minute candles, so expect hours before the first wallet is approved and longer before the first copy. Most wallets fail; the dashboard shows why.
+
+The free public Solana network is rate-limited. For faster wallet testing, get a free RPC key (for example from Helius) and set `SOLANA_RPC_URL` in `.env`.
+
+What it can't verify, and how it handles that:
+- **Token unlocks or team sales:** no free data source for Solana tokens, so this check passes where data doesn't exist, as your rules allow.
+- **Sector or narrative exposure:** tokens carry no reliable sector tags, so each token counts as its own sector; the 20% SMALL cap limits concentration.
+- **Linked wallets selling after buys:** not detected beyond shared funding sources and RugCheck's insider networks.
+- **Wallet replay tiers** use each token's current liquidity and age, which can differ from when the wallet bought it.
+
 ## Options bot setup
 
 1. Make a free account at [alpaca.markets](https://alpaca.markets) and switch to the **Paper** account.
@@ -121,6 +134,7 @@ js/app.js           systems list, greeting, talk button, routing
 js/panels/*.js      one file per dashboard
 server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)
 server/options.mjs  options bot (Alpaca paper account)
+server/copybot.mjs  copy bot (wallet replay test, copier, learning)
 server/server.mjs   data, live TikTok, Claude
 scripts/build.mjs   bundles everything into dist/
 ```

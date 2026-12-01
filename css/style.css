@@ -398,3 +398,10 @@ textarea { resize: vertical; }
 .code { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: #060607; border: 1px solid var(--line); font: 12px/1.6 var(--f-mono); color: #cfcbc2; overflow-x: auto; white-space: pre; }
 code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; background: rgba(236, 232, 223, 0.08); }
 .tbl th:last-child:not(.r), .tbl td:last-child:not(.r) { padding-left: 14px; }
+
+/* Copy bot banners */
+.banners { display: grid; gap: 8px; margin-bottom: 12px; }
+.banner { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line-2); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.banner.stop { border-color: rgba(255, 97, 97, 0.6); background: rgba(255, 97, 97, 0.08); }
+.banner.warn { border-color: rgba(255, 176, 59, 0.55); background: rgba(255, 176, 59, 0.07); }
+.banner.info { border-color: rgba(255, 179, 71, 0.4); background: rgba(255, 179, 71, 0.05); }

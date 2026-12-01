@@ -10,6 +10,7 @@
     { id: 'lifting', name: 'Lifting', pos: [-3.5, -28], color: '#ffc24a', aliases: ['training', 'program', 'road to 1700', 'powerlifting', 'gym'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
+    { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'options-bot', name: 'Options Bot', pos: [19.5, -27], color: '#b48cff', aliases: ['options', 'spreads', 'alpaca', 'stocks'] },
     { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
