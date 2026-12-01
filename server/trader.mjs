@@ -173,6 +173,21 @@ export function tighter(r) {
   return { key: r.key, op: r.op, value: v };
 }
 const SCAN_MS = 60_000;
+const GT = 'https://api.geckoterminal.com/api/v2/networks/solana';
+const GT_MS = 3 * 60_000; // GeckoTerminal allows 30 calls a minute, shared with the copy bot: stay light
+const RETRY_MIN = [5, 15, 30, 60]; // re-check a coin that was only "too early" after this many minutes
+const NOT_TOKENS = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+
+/** Token mints from a GeckoTerminal pools list (the base token of each pool, skipping SOL and stablecoins). */
+export function gtMints(j) {
+  const out = [];
+  for (const p of (j && j.data) || []) {
+    const id = p?.relationships?.base_token?.data?.id || '';
+    const mint = id.replace(/^solana_/, '');
+    if (mint && !NOT_TOKENS.has(mint) && !out.includes(mint)) out.push(mint);
+  }
+  return out;
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -227,7 +242,7 @@ export function createTrader({ readJSON, writeJSON }) {
   const freshLearn = () => ({ rules: [], exit: null, changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [],
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -327,31 +342,73 @@ export function createTrader({ readJSON, writeJSON }) {
     s.open = keep.concat(s.open.filter((p) => !snapshot.includes(p)));
   }
 
+  // Coin sources: DexScreener's new profiles, latest and top boosts every minute; GeckoTerminal's
+  // newest and trending Solana pools every 3 minutes (those already have real pools).
+  let lastGT = 0;
   async function discover() {
     lastScan = Date.now();
-    const lists = await Promise.allSettled([getJSON(`${DS}/token-profiles/latest/v1`), getJSON(`${DS}/token-boosts/latest/v1`)]);
+    const jobs = [
+      ['profiles', getJSON(`${DS}/token-profiles/latest/v1`)],
+      ['boosts', getJSON(`${DS}/token-boosts/latest/v1`)],
+      ['topBoosts', getJSON(`${DS}/token-boosts/top/v1`)],
+    ];
+    if (Date.now() - lastGT >= GT_MS) {
+      lastGT = Date.now();
+      jobs.push(['gtNew', getJSON(`${GT}/new_pools?page=1`)], ['gtTrending', getJSON(`${GT}/trending_pools?page=1`)]);
+    }
+    const lists = await Promise.allSettled(jobs.map((x) => x[1]));
     const seen = new Set(s.seen);
     let added = 0;
-    for (const r of lists) {
-      if (r.status !== 'fulfilled' || !Array.isArray(r.value)) continue;
-      for (const x of r.value) {
-        if (x.chainId !== 'solana' || !x.tokenAddress || seen.has(x.tokenAddress) || queue.includes(x.tokenAddress)) continue;
-        queue.push(x.tokenAddress);
+    lists.forEach((r, i) => {
+      if (r.status !== 'fulfilled' || !r.value) return;
+      const src = jobs[i][0];
+      const mints = src.startsWith('gt') ? gtMints(r.value) : (Array.isArray(r.value) ? r.value : []).filter((x) => x.chainId === 'solana' && x.tokenAddress).map((x) => x.tokenAddress);
+      for (const m of mints) {
+        if (seen.has(m) || queue.includes(m)) continue;
+        queue.push(m);
+        seen.add(m);
+        s.sources[src] = (s.sources[src] || 0) + 1;
         added++;
       }
-    }
-    if (lists.every((r) => r.status === 'rejected')) throw new Error(`DexScreener: ${lists[0].reason.message}`);
+    });
+    if (lists.slice(0, 3).every((r) => r.status === 'rejected')) throw new Error(`DexScreener: ${lists[0].reason.message}`);
     return added;
   }
 
-  function skip(pair, addr, reason) {
+  // "Too early" coins (no pool yet, a thin pool, little volume) get looked at again later instead
+  // of being dropped for good. The rules don't change; the coin just gets another chance to meet them.
+  function scheduleRetry(addr) {
+    const r = s.retry[addr] || { tries: 0, first: Date.now() };
+    if (r.tries >= RETRY_MIN.length) {
+      delete s.retry[addr];
+      return false;
+    }
+    r.next = r.first + RETRY_MIN[r.tries] * 60000;
+    r.tries++;
+    s.retry[addr] = r;
+    return true;
+  }
+  function queueRetries() {
+    const now = Date.now();
+    const due = Object.entries(s.retry).filter(([, r]) => r.next <= now).sort((a, b) => a[1].next - b[1].next).slice(0, 20);
+    for (const [addr] of due) if (!queue.includes(addr)) queue.unshift(addr);
+    const keys = Object.keys(s.retry);
+    if (keys.length > 800) for (const k of keys.slice(0, keys.length - 800)) delete s.retry[k];
+  }
+
+  function skip(pair, addr, reason, early = false) {
+    const again = !!s.retry[addr]; // a re-check of a coin already counted once
+    const later = early && scheduleRetry(addr);
+    if (!early) delete s.retry[addr];
+    s.checkedAt.push(Date.now());
+    if (again) return; // keep the log and the accuracy check to the first look
     s.stats.scanned++;
     const price = pair && Number(pair.priceUsd);
     if (price > 0) {
       s.skipped.push({ addr, sym: ticker(pair).slice(1), url: pair.url, reason, price, t: Date.now() });
       if (s.skipped.length > 300) s.skipped.splice(0, s.skipped.length - 300);
     }
-    think(`Skipped ${pair ? ticker(pair) : addr.slice(0, 6) + '…'}: ${reason}.`);
+    think(`Skipped ${pair ? ticker(pair) : addr.slice(0, 6) + '…'}: ${reason}${later ? '. Will look again in 5 minutes' : ''}.`);
   }
 
   async function evaluate(addrs) {
@@ -360,7 +417,7 @@ export function createTrader({ readJSON, writeJSON }) {
       s.seen.push(addr);
       const pair = map.get(addr);
       if (!pair) {
-        skip(null, addr, 'no trading pair yet');
+        skip(null, addr, 'no trading pair yet', true);
         continue;
       }
       const sym = ticker(pair);
@@ -377,9 +434,9 @@ export function createTrader({ readJSON, writeJSON }) {
       const ageH = pair.pairCreatedAt ? (Date.now() - pair.pairCreatedAt) / 3.6e6 : Infinity;
       const vol1h = Number(pair.volume?.h1) || 0;
       const tx = pair.txns?.h1 || { buys: 0, sells: 0 };
-      if (liq < RULES.minLiquidity) { skip(pair, addr, `liquidity ${usd(liq)} is under ${usd(RULES.minLiquidity)}`); continue; }
+      if (liq < RULES.minLiquidity) { skip(pair, addr, `liquidity ${usd(liq)} is under ${usd(RULES.minLiquidity)}`, true); continue; }
       if (ageH > RULES.maxAgeHours) { skip(pair, addr, `pool is ${Math.round(ageH)}h old, not fresh`); continue; }
-      if (vol1h < RULES.minVolume1h) { skip(pair, addr, `only ${usd(vol1h)} traded in the last hour`); continue; }
+      if (vol1h < RULES.minVolume1h) { skip(pair, addr, `only ${usd(vol1h)} traded in the last hour`, true); continue; }
       if (tx.buys <= tx.sells) { skip(pair, addr, `more sells than buys in the last hour (${tx.buys}/${tx.sells})`); continue; }
 
       let rc = null;
@@ -394,6 +451,9 @@ export function createTrader({ readJSON, writeJSON }) {
       if (!rc) { skip(pair, addr, 'RugCheck has no report for it'); continue; }
       if (dangers.length) { skip(pair, addr, `RugCheck flagged ${dangers.map((d) => d.name).join(', ')}`); continue; }
 
+      if (s.retry[addr]) think(`${sym} passed on a re-check ${Math.round((Date.now() - s.retry[addr].first) / 60000)} min after it was first seen.`);
+      delete s.retry[addr];
+      s.checkedAt.push(Date.now());
       s.stats.scanned++;
       s.stats.passed++;
       const feat = featuresOf(pair, rc);
@@ -478,6 +538,8 @@ export function createTrader({ readJSON, writeJSON }) {
     try {
       if (Date.now() - lastScan >= SCAN_MS) await discover();
       for (const [k, v] of Object.entries(s.names)) if (Date.now() - v.t > 2 * RULES.copycatHours * 3.6e6) delete s.names[k];
+      queueRetries();
+      while (s.checkedAt.length && s.checkedAt[0] < Date.now() - 3600e3) s.checkedAt.shift();
       if (queue.length) await evaluate(queue.splice(0, 10));
       await followUpSkipped();
       await followUpSold();
@@ -726,6 +788,12 @@ export function createTrader({ readJSON, writeJSON }) {
         s.variants = freshVariants();
         think('New: rule tests. Four rule variants and a fresh copy of the current rules each trade the same coins with their own pretend $250. Every buy also records what the coin looked like, and every sold coin is followed for 2 hours. Open positions are now checked every 2 seconds.');
       }
+      if (!s.retry) {
+        s.retry = {};
+        s.sources = {};
+        s.checkedAt = [];
+        think('More coins: added DexScreener top boosts and GeckoTerminal new and trending Solana pools as sources, and coins that were only "too early" (no pool, thin pool, low volume) are looked at again at 5, 15, 30 and 60 minutes. Same rules.');
+      }
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);
       setInterval(checkPositions, POS_MS);
@@ -738,7 +806,7 @@ export function createTrader({ readJSON, writeJSON }) {
         open: s.open.map((p) => ({ addr: p.addr, sym: p.sym, url: p.url, size: p.size, entry: p.entryRaw, price: p.price, pct: (p.qty * p.price) / p.size - 1, held: Math.round((Date.now() - p.openedAt) / 1000), liq: p.liq })),
         closed: s.closed.slice(-60), equity: s.equity.slice(-600), thoughts: s.thoughts.slice(-30),
         stats: s.stats, maxDD: s.maxDD, rules: RULES, filters: filterReport(), queue: queue.length, lastTick: s.lastTick, lastError,
-        variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000, learning: learnReport(),
+        checkedLastHour: s.checkedAt.length, retrying: Object.keys(s.retry).length, sources: s.sources, variants: variantReport(), afterSale: afterReport(), features: featureReport(), checkEverySec: POS_MS / 1000, learning: learnReport(),
       };
     },
     tick, // exposed for tests

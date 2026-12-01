@@ -1684,12 +1684,13 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
         open: live.open, closed: live.closed, thoughts: live.thoughts, stats: live.stats, maxDD: live.maxDD, filters: live.filters,
         lastError: live.lastError, queue: live.queue, startedAt: live.startedAt,
         variants: live.variants || null, afterSale: live.afterSale || null, features: live.features || null, learning: live.learning || null,
+        checkedLastHour: live.checkedLastHour, retrying: live.retrying,
         rules: [
           ['Size', `${f.usd0(R.size)} a trade`], ['Max open', `${R.maxOpen} positions`], ['Take profit', `+${Math.round(R.takeProfit * 100)}%`, 'up'],
           ['Stop loss', `${Math.round(R.stopLoss * 100)}%`, 'down'], ['Time stop', `${R.maxHoldMin} min`], ['Fees', `${R.fee * 100}% each side + real slippage`],
           ['Liquidity', `at least ${f.usd0(R.minLiquidity)}`], ['Pool age', `under ${R.maxAgeHours}h`], ['1h volume', `at least ${f.usd0(R.minVolume1h)}`],
           ['Flow', 'more buys than sells (1h)'], ['RugCheck', 'no "danger" risks'],
-          ['Copycats', `skip a coin whose name another coin used in the last ${R.copycatHours || 24}h`], ['Checks', `open positions every ${live.checkEverySec || 5} seconds`],
+          ['Copycats', `skip a coin whose name another coin used in the last ${R.copycatHours || 24}h`], ['Re-checks', 'coins that were too early: again at 5, 15, 30, 60 min'], ['Checks', `open positions every ${live.checkEverySec || 5} seconds`],
         ],
       };
     }
@@ -1735,7 +1736,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
       v.mode === 'live'
         ? v.lastError
           ? `Market data problem: ${v.lastError}. Retrying every 20 seconds.`
-          : `New Solana coins from DexScreener, safety check by RugCheck, prices every 20 seconds. Running on the Jarvis server since ${new Date(v.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${v.queue ? ` · ${v.queue} coins waiting to be checked` : ''}. No real orders are ever sent.`
+          : `New Solana coins from DexScreener and GeckoTerminal, safety check by RugCheck. ${v.checkedLastHour != null ? `${v.checkedLastHour} coin checks in the last hour${v.retrying ? `, ${v.retrying} "too early" coins waiting for a re-check` : ''}` : ''}${v.queue ? ` · ${v.queue} in line` : ''}. Running on the Jarvis server since ${new Date(v.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. No real orders are ever sent.`
         : 'Coins and prices here are made up. Run the Jarvis server (npm start) to paper trade on real Solana prices.';
 
     const state = $('tbState');
