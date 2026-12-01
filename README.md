@@ -32,6 +32,20 @@ The server is what makes the data real and shared:
 - **The trading bot runs on real prices** around the clock while the server is up, and its record is saved in `data/trader.json`. Without the server, the dashboard runs a clearly labelled simulation instead.
 - **Claude answers** open questions to Jarvis once `ANTHROPIC_API_KEY` is in `.env`. It uses `claude-opus-5-5` at low effort so replies are quick enough to speak. Change it with `JARVIS_MODEL`.
 
+### Run it in the cloud (bots keep going with your computer off)
+
+Jarvis runs on [Railway](https://railway.com) as one service with a disk mounted at `/data`. From the project folder, with the Railway CLI signed in:
+
+```sh
+railway init --name jarvis && railway add --service jarvis && railway service link jarvis
+railway volume add --mount-path /data
+railway variable set HOST=0.0.0.0 DATA_DIR=/data JARVIS_PASSCODE=<choose one>   # plus your .env keys
+railway up --ci && railway domain
+railway variable set PUBLIC_URL=<the domain it printed>
+```
+
+To move records from another computer, stop Jarvis there and POST its `data/*.json` files as `{ "files": { "trader.json": {...}, ... } }` to `/api/admin/import` (with the passcode cookie). The server saves them and restarts. To ship code changes later, run `railway up --ci` again; records on the disk are kept. Only run one copy of the bots at a time, or two records will drift apart.
+
 ### Use it from your phone
 
 Put `HOST=0.0.0.0` and a `JARVIS_PASSCODE` in `.env`, restart, then on your phone (same Wi-Fi) open `http://<your computer's IP>:3000/?key=<passcode>` once. The server refuses to listen on the network without a passcode.
