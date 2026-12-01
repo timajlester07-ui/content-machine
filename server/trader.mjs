@@ -65,6 +65,8 @@ async function pairsFor(addresses) {
 
 const impact = (usd, liq) => (liq > 0 ? Math.min(0.5, usd / (liq / 2)) : 0.5);
 const usd = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2, maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
+// Some coins already have a $ in their ticker; show exactly one.
+const tick = (pair) => '$' + String(pair.baseToken.symbol || '?').replace(/^\$+/, '');
 const pct = (n) => (n >= 0 ? '+' : '') + (n * 100).toFixed(1) + '%';
 
 export function createTrader({ readJSON, writeJSON }) {
@@ -151,10 +153,10 @@ export function createTrader({ readJSON, writeJSON }) {
     s.stats.scanned++;
     const price = pair && Number(pair.priceUsd);
     if (price > 0) {
-      s.skipped.push({ addr, sym: pair.baseToken.symbol, url: pair.url, reason, price, t: Date.now() });
+      s.skipped.push({ addr, sym: tick(pair).slice(1), url: pair.url, reason, price, t: Date.now() });
       if (s.skipped.length > 300) s.skipped.splice(0, s.skipped.length - 300);
     }
-    think(`Skipped ${pair ? '$' + pair.baseToken.symbol : addr.slice(0, 6) + '…'}: ${reason}.`);
+    think(`Skipped ${pair ? tick(pair) : addr.slice(0, 6) + '…'}: ${reason}.`);
   }
 
   async function evaluate(addrs) {
@@ -166,7 +168,7 @@ export function createTrader({ readJSON, writeJSON }) {
         skip(null, addr, 'no trading pair yet');
         continue;
       }
-      const sym = '$' + pair.baseToken.symbol;
+      const sym = tick(pair);
       const liq = Number(pair.liquidity?.usd) || 0;
       const ageH = pair.pairCreatedAt ? (Date.now() - pair.pairCreatedAt) / 3.6e6 : Infinity;
       const vol1h = Number(pair.volume?.h1) || 0;
