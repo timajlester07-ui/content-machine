@@ -17,6 +17,7 @@ import { createTrader } from './trader.mjs';
 import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
+import { createBtc15 } from './btc15.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -74,6 +75,10 @@ await copyBot.start();
 // ---- Price Action Bot: calls and puts on chart structure, its own Alpaca paper account ----
 const paBot = createPaBot({ readJSON, writeJSON });
 await paBot.start();
+
+// ---- BTC 15-minute recorder: Kalshi's real prices, paper trades, accuracy vs the market ----
+const btc15 = createBtc15({ readJSON, writeJSON });
+await btc15.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -265,7 +270,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true, btc15: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -312,6 +317,7 @@ const server = http.createServer(async (req, res) => {
       else return send(res, 404, { error: 'unknown' });
       return send(res, 200, copyBot.state());
     }
+    if (p === '/api/btc15') return send(res, 200, btc15.state());
     if (p === '/api/pa') return send(res, 200, paBot.state());
     if (p === '/api/pa/running' && req.method === 'POST') {
       paBot.setRunning(JSON.parse(await readBody(req)).running);
