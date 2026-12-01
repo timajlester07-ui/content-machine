@@ -1531,6 +1531,10 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
   let root = null;
   let live = null; // last state from the server
   let liveErr = '';
+  let armed = null; // position waiting for the second tap
+  let armTimer = 0;
+  let sellMsg = '';
+  let selling = false;
 
   /* ---------- simulation (only without the server) ---------- */
   const KEY = 'trading';
@@ -1631,6 +1635,40 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
     }
     render();
   }
+  /* ---------- selling by hand ---------- */
+  async function sellLive(addr) {
+    selling = true;
+    render();
+    try {
+      const r = await fetch('/api/trader/sell', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addr }) });
+      const j = await r.json();
+      if (j.state) live = j.state;
+      sellMsg = j.error ? j.error : `Sold ${j.trade.sym}: ${f.signed(j.trade.pnl)} (${f.pct(j.trade.pct)}) after fees and slippage.`;
+    } catch (e) {
+      sellMsg = "Couldn't reach the Jarvis server. Nothing was sold.";
+    }
+    selling = false;
+    render();
+  }
+  function sellSim(i) {
+    const p = sim.open[i];
+    if (!p) return;
+    const net = p.size * (p.price / p.entry) * (1 - SIM.fee);
+    const pnl = net - p.size;
+    sim.cash += net;
+    sim.stats.n++;
+    if (pnl > 0) {
+      sim.stats.wins++;
+      sim.stats.gw += pnl;
+    } else sim.stats.gl -= pnl;
+    sim.closed.push({ sym: p.sym, pnl, pct: pnl / p.size, why: 'sold by you', held: p.held * 2, t: Date.now() });
+    sim.open.splice(i, 1);
+    think(sim, Date.now(), `Sold ${p.sym} by hand: ${f.signed(pnl)}.`);
+    CM.store.set(KEY, sim);
+    sellMsg = `Sold ${p.sym}: ${f.signed(pnl)} (${f.pct(pnl / p.size)}) after fees.`;
+    render();
+  }
+
   if (LIVE) {
     pull();
     setInterval(() => (root ? pull() : null), 5000);
@@ -1656,7 +1694,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
     }
     return {
       mode: 'sim', running: sim.running, start: sim.start, cash: sim.cash, equity: simEquity(sim), curve: sim.equity,
-      open: sim.open.map((p) => ({ sym: p.sym, size: p.size, pct: p.price / p.entry - 1, held: p.held * 2 })),
+      open: sim.open.map((p, i) => ({ id: 'sim' + i, sym: p.sym, size: p.size, pct: p.price / p.entry - 1, held: p.held * 2 })),
       closed: sim.closed, thoughts: sim.thoughts, stats: sim.stats, maxDD: sim.maxDD, filters: null,
       rules: [
         ['Size', `${f.usd0(SIM.size)} a trade`], ['Max open', `${SIM.maxOpen} positions`], ['Take profit', `+${SIM.tp * 100}%`, 'up'],
@@ -1735,10 +1773,19 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
       empty: v.mode === 'live' ? 'The equity curve starts after the first minute of trading.' : 'The equity curve draws itself as the trader runs.',
     });
 
+    $('tbSellMsg').textContent = sellMsg;
+    $('tbSellMsg').hidden = !sellMsg;
     $('tbOpenN').textContent = `${v.open.length} open`;
     $('tbOpen').innerHTML = v.open.length
-      ? `<table class="tbl"><thead><tr><th>Coin</th>${v.mode === 'live' ? '<th>Entry → now</th>' : ''}<th>P/L</th><th>Held</th></tr></thead><tbody>${v.open
-          .map((p) => `<tr><td>${link(p.sym, p.url)}</td>${v.mode === 'live' ? `<td class="num">${priceFmt(p.entry)} → ${priceFmt(p.price)}</td>` : ''}<td class="num ${p.pct >= 0 ? 'up' : 'down'}">${f.pct(p.pct)}</td><td class="num">${f.dur(p.held)}</td></tr>`)
+      ? `<table class="tbl"><thead><tr><th>Coin</th>${v.mode === 'live' ? '<th>Entry → now</th>' : ''}<th>P/L</th><th>Held</th><th class="r"></th></tr></thead><tbody>${v.open
+          .map((p) => {
+            const id = p.addr || p.id;
+            const value = p.size * (1 + p.pct);
+            const btn = armed === id
+              ? `<button class="btn small primary" type="button" data-sell="${CM.esc(id)}" ${selling ? 'disabled' : ''}>${selling ? 'Selling…' : `Sell ~${f.usd(value)} (${f.pct(p.pct)}) before fees?`}</button>`
+              : `<button class="btn small" type="button" data-sell="${CM.esc(id)}" ${selling ? 'disabled' : ''}>Sell</button>`;
+            return `<tr><td>${link(p.sym, p.url)}</td>${v.mode === 'live' ? `<td class="num">${priceFmt(p.entry)} → ${priceFmt(p.price)}</td>` : ''}<td class="num ${p.pct >= 0 ? 'up' : 'down'}">${f.pct(p.pct)}</td><td class="num">${f.dur(p.held)}</td><td class="r">${btn}</td></tr>`;
+          })
           .join('')}</tbody></table>`
       : `<p class="empty">Nothing open. It waits for a coin that passes every check.</p>`;
 
@@ -1819,7 +1866,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
           <div class="mini-row" id="tbFilterStats"></div>
           <div class="tbl-wrap"><table class="tbl" id="tbSkipped"></table></div>
         </article>
-        <article class="card s6"><header class="card-h"><h3>Open positions</h3><span class="fine num" id="tbOpenN"></span></header><div class="tbl-wrap" id="tbOpen"></div></article>
+        <article class="card s6"><header class="card-h"><h3>Open positions</h3><span class="fine num" id="tbOpenN"></span></header><div class="tbl-wrap" id="tbOpen"></div><p class="fine" id="tbSellMsg" aria-live="polite"></p></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="tbThoughts"></ol></article>
         <article class="card s8"><header class="card-h"><h3>Recent trades</h3></header><div class="tbl-wrap"><table class="tbl" id="tbTrades"></table></div></article>
         <article class="card s4"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv" id="tbRules"></dl></article>
@@ -1830,6 +1877,25 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
         sim.running = !sim.running;
         CM.store.set(KEY, sim);
         render();
+      });
+      $('tbOpen').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sell]');
+        if (!b || selling) return;
+        const id = b.dataset.sell;
+        if (armed !== id) {
+          armed = id;
+          sellMsg = '';
+          clearTimeout(armTimer);
+          armTimer = setTimeout(() => {
+            armed = null;
+            render();
+          }, 6000);
+          return render();
+        }
+        armed = null;
+        clearTimeout(armTimer);
+        if (LIVE) sellLive(id);
+        else sellSim(Number(id.slice(3)));
       });
       $('tbReset').addEventListener('click', () => ($('tbConfirm').hidden = false));
       $('tbNo').addEventListener('click', () => ($('tbConfirm').hidden = true));

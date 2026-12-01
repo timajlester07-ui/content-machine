@@ -106,9 +106,11 @@ export function createTrader({ readJSON, writeJSON }) {
 
   async function updateOpen() {
     if (!s.open.length) return;
-    const map = await pairsFor(s.open.map((p) => p.addr));
+    const snapshot = s.open.slice();
+    const map = await pairsFor(snapshot.map((p) => p.addr));
     const keep = [];
-    for (const p of s.open) {
+    for (const p of snapshot) {
+      if (!s.open.includes(p)) continue; // sold by hand while prices were loading
       const pair = map.get(p.addr);
       if (!pair || !(Number(pair.liquidity?.usd) > 0)) {
         p.missing = (p.missing || 0) + 1;
@@ -129,7 +131,7 @@ export function createTrader({ readJSON, writeJSON }) {
       if (why) sell(p, why);
       else keep.push(p);
     }
-    s.open = keep;
+    s.open = keep.concat(s.open.filter((p) => !snapshot.includes(p)));
   }
 
   async function discover() {
@@ -272,12 +274,31 @@ export function createTrader({ readJSON, writeJSON }) {
       if (!s) return { error: 'starting' };
       return {
         mode: 'live', running: s.running, start: s.start, cash: s.cash, equityNow: equityNow(), startedAt: s.startedAt,
-        open: s.open.map((p) => ({ sym: p.sym, url: p.url, size: p.size, entry: p.entryRaw, price: p.price, pct: (p.qty * p.price) / p.size - 1, held: Math.round((Date.now() - p.openedAt) / 1000), liq: p.liq })),
+        open: s.open.map((p) => ({ addr: p.addr, sym: p.sym, url: p.url, size: p.size, entry: p.entryRaw, price: p.price, pct: (p.qty * p.price) / p.size - 1, held: Math.round((Date.now() - p.openedAt) / 1000), liq: p.liq })),
         closed: s.closed.slice(-60), equity: s.equity.slice(-600), thoughts: s.thoughts.slice(-30),
         stats: s.stats, maxDD: s.maxDD, rules: RULES, filters: filterReport(), queue: queue.length, lastTick: s.lastTick, lastError,
       };
     },
     tick, // exposed for tests
+    /** Sell one open position now, at a fresh real price. */
+    async sellNow(addr) {
+      const p = s.open.find((x) => x.addr === addr);
+      if (!p) return { error: 'That position is already closed.' };
+      let pair;
+      try {
+        pair = (await pairsFor([addr])).get(addr);
+      } catch (e) {
+        return { error: `Couldn't get a fresh price (${e.message}). Nothing was sold; try again.` };
+      }
+      if (!s.open.includes(p)) return { error: 'The bot closed that position a moment ago.' };
+      if (!pair || !(Number(pair.priceUsd) > 0)) return { error: "Couldn't get a fresh price for it. Nothing was sold; try again." };
+      p.price = Number(pair.priceUsd);
+      p.liq = Number(pair.liquidity?.usd) || p.liq;
+      sell(p, 'sold by you');
+      s.open = s.open.filter((x) => x !== p);
+      save();
+      return { ok: true, trade: s.closed[s.closed.length - 1] };
+    },
     setRunning(v) {
       s.running = !!v;
       think(v ? 'Resumed. Buying again when a coin passes every check.' : 'Paused. Open positions are still managed; no new buys.');

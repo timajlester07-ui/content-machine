@@ -276,6 +276,10 @@ const server = http.createServer(async (req, res) => {
       trader.setRunning(JSON.parse(await readBody(req)).running);
       return send(res, 200, trader.state());
     }
+    if (p === '/api/trader/sell' && req.method === 'POST') {
+      const r = await trader.sellNow(String(JSON.parse(await readBody(req, 5000)).addr || ''));
+      return send(res, r.error ? 409 : 200, { ...r, state: trader.state() });
+    }
     if (p === '/api/trader/reset' && req.method === 'POST') {
       trader.reset();
       return send(res, 200, trader.state());
