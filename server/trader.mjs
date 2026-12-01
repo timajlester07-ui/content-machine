@@ -22,6 +22,7 @@ export const RULES = {
   fee: 0.01, // DEX + priority fees, each side
   minLiquidity: num('TRADER_MIN_LIQUIDITY', 10000), // $ in the pool
   maxAgeHours: num('TRADER_MAX_AGE_HOURS', 72), // only fresh coins
+  minAgeMin: num('TRADER_MIN_AGE_MIN', 30), // but not brand-new: pools minutes old are where most rugs happen (owner, Dec 1)
   minVolume1h: num('TRADER_MIN_VOLUME_1H', 10000), // $ traded in the last hour
   followUpMin: 60, // re-check skipped coins after this long
   copycatHours: num('TRADER_COPYCAT_HOURS', 24), // skip a coin whose name another coin used this recently
@@ -242,7 +243,7 @@ export function createTrader({ readJSON, writeJSON }) {
   const freshLearn = () => ({ rules: [], exit: null, changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [],
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -436,6 +437,7 @@ export function createTrader({ readJSON, writeJSON }) {
       const tx = pair.txns?.h1 || { buys: 0, sells: 0 };
       if (liq < RULES.minLiquidity) { skip(pair, addr, `liquidity ${usd(liq)} is under ${usd(RULES.minLiquidity)}`, true); continue; }
       if (ageH > RULES.maxAgeHours) { skip(pair, addr, `pool is ${Math.round(ageH)}h old, not fresh`); continue; }
+      if (ageH * 60 < RULES.minAgeMin) { skip(pair, addr, `pool is only ${Math.max(0, Math.round(ageH * 60))} min old (needs ${RULES.minAgeMin})`, true); continue; }
       if (vol1h < RULES.minVolume1h) { skip(pair, addr, `only ${usd(vol1h)} traded in the last hour`, true); continue; }
       if (tx.buys <= tx.sells) { skip(pair, addr, `more sells than buys in the last hour (${tx.buys}/${tx.sells})`); continue; }
 
@@ -793,6 +795,12 @@ export function createTrader({ readJSON, writeJSON }) {
         s.sources = {};
         s.checkedAt = [];
         think('More coins: added DexScreener top boosts and GeckoTerminal new and trending Solana pools as sources, and coins that were only "too early" (no pool, thin pool, low volume) are looked at again at 5, 15, 30 and 60 minutes. Same rules.');
+      }
+      if (!s.ownerMinAge) {
+        s.ownerMinAge = Date.now();
+        s.variants = freshVariants(); // the bot's rules changed, so the rule tests restart on the new rules
+        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner added: minimum pool age ${RULES.minAgeMin} minutes`, evidence: 'The 4 trades after more coin sources were added all lost ($41.85, one a -97% rug); every one was a pool 2-10 minutes old. Too-young coins are re-checked once they are old enough. Rule tests restarted on the new rules.', tradesAt: s.stats.n, kind: 'owner' });
+        think(`New rule from you: skip pools younger than ${RULES.minAgeMin} minutes; they get re-checked once old enough. Rule tests restarted on the new rules.`);
       }
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);

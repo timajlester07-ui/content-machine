@@ -1688,7 +1688,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
         rules: [
           ['Size', `${f.usd0(R.size)} a trade`], ['Max open', `${R.maxOpen} positions`], ['Take profit', `+${Math.round(R.takeProfit * 100)}%`, 'up'],
           ['Stop loss', `${Math.round(R.stopLoss * 100)}%`, 'down'], ['Time stop', `${R.maxHoldMin} min`], ['Fees', `${R.fee * 100}% each side + real slippage`],
-          ['Liquidity', `at least ${f.usd0(R.minLiquidity)}`], ['Pool age', `under ${R.maxAgeHours}h`], ['1h volume', `at least ${f.usd0(R.minVolume1h)}`],
+          ['Liquidity', `at least ${f.usd0(R.minLiquidity)}`], ['Pool age', `${R.minAgeMin || 0} min to ${R.maxAgeHours}h`], ['1h volume', `at least ${f.usd0(R.minVolume1h)}`],
           ['Flow', 'more buys than sells (1h)'], ['RugCheck', 'no "danger" risks'],
           ['Copycats', `skip a coin whose name another coin used in the last ${R.copycatHours || 24}h`], ['Re-checks', 'coins that were too early: again at 5, 15, 30, 60 min'], ['Checks', `open positions every ${live.checkEverySec || 5} seconds`],
         ],
