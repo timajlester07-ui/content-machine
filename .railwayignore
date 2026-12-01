@@ -1,0 +1,6 @@
+.env
+data/
+.tools/
+node_modules/
+dist/
+*.command

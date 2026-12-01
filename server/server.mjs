@@ -18,7 +18,8 @@ import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DATA = path.join(ROOT, 'data');
+// DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
+const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -44,7 +45,13 @@ async function readJSON(name, fallback) {
     return fallback;
   }
 }
+// Set while an import replaces the records, so a bot's next save can't overwrite them before the restart.
+let frozen = false;
 async function writeJSON(name, value) {
+  if (frozen) return;
+  return saveFile(name, value);
+}
+async function saveFile(name, value) {
   const file = path.join(DATA, name);
   await writeFile(file + '.tmp', JSON.stringify(value, null, 2));
   await rename(file + '.tmp', file);
@@ -303,6 +310,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/options/reset' && req.method === 'POST') {
       optionsBot.reset();
       return send(res, 200, optionsBot.state());
+    }
+
+    // Moving to a new computer: replace the saved records with the old computer's, then restart
+    // so every bot loads them. Needs the passcode like everything else.
+    if (p === '/api/admin/import' && req.method === 'POST') {
+      const files = JSON.parse(await readBody(req, 20_000_000)).files || {};
+      const names = Object.keys(files);
+      if (!names.length || names.some((n) => !/^[a-z0-9_-]{1,40}\.json$/i.test(n))) return send(res, 400, { error: 'Send { files: { "trader.json": {...}, ... } }' });
+      frozen = true;
+      for (const n of names) await saveFile(n, files[n]);
+      console.log(`Imported ${names.join(', ')}. Restarting to load them.`);
+      res.on('finish', () => process.exit(1));
+      return send(res, 200, { ok: true, imported: names, restarting: true });
     }
 
     if (p.startsWith('/api/kv/') && req.method === 'PUT') {
