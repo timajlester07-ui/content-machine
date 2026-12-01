@@ -69,7 +69,7 @@ All of these are paper trades: real prices, fake money, nothing sent to any exch
 | Order flow | more buys than sells in the last hour | |
 | RugCheck | no risk rated "danger" | |
 
-Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. A stop can fill well past −20% when the price gaps, and a coin whose pool disappears is closed at a total loss, the way it would be for real.
+Each buy pays 1% in fees plus price impact from the pool's real liquidity, and each sell pays the same on the way out. Open positions are checked every 5 seconds, and the stop and take profit are judged on what selling would return after fees and slippage, so the record lands close to −20% and +40%. A stop can still fill past −20% when a coin crashes between two checks, and a coin whose pool disappears for a minute is closed at a total loss, the way it would be for real.
 
 ## Copy bot
 

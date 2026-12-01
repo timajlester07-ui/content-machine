@@ -26,7 +26,8 @@ export const RULES = {
   followUpMin: 60, // re-check skipped coins after this long
 };
 
-const TICK_MS = 20_000;
+const TICK_MS = 20_000; // finding and checking new coins
+const POS_MS = 5_000; // watching open positions, on its own faster loop
 const SCAN_MS = 60_000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -113,8 +114,8 @@ export function createTrader({ readJSON, writeJSON }) {
       if (!s.open.includes(p)) continue; // sold by hand while prices were loading
       const pair = map.get(p.addr);
       if (!pair || !(Number(pair.liquidity?.usd) > 0)) {
-        p.missing = (p.missing || 0) + 1;
-        if (p.missing >= 3) {
+        p.missingSince = p.missingSince || Date.now();
+        if (Date.now() - p.missingSince >= 60_000) {
           p.price = 0;
           sell(p, 'liquidity pulled');
           continue;
@@ -122,10 +123,13 @@ export function createTrader({ readJSON, writeJSON }) {
         keep.push(p);
         continue;
       }
-      p.missing = 0;
+      p.missingSince = 0;
       p.price = Number(pair.priceUsd);
       p.liq = Number(pair.liquidity.usd);
-      const ch = (p.qty * p.price) / p.size - 1;
+      // Judge exits on what selling now would actually return, after the fee and slippage,
+      // so a -20% stop lands near -20% in the record instead of a couple of points worse.
+      const value = p.qty * p.price;
+      const ch = (value * (1 - RULES.fee - impact(value, p.liq))) / p.size - 1;
       const heldMin = (Date.now() - p.openedAt) / 60000;
       const why = ch >= RULES.takeProfit ? 'take profit' : ch <= RULES.stopLoss ? 'stop loss' : heldMin >= RULES.maxHoldMin ? 'time stop' : null;
       if (why) sell(p, why);
@@ -221,11 +225,23 @@ export function createTrader({ readJSON, writeJSON }) {
     }
   }
 
+  let posBusy = false;
+  async function checkPositions() {
+    if (posBusy || !s || !s.open.length) return;
+    posBusy = true;
+    try {
+      await updateOpen();
+    } catch (e) {
+      lastError = e.message;
+    }
+    posBusy = false;
+    save();
+  }
+
   async function tick() {
     if (busy || !s) return;
     busy = true;
     try {
-      await updateOpen();
       if (Date.now() - lastScan >= SCAN_MS) await discover();
       if (queue.length) await evaluate(queue.splice(0, 10));
       await followUpSkipped();
@@ -268,6 +284,7 @@ export function createTrader({ readJSON, writeJSON }) {
       if (s.v !== 1) s = fresh();
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);
+      setInterval(checkPositions, POS_MS);
       tick();
     },
     state() {
@@ -280,6 +297,7 @@ export function createTrader({ readJSON, writeJSON }) {
       };
     },
     tick, // exposed for tests
+    checkPositions, // exposed for tests
     /** Sell one open position now, at a fresh real price. */
     async sellNow(addr) {
       const p = s.open.find((x) => x.addr === addr);
