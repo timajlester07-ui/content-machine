@@ -24,6 +24,7 @@ export const RULES = {
   maxAgeHours: num('TRADER_MAX_AGE_HOURS', 72), // only fresh coins
   minVolume1h: num('TRADER_MIN_VOLUME_1H', 10000), // $ traded in the last hour
   followUpMin: 60, // re-check skipped coins after this long
+  copycatHours: num('TRADER_COPYCAT_HOURS', 24), // skip a coin whose name another coin used this recently
 };
 
 const TICK_MS = 20_000; // finding and checking new coins
@@ -68,6 +69,7 @@ const impact = (usd, liq) => (liq > 0 ? Math.min(0.5, usd / (liq / 2)) : 0.5);
 const usd = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2, maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
 // Some coins already have a $ in their ticker; show exactly one.
 const ticker = (pair) => '$' + String(pair.baseToken.symbol || '?').replace(/^\$+/, '');
+const nameKey = (pair) => String(pair.baseToken.symbol || '?').replace(/^\$+/, '').trim().toLowerCase();
 const pct = (n) => (n >= 0 ? '+' : '') + (n * 100).toFixed(1) + '%';
 
 export function createTrader({ readJSON, writeJSON }) {
@@ -79,7 +81,7 @@ export function createTrader({ readJSON, writeJSON }) {
 
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [],
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {},
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -175,6 +177,15 @@ export function createTrader({ readJSON, writeJSON }) {
         continue;
       }
       const sym = ticker(pair);
+      // Copycats: when a coin pumps, clones with the same name follow. The first coin seen with a
+      // name owns it for 24 hours; a different coin using that name in that window is skipped.
+      const nm = nameKey(pair);
+      const owner = s.names[nm];
+      if (owner && owner.addr !== addr && Date.now() - owner.t < RULES.copycatHours * 3.6e6) {
+        skip(pair, addr, `copycat: a different ${sym} coin appeared ${Math.max(1, Math.round((Date.now() - owner.t) / 60000))} min ago`);
+        continue;
+      }
+      if (!owner || owner.addr !== addr) s.names[nm] = { addr, t: Date.now() };
       const liq = Number(pair.liquidity?.usd) || 0;
       const ageH = pair.pairCreatedAt ? (Date.now() - pair.pairCreatedAt) / 3.6e6 : Infinity;
       const vol1h = Number(pair.volume?.h1) || 0;
@@ -243,6 +254,7 @@ export function createTrader({ readJSON, writeJSON }) {
     busy = true;
     try {
       if (Date.now() - lastScan >= SCAN_MS) await discover();
+      for (const [k, v] of Object.entries(s.names)) if (Date.now() - v.t > 2 * RULES.copycatHours * 3.6e6) delete s.names[k];
       if (queue.length) await evaluate(queue.splice(0, 10));
       await followUpSkipped();
       lastError = '';
@@ -282,6 +294,16 @@ export function createTrader({ readJSON, writeJSON }) {
     async start() {
       s = (await readJSON('trader.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      if (!s.names) {
+        // Older records: learn the names already seen from past trades and skipped coins.
+        s.names = {};
+        const past = [...s.skipped.map((x) => ({ sym: x.sym, addr: x.addr, t: x.t })), ...s.closed.map((c) => ({ sym: c.sym, addr: c.addr, t: c.t - c.held * 1000 }))].sort((a, b) => a.t - b.t);
+        for (const x of past) {
+          const k = String(x.sym || '').replace(/^\$+/, '').trim().toLowerCase();
+          if (k && !s.names[k]) s.names[k] = { addr: x.addr, t: x.t };
+        }
+        think(`New rule: skip copycat coins (a different coin using a name seen in the last ${RULES.copycatHours} hours). Learned ${Object.keys(s.names).length} names from earlier activity.`);
+      }
       if (!s.thoughts.length) think('Paper trader started on real Solana prices from DexScreener, with RugCheck as the safety check.');
       setInterval(tick, TICK_MS);
       setInterval(checkPositions, POS_MS);
