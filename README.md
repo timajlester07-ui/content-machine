@@ -101,6 +101,7 @@ Runs on the server with no keys. It's slow on purpose: testing one wallet means 
 
 Owner changes made Dec 1, 2026:
 - **One wallet is enough for SMALL tokens, at half size.** A buy from one approved wallet is copied at half the normal SMALL size (0.25% risk). Two or more independent wallets still get full size, and MID still needs two. Set `COPY_SOLO_SMALL=0` to go back to two wallets.
+- **Wallets need 30 completed trades instead of 50.** Wallets rejected earlier with 30–49 were re-queued for a re-test.
 - **"Would have traded."** A signal blocked by exactly one non-safety rule (price moved, impact, holders, consensus, limits and so on) is followed with the same exits and fees and no money. The dashboard shows what each rule cost or saved. Safety failures (mint or freeze authority, transfer tax, failed sell, insider) and pauses are never tracked this way.
 
 The free public Solana network is rate-limited. For faster wallet testing, get a free RPC key (for example from Helius) and set `SOLANA_RPC_URL` in `.env`.

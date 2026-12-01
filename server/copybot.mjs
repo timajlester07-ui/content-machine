@@ -50,7 +50,7 @@ export const DEFAULTS = Object.freeze({
   midLiquidity: num('COPY_MID_LIQUIDITY', 1_000_000),
   midAgeDays: 90,
   marketDrop4h: 0.05,
-  walletMinClosed: 50,
+  walletMinClosed: 30, // owner changed 50 -> 30 on Dec 1, 2026
   walletActiveDays: 14,
   walletMaxWinRate: 0.8,
   walletMinTierTrades: 15,
@@ -1299,6 +1299,14 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       if (OWNER.soloSmall && !s.ownerChanges.soloSmall) {
         s.ownerChanges.soloSmall = Date.now();
         logChange('Owner approved: copy a SMALL buy from one approved wallet at half size', 'owner decision on Dec 1, 2026, because the two-wallet rule allowed almost no trades. Two or more wallets still get full size; MID still needs two', 0);
+      }
+      if (!s.ownerChanges.minClosed30) {
+        s.ownerChanges.minClosed30 = Date.now();
+        s.adaptive.walletMinClosed = 30;
+        // Re-test wallets that were rejected only for having 30-49 completed trades.
+        const again = Object.values(s.wallets).filter((w) => w.status === 'rejected' && /closed trades in its recent history/.test(w.reasons[0] || '') && (w.closedTrades || 0) >= 30).map((w) => w.addr);
+        s.candidates.unshift(...again.filter((a) => !s.candidates.includes(a)));
+        logChange('Owner approved: wallets need 30 completed trades instead of 50', `owner decision on Dec 1, 2026: the 50-trade minimum rejected most wallets. ${again.length} earlier rejects with 30-49 trades are queued for a re-test`, 0);
       }
       if (!s.thoughts.length) think(`Copy bot started in PAPER mode with ${usd(OWNER.account)}. First job: find wallets worth copying. Expect hours before the first copy: most wallets fail the replay test.`);
       think(FAST ? 'Using your own Solana connection for wallet tests (faster).' : 'Using the free public Solana network for wallet tests. Add SOLANA_RPC_URL in .env to go faster.');
