@@ -648,8 +648,8 @@ export function createPaBot({ readJSON, writeJSON }) {
       const isOpen = !!clock.is_open;
       const today = et(now).date;
       await checkOrders();
+      await refreshEarnings(today); // daily, market open or not, so the dashboard always shows it
       if (isOpen) {
-        await refreshEarnings(today);
         await refreshBars(false);
         const px = await prices(C.symbols);
         await manage(now, today, px);
