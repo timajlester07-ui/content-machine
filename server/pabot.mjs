@@ -486,9 +486,16 @@ export function createPaBot({ readJSON, writeJSON }) {
       return;
     }
     const zoneId = `${sym}|${strat}|${sig.zone.kind}|${sig.zone.baseT}`;
-    const skip = (reason) => logSignal({ ...base, decision: 'skip', side: sig.side, entry: sig.entry, stop: sig.stop, target: sig.target, reason });
     if (s.usedZones[zoneId]) return;
     s.usedZones[zoneId] = Date.now();
+    return act(sym, strat, sig, now, today, dayEquityOk);
+  }
+
+  /** A setup was found: check the limits, pick a contract, size it and place the order. */
+  async function act(sym, strat, sig, now, today, dayEquityOk) {
+    const plan = C[strat];
+    const base = { sym, strat, trend: sig.trend, zone: sig.zone ? { kind: sig.zone.kind, low: sig.zone.low, top: sig.zone.top } : null };
+    const skip = (reason) => logSignal({ ...base, decision: 'skip', side: sig.side, entry: sig.entry, stop: sig.stop, target: sig.target, reason });
     if (!s.running) return skip('paused by you');
     if (!dayEquityOk) return skip('down 3% today: no new trades until tomorrow');
     if (open().length >= C.maxOpen) return skip(`${C.maxOpen} trades already open`);
@@ -688,6 +695,15 @@ export function createPaBot({ readJSON, writeJSON }) {
     },
     tick,
     _debug: () => ({ s, bars, earnings }),
+    _test: {
+      act: async (sym, strat, sig, now, today, ok = true) => {
+        account = await api(C.trading, '/v2/account');
+        return act(sym, strat, sig, now, today, ok);
+      },
+      checkOrders: () => checkOrders(),
+      manage: (now, today, px) => manage(now, today, px),
+      earnings: (today) => refreshEarnings(today),
+    },
     state() {
       if (!configured) return { configured: false };
       if (!paperOnly) return { configured: false, error: 'PA_ALPACA_BASE_URL points at a live account. Jarvis only runs this bot on paper-api.alpaca.markets.' };

@@ -12,6 +12,7 @@
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'options-bot', name: 'Options Bot', pos: [19.5, -27], color: '#b48cff', aliases: ['options', 'spreads', 'alpaca', 'stocks'] },
+    { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },
     { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
 
@@ -126,6 +127,11 @@
     $('dock').innerHTML = CM.projects
       .map((p) => `<button type="button" class="dock-btn" data-id="${p.id}" style="--c:${p.color}"><i aria-hidden="true"></i><span>${CM.esc(p.name)}</span><small class="num"></small></button>`)
       .join('');
+    // Keep the talk button above the dock however many rows the dock wraps to.
+    const dock = $('dock');
+    const fit = () => document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px');
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(dock);
+    fit();
     $('dock').querySelectorAll('.dock-btn').forEach((b) => {
       b.addEventListener('click', () => go(b.dataset.id));
       b.addEventListener('pointerenter', () => glOk && CM.scene.setHover(b.dataset.id));

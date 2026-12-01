@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { createTrader } from './trader.mjs';
 import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
+import { createPaBot } from './pabot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -69,6 +70,10 @@ await optionsBot.start();
 // ---- Copy bot: paper copy-trading of Solana wallets under the owner's rules ----
 const copyBot = createCopyBot({ readJSON, writeJSON });
 await copyBot.start();
+
+// ---- Price Action Bot: calls and puts on chart structure, its own Alpaca paper account ----
+const paBot = createPaBot({ readJSON, writeJSON });
+await paBot.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -260,7 +265,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -301,6 +306,15 @@ const server = http.createServer(async (req, res) => {
       else if (p === '/api/copy/review') await copyBot.reviewNow();
       else return send(res, 404, { error: 'unknown' });
       return send(res, 200, copyBot.state());
+    }
+    if (p === '/api/pa') return send(res, 200, paBot.state());
+    if (p === '/api/pa/running' && req.method === 'POST') {
+      paBot.setRunning(JSON.parse(await readBody(req)).running);
+      return send(res, 200, paBot.state());
+    }
+    if (p === '/api/pa/reset' && req.method === 'POST') {
+      paBot.reset();
+      return send(res, 200, paBot.state());
     }
     if (p === '/api/options') return send(res, 200, optionsBot.state());
     if (p === '/api/options/running' && req.method === 'POST') {
@@ -399,5 +413,6 @@ server.listen(PORT, HOST, () => {
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   const o = optionsBot.state();
+  console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
   console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });

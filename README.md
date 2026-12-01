@@ -10,6 +10,7 @@ A personal command center. It opens with a particle vortex that collapses into a
 | **Coin Bot** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener, checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
 | **Copy Bot** | Paper copy-trading of Solana wallets under the owner's written rules (`server/copybot.mjs`). It finds wallets that bought early in tokens that later pumped, and scores each one only by what a **copier** would have made: its last 50 buys replayed 10 seconds late with our size, exits and fees, per token tier. It copies a buy only when every entry check passes, manages tiered stops, half-at-target and trailing exits itself, reviews every loss, and runs a weekly review that may tighten (never loosen) its own entry rules with out-of-sample evidence. Owner limits: $1,000 paper, 1% risk per trade (SMALL 0.5%), 5 open, 20% max in SMALL, 3% daily loss. |
 | **Options Bot** | Put credit spreads on SPY and QQQ on an **Alpaca paper account**: orders fill against real option quotes with paper money. It sells the ~0.20-delta put 30–45 days out and buys the put $5 below, takes profit at 50% of the credit, stops at 2× the credit, and closes at 21 days left. It compares its real win rate with the odds the market priced in at entry. It refuses to run against a live account. |
+| **Price Action Bot** | Calls and puts on SPY, QQQ, AAPL, NVDA, TSLA, MSFT and AMZN from chart structure: trend, breaks of structure, and supply and demand zones. Two strategies run side by side and are scored separately: **Swing** (daily trend, 4-hour zones, 1-hour entries, options 2–4 weeks out, up to 5 days) and **Day** (1-hour trend, 15-minute zones, 5-minute entries, out by 3:30). Runs on its own Alpaca paper account. |
 | **BTC 15m Recorder** | 15-minute BTC up/down rounds. It uses the median of Coinbase, Kraken and Bitstamp, the target, the implied Yes price, its own calls and hit rate, a heatmap and a recorder log. It is live when the exchanges are reachable and a labelled simulation when they aren't. |
 
 ## Run it (recommended: with the server)
@@ -112,6 +113,22 @@ What it can't verify, and how it handles that:
 - **Linked wallets selling after buys:** not detected beyond shared funding sources and RugCheck's insider networks.
 - **Wallet replay tiers** use each token's current liquidity and age, which can differ from when the wallet bought it.
 
+## Price action bot
+
+Its own Alpaca **paper** account, separate from the options bot. Make a second paper account in Alpaca with $25,000 (so the pattern-day-trader limit doesn't apply), generate its keys, and set `PA_ALPACA_API_KEY_ID` and `PA_ALPACA_API_SECRET_KEY`.
+
+The rules, chosen by the owner on Dec 1, 2026:
+- **Trend:** the last two swing highs and lows both rising (calls) or both falling (puts).
+- **Zone:** when price closes past the last swing, the candle at the start of that move is the demand (or supply) zone. A zone dies when price closes through it, and only its first return counts.
+- **Entry:** price comes back into the zone, then a candle closes back out of it and past the candle before.
+- **Exits:** a stop just past the zone and a target at 2× the risk, both on the stock's price. There's also a backup stop if the option loses half its value. Day trades close by 3:30. Swing trades close after 5 trading days or the day before earnings.
+- **Size:** contracts with delta about 0.60, sized so a stop-out loses about 1% of the account. At most 4 open, one per symbol, and no new trades after a 3% down day.
+- **Earnings:** no swing trades within 5 trading days of an earnings report (dates from Nasdaq's public calendar). If the calendar can't be read, swing trades on single stocks are blocked.
+
+`node --env-file=.env scripts/pa-backtest.mjs 365` replays the same chart rules on past prices and reports results in R (1R = the amount risked). It leaves out option costs, so real results will be worse. On Dec 1, 2026 it showed:
+- **Swing:** 30 trades in a year, +0.13R a trade, profit factor 1.24.
+- **Day:** 88 trades in 90 days, +0.05R a trade, profit factor 1.15. That's about break-even before option costs.
+
 ## Options bot setup
 
 1. Make a free account at [alpaca.markets](https://alpaca.markets) and switch to the **Paper** account.
@@ -164,6 +181,7 @@ js/panels/*.js      one file per dashboard
 server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)
 server/options.mjs  options bot (Alpaca paper account)
 server/copybot.mjs  copy bot (wallet replay test, copier, learning)
+server/pabot.mjs    price action bot (chart structure, Alpaca paper)
 server/server.mjs   data, live TikTok, Claude
 scripts/build.mjs   bundles everything into dist/
 ```

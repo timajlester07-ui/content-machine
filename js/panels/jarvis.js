@@ -134,6 +134,7 @@
     }
     if (/\b(btc|bitcoin)\b/.test(l) && !/^open/.test(l) && CM.panels['btc-15m']) return say(CM.panels['btc-15m'].summary());
     if (/\b(copy|copying|wallets?)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
+    if (/\b(price action|chart bot|swing trades?|day trades?)\b/.test(l) && !/^open/.test(l) && CM.panels['pa-bot']) return say(CM.panels['pa-bot'].summary());
     if (/\b(options?|spreads?|alpaca)\b/.test(l) && !/^open/.test(l) && CM.panels['options-bot']) return say(CM.panels['options-bot'].summary());
     if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
       const parts = [CM.panels['trading-bots'].summary()];
