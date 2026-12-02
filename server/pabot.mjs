@@ -26,6 +26,7 @@ const numEnv = (k, d) => Number(env(k, d));
 
 export function config() {
   const c = cfg();
+  if (!c.orb.symbols.length) c.orb.symbols = c.symbols.slice(); // owner, Dec 2: all symbols, stocks included
   c.all = [...new Set([...c.symbols, ...c.orb.symbols])]; // every symbol that needs prices and candles
   return c;
 }
@@ -55,7 +56,7 @@ function cfg() {
     // close outside it; wait for price to come back to the broken edge and hold; stop just past the
     // edge; target 3x the risk (as drawn in the video). One trade per symbol per day.
     orb: {
-      symbols: env('PA_ORB_SYMBOLS', 'SPY,QQQ').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean),
+      symbols: env('PA_ORB_SYMBOLS', '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean), // empty = every symbol
       dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 12 * 60, flatAt: 15 * 60 + 30, rr: numEnv('PA_ORB_RR', 3), minR: 0.0004, maxR: 0.01,
     },
   };
