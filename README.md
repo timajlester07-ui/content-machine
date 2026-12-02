@@ -148,6 +148,13 @@ The rules, chosen by the owner on Dec 1, 2026:
 - **Size:** contracts with delta about 0.60, sized so a stop-out loses about 1% of the account. At most 4 open, one per symbol, and no new trades after a 3% down day.
 - **Earnings:** no swing trades within 5 trading days of an earnings report (dates from Nasdaq's public calendar). If the calendar can't be read, swing trades on single stocks are blocked.
 
+**Opening range ("Caveman" strategy, from the owner's video, Dec 2)** on SPY and QQQ (`PA_ORB_SYMBOLS`):
+- The range is the high and low of the first 15 minutes (9:30–9:45 ET).
+- Wait for a 5-minute candle to close outside it. Above means calls, below means puts.
+- No chasing: wait for price to come back to the broken edge and hold (a 5-minute candle that touches it and closes on the breakout side). If price closes back past the middle of the range, the setup is off.
+- Stop just past the edge (and the retest candle), target 3× the risk (`PA_ORB_RR`), out by 3:30.
+- One trade per symbol per day, entries 9:45–12:00. Same contracts, sizing and limits as the other strategies, scored separately.
+
 `node --env-file=.env scripts/pa-backtest.mjs 365` replays the same chart rules on past prices and reports results in R (1R = the amount risked). It leaves out option costs, so real results will be worse. On Dec 1, 2026 it showed:
 - **Swing:** 30 trades in a year, +0.13R a trade, profit factor 1.24.
 - **Day:** 88 trades in 90 days, +0.05R a trade, profit factor 1.15. That's about break-even before option costs.

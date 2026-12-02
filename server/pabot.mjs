@@ -25,6 +25,11 @@ const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process
 const numEnv = (k, d) => Number(env(k, d));
 
 export function config() {
+  const c = cfg();
+  c.all = [...new Set([...c.symbols, ...c.orb.symbols])]; // every symbol that needs prices and candles
+  return c;
+}
+function cfg() {
   return {
     key: env('PA_ALPACA_API_KEY_ID', ''),
     secret: env('PA_ALPACA_API_SECRET_KEY', ''),
@@ -46,6 +51,13 @@ export function config() {
     earningsDays: 5, // trading days
     swing: { dteMin: 14, dteMax: 30, dteTarget: 21, maxHoldDays: 5, minR: 0.003, maxR: 0.04 },
     day: { dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 15 * 60, flatAt: 15 * 60 + 30, minR: 0.0015, maxR: 0.012 },
+    // Opening range ("Caveman" strategy, owner's video, Dec 2): range = first 15 minutes; a 5-minute
+    // close outside it; wait for price to come back to the broken edge and hold; stop just past the
+    // edge; target 3x the risk (as drawn in the video). One trade per symbol per day.
+    orb: {
+      symbols: env('PA_ORB_SYMBOLS', 'SPY,QQQ').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean),
+      dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 12 * 60, flatAt: 15 * 60 + 30, rr: numEnv('PA_ORB_RR', 3), minR: 0.0004, maxR: 0.01,
+    },
   };
 }
 
@@ -234,6 +246,48 @@ export function findSignal({ trendBars, zoneBars, entryBars, price, rules }) {
   return { side: want === 'demand' ? 'call' : 'put', zone: z, entry, stop, target, r, trend: tr.dir, why: `${tr.dir}trend, ${want} zone ${z.low.toFixed(2)}-${z.top.toFixed(2)} held and price closed back out of it` };
 }
 
+/**
+ * Opening range breakout and retest, on today's finished 5-minute session bars.
+ * Returns { side, entry, stop, target, r, range, why } on the bar that completes the retest, or { none }.
+ */
+export function orbSignal({ bars, date, price, rules }) {
+  const day = bars.filter((b) => b.date === date);
+  const first = day.filter((b) => b.m >= OPEN && b.m < OPEN + 15);
+  if (first.length < 3) return { none: 'waiting for the first 15-minute candle (9:30-9:45) to finish' };
+  const hi = Math.max(...first.map((b) => b.h));
+  const lo = Math.min(...first.map((b) => b.l));
+  const height = hi - lo;
+  const range = { low: lo, high: hi };
+  if (!(height > 0)) return { none: 'no opening range (flat first 15 minutes)', range };
+  const after = day.filter((b) => b.m >= OPEN + 15);
+  const bi = after.findIndex((b) => b.c > hi || b.c < lo);
+  if (bi < 0) return { none: `range ${lo.toFixed(2)}-${hi.toFixed(2)}: waiting for a 5-minute candle to close outside it`, range };
+  const side = after[bi].c > hi ? 'call' : 'put';
+  const edge = side === 'call' ? hi : lo;
+  const tol = Math.max(height * 0.1, edge * 0.0003); // "came back to the zone": within a tenth of the range
+  const last = after[after.length - 1];
+  for (let i = bi + 1; i < after.length; i++) {
+    const b = after[i];
+    // A close back past the middle of the range means the breakout failed.
+    if (side === 'call' ? b.c < hi - height / 2 : b.c > lo + height / 2) return { none: `the ${side === 'call' ? 'upside' : 'downside'} breakout failed (closed back inside the range)`, range, done: true };
+    const touched = side === 'call' ? b.l <= edge + tol : b.h >= edge - tol;
+    const held = side === 'call' ? b.c >= edge : b.c <= edge;
+    if (!touched || !held) continue;
+    if (b !== last) return { none: 'the retest already happened earlier today', range, done: true };
+    if (b.m + 5 > rules.entryEnd) return { none: 'retest came after the entry window (12:00 ET)', range, done: true };
+    const entry = price || b.c;
+    const buffer = Math.max(height * 0.05, entry * 0.0002);
+    const stop = side === 'call' ? Math.min(b.l, edge) - buffer : Math.max(b.h, edge) + buffer;
+    const r = Math.abs(entry - stop);
+    if (side === 'call' ? entry <= stop : entry >= stop) return { none: 'price already past the stop', range, done: true };
+    if (r / entry < rules.minR) return { none: `stop too close (${((r / entry) * 100).toFixed(3)}%)`, range, done: true };
+    if (r / entry > rules.maxR) return { none: `stop too far (${((r / entry) * 100).toFixed(2)}%)`, range, done: true };
+    const target = side === 'call' ? entry + rules.rr * r : entry - rules.rr * r;
+    return { side, entry, stop, target, r, range, trend: side === 'call' ? 'up' : 'down', why: `opening range ${lo.toFixed(2)}-${hi.toFixed(2)} broke ${side === 'call' ? 'up' : 'down'}, price came back to ${edge.toFixed(2)} and held` };
+  }
+  return { none: `broke ${side === 'call' ? 'above' : 'below'} the range: waiting for price to come back to ${edge.toFixed(2)} (no chasing)`, range };
+}
+
 /** Contracts so a stop-out loses about `riskUsd`: the stock move times delta, plus the bid/ask. */
 export function contractsFor({ riskUsd, r, delta, bid, ask, equity, maxPremiumPct }) {
   const perContract = r * Math.abs(delta) * 100 + Math.max(0, ask - bid) * 100;
@@ -331,7 +385,7 @@ export function createPaBot({ readJSON, writeJSON }) {
     const out = {};
     let token = null;
     do {
-      const q = new URLSearchParams({ symbols: C.symbols.join(','), timeframe, start: startIso, feed: 'iex', limit: '10000', adjustment: 'split' });
+      const q = new URLSearchParams({ symbols: C.all.join(','), timeframe, start: startIso, feed: 'iex', limit: '10000', adjustment: 'split' });
       if (token) q.set('page_token', token);
       const j = await api(C.data, `/v2/stocks/bars?${q}`);
       for (const [k, v] of Object.entries((j && j.bars) || {})) (out[k] = out[k] || []).push(...v);
@@ -344,14 +398,14 @@ export function createPaBot({ readJSON, writeJSON }) {
     const now = Date.now();
     if (force || now - bars.at.day > 3 * 3600e3) {
       const raw = await stockBars('1Day', new Date(now - 240 * 864e5).toISOString());
-      for (const sym of C.symbols) bars.day[sym] = dailyBars(raw[sym]);
+      for (const sym of C.all) bars.day[sym] = dailyBars(raw[sym]);
       bars.at.day = now;
     }
     // 15-minute history: the full 75 days hourly, the last 2 days every minute, merged.
     const full = force || now - bars.at.m15full > 3600e3;
     if (full || now - bars.at.m15 > 60_000) {
       const raw = await stockBars('15Min', new Date(now - (full ? 75 : 2) * 864e5).toISOString());
-      for (const sym of C.symbols) {
+      for (const sym of C.all) {
         const fresh = sessionBars(raw[sym], 15);
         if (full) bars.m15[sym] = fresh;
         else {
@@ -364,7 +418,7 @@ export function createPaBot({ readJSON, writeJSON }) {
     }
     if (force || now - bars.at.m5 > 60_000) {
       const raw = await stockBars('5Min', new Date(now - 6 * 864e5).toISOString());
-      for (const sym of C.symbols) bars.m5[sym] = sessionBars(raw[sym], 5);
+      for (const sym of C.all) bars.m5[sym] = sessionBars(raw[sym], 5);
       bars.at.m5 = now;
     }
   }
@@ -491,6 +545,26 @@ export function createPaBot({ readJSON, writeJSON }) {
     return act(sym, strat, sig, now, today, dayEquityOk);
   }
 
+  async function evaluateOrb(sym, now, today, price, dayEquityOk) {
+    const done = finished(bars.m5[sym] || [], now);
+    const lastBar = done[done.length - 1];
+    if (!lastBar) return;
+    const key = `${sym}|orb`;
+    if (lastEval[key] === lastBar.t) return;
+    lastEval[key] = lastBar.t;
+    const sig = orbSignal({ bars: done, date: today, price, rules: C.orb });
+    const base = { sym, strat: 'orb', trend: sig.trend, zone: sig.range ? { kind: 'range', low: sig.range.low, top: sig.range.high } : null };
+    if (sig.none) {
+      const prev = s.signals.slice().reverse().find((x) => x.sym === sym && x.strat === 'orb');
+      if (!prev || prev.reason !== sig.none) logSignal({ ...base, decision: 'wait', reason: sig.none });
+      return;
+    }
+    const id = `${sym}|orb|${today}`;
+    if (s.usedZones[id]) return; // one opening-range trade per symbol per day
+    s.usedZones[id] = Date.now();
+    return act(sym, 'orb', { ...sig, zone: { kind: 'range', low: sig.range.low, top: sig.range.high } }, now, today, dayEquityOk);
+  }
+
   /** A setup was found: check the limits, pick a contract, size it and place the order. */
   async function act(sym, strat, sig, now, today, dayEquityOk) {
     const plan = C[strat];
@@ -500,9 +574,9 @@ export function createPaBot({ readJSON, writeJSON }) {
     if (!dayEquityOk) return skip('down 3% today: no new trades until tomorrow');
     if (open().length >= C.maxOpen) return skip(`${C.maxOpen} trades already open`);
     if (open().some((p) => p.sym === sym)) return skip(`already in a ${sym} trade`);
-    if (strat === 'day') {
+    if (strat === 'day' || strat === 'orb') {
       const m = et(now).minutes;
-      if (m < plan.entryStart || m > plan.entryEnd) return skip('outside day-trade entry hours (9:45-3:00 ET)');
+      if (m < plan.entryStart || m > plan.entryEnd) return skip(strat === 'orb' ? 'outside opening-range entry hours (9:45-12:00 ET)' : 'outside day-trade entry hours (9:45-3:00 ET)');
     }
     if (strat === 'swing' && !C.funds.has(sym)) {
       if (!earnings.ok) return skip(`couldn't check ${sym}'s earnings date (${earnings.error || 'calendar unavailable'}), so no swing trade`);
@@ -609,7 +683,7 @@ export function createPaBot({ readJSON, writeJSON }) {
       if (stock && (p.side === 'call' ? stock <= p.stop : stock >= p.stop)) why = 'stop (stock hit the stop level)';
       else if (stock && (p.side === 'call' ? stock >= p.target : stock <= p.target)) why = 'target (2x the risk)';
       else if (p.optBid && p.optBid <= p.optEntry * (1 - C.optionStop)) why = 'backup stop (option lost half its value)';
-      else if (p.strat === 'day' && m >= C.day.flatAt) why = 'day trade: closed by 3:30';
+      else if ((p.strat === 'day' || p.strat === 'orb') && m >= C.day.flatAt) why = 'day trade: closed by 3:30';
       else if (p.strat === 'swing' && m >= C.day.flatAt && tradingDaysUntil(p.openDate, today) >= C.swing.maxHoldDays) why = `held ${C.swing.maxHoldDays} trading days`;
       else if (p.strat === 'swing' && m >= C.day.flatAt && !C.funds.has(p.sym) && earnings.bySym[p.sym] && tradingDaysUntil(today, earnings.bySym[p.sym].date) <= 1) why = `earnings ${earnings.bySym[p.sym].date}: closed the day before`;
       else if (p.strat === 'swing' && daysBetween(today, p.exp) <= 2 && m >= C.day.flatAt) why = 'option close to expiring';
@@ -653,7 +727,7 @@ export function createPaBot({ readJSON, writeJSON }) {
       await refreshEarnings(today); // daily, market open or not, so the dashboard always shows it
       if (isOpen) {
         await refreshBars(false);
-        const px = await prices(C.symbols);
+        const px = await prices(C.all);
         await manage(now, today, px);
         if (now % (10 * 60000) < 60000) await reconcile();
         const dayOk = Number(account.equity) > Number(account.last_equity) * (1 - C.dailyLossPct);
@@ -664,6 +738,13 @@ export function createPaBot({ readJSON, writeJSON }) {
             } catch (e) {
               think(`${strat} ${sym}: ${e.message}`);
             }
+          }
+        }
+        for (const sym of C.orb.symbols) {
+          try {
+            await evaluateOrb(sym, now, today, px[sym], dayOk);
+          } catch (e) {
+            think(`opening range ${sym}: ${e.message}`);
           }
         }
       }
@@ -689,6 +770,8 @@ export function createPaBot({ readJSON, writeJSON }) {
     async start() {
       s = (await readJSON('pabot.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      if (configured && paperOnly && s.thoughts.length && !s.orbOn) think(`New strategy from your video: Opening range on ${C.orb.symbols.join(' and ')}. Range = first 15 minutes; a 5-minute close outside it; buy when price comes back to the broken edge and holds; stop just past the edge; target ${C.orb.rr}x the risk; one per symbol per day, entries until 12:00 ET.`);
+      s.orbOn = true;
       if (configured && paperOnly && !s.thoughts.length) think(`Price Action Bot started on its own Alpaca paper account: swing and day trades on ${C.symbols.join(', ')}.`);
       if (configured && paperOnly) {
         setInterval(tick, 60_000);
@@ -722,10 +805,10 @@ export function createPaBot({ readJSON, writeJSON }) {
         market: clock ? { isOpen: !!clock.is_open, nextOpen: clock.next_open, nextClose: clock.next_close } : null,
         account: account ? { equity: Number(account.equity), lastEquity: Number(account.last_equity), cash: Number(account.cash), level: account.options_trading_level ?? null } : null,
         earnings: { ok: earnings.ok, error: earnings.error, dates: earnings.bySym },
-        stats: { swing: statsOf(by('swing')), day: statsOf(by('day')), all: statsOf(s.closed) },
+        stats: { swing: statsOf(by('swing')), day: statsOf(by('day')), orb: statsOf(by('orb')), all: statsOf(s.closed) },
         open: open().map(view), closed: s.closed.slice(-60).reverse().map(view),
         signals: s.signals.slice(-60).reverse(), thoughts: s.thoughts.slice(-40), equity: s.equity.slice(-1500),
-        rules: { symbols: C.symbols, riskPct: C.riskPct, maxOpen: C.maxOpen, dailyLossPct: C.dailyLossPct, delta: C.delta, rr: C.rr, swing: C.swing, day: C.day, earningsDays: C.earningsDays },
+        rules: { symbols: C.symbols, riskPct: C.riskPct, maxOpen: C.maxOpen, dailyLossPct: C.dailyLossPct, delta: C.delta, rr: C.rr, swing: C.swing, day: C.day, orb: C.orb, earningsDays: C.earningsDays },
       };
     },
     setRunning(v) {

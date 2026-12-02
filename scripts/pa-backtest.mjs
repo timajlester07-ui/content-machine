@@ -12,7 +12,7 @@
 //
 // Run: node --env-file=.env scripts/pa-backtest.mjs [days=180]
 
-import { sessionBars, groupBars, dailyBars, hourBucket, hourEnd, fourHourBucket, fourHourEnd, findSignal, config, et } from '../server/pabot.mjs';
+import { sessionBars, groupBars, dailyBars, hourBucket, hourEnd, fourHourBucket, fourHourEnd, findSignal, orbSignal, config, et } from '../server/pabot.mjs';
 
 const C = config();
 const KEY = process.env.PA_ALPACA_API_KEY_ID || process.env.ALPACA_API_KEY_ID;
@@ -24,11 +24,11 @@ if (!KEY || !SECRET) {
 const DAYS = Number(process.argv[2]) || 180;
 const END = new Date(Date.now() - 20 * 60000).toISOString(); // free plan: SIP data is 15 min delayed
 
-async function bars(timeframe, startMs) {
+async function bars(timeframe, startMs, symbols = C.symbols) {
   const out = {};
   let token = null;
   do {
-    const q = new URLSearchParams({ symbols: C.symbols.join(','), timeframe, start: new Date(startMs).toISOString(), end: END, feed: 'sip', limit: '10000', adjustment: 'split' });
+    const q = new URLSearchParams({ symbols: symbols.join(','), timeframe, start: new Date(startMs).toISOString(), end: END, feed: 'sip', limit: '10000', adjustment: 'split' });
     if (token) q.set('page_token', token);
     const r = await fetch(`https://data.alpaca.markets/v2/stocks/bars?${q}`, { headers: { 'APCA-API-KEY-ID': KEY, 'APCA-API-SECRET-KEY': SECRET } });
     const j = await r.json();
@@ -51,14 +51,14 @@ const tail = (arr, end, n) => {
   return arr.slice(Math.max(0, lo - n), lo);
 };
 
-function follow(sig, path, exitAt) {
+function follow(sig, path, exitAt, rr = 2) {
   // Walk candles after entry until stop, target or the time exit.
   const long = sig.side === 'call';
   for (const b of path) {
     const hitStop = long ? b.l <= sig.stop : b.h >= sig.stop;
     const hitTarget = long ? b.h >= sig.target : b.l <= sig.target;
     if (hitStop) return { r: -1, why: 'stop', at: b.end };
-    if (hitTarget) return { r: 2, why: 'target', at: b.end };
+    if (hitTarget) return { r: rr, why: 'target', at: b.end };
     if (exitAt(b)) {
       const r = ((long ? 1 : -1) * (b.c - sig.entry)) / sig.r;
       return { r, why: 'time', at: b.end };
@@ -95,7 +95,7 @@ const now = Date.now();
 console.log(`Backtesting ${C.symbols.join(', ')} over the last ${DAYS} days (SIP prices, ending 20 minutes ago)...`);
 const rawDay = await bars('1Day', now - (DAYS + 400) * 864e5);
 const raw15 = await bars('15Min', now - (DAYS + 80) * 864e5);
-const raw5 = await bars('5Min', now - Math.min(DAYS, 90) * 864e5);
+const raw5 = await bars('5Min', now - Math.min(DAYS, 90) * 864e5, C.all);
 const from = now - DAYS * 864e5;
 const swingTrades = [];
 const dayTrades = [];
@@ -158,5 +158,29 @@ for (const sym of C.symbols) {
   }
 }
 
+// Opening range: decide at the end of every 5-minute candle, one trade per symbol per day.
+const orbTrades = [];
+for (const sym of C.orb.symbols) {
+  const m5 = sessionBars(raw5[sym], 5);
+  const usedDays = new Set();
+  for (let i = 0; i < m5.length; i++) {
+    const b5 = m5[i];
+    const T = b5.end;
+    if (T < from || usedDays.has(b5.date)) continue;
+    const todays = [];
+    for (let j = i; j >= 0 && m5[j].date === b5.date; j--) todays.unshift(m5[j]);
+    const sig = orbSignal({ bars: todays, date: b5.date, price: b5.c, rules: C.orb });
+    if (sig.none) {
+      if (sig.done) usedDays.add(b5.date);
+      continue;
+    }
+    usedDays.add(b5.date);
+    const path = m5.filter((b) => b.t >= T && b.date === b5.date);
+    const res = follow(sig, path, (b) => b.m >= C.orb.flatAt - 5, C.orb.rr);
+    if (res) orbTrades.push({ sym, side: sig.side, t: T, ...res });
+  }
+}
+
 summarize(`SWING (last ${DAYS} days)`, swingTrades);
 summarize(`DAY (last ${Math.min(DAYS, 90)} days)`, dayTrades);
+summarize(`OPENING RANGE on ${C.orb.symbols.join(', ')} (last ${Math.min(DAYS, 90)} days, target ${C.orb.rr}R)`, orbTrades);

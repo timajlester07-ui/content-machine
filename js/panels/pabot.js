@@ -42,7 +42,7 @@
   const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
   const when = (t) => (t ? new Date(t).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
   const px = (x) => (x == null ? '—' : x.toFixed(2));
-  const NAME = { swing: 'Swing', day: 'Day' };
+  const NAME = { swing: 'Swing', day: 'Day', orb: 'Opening range' };
 
   function setupView(message) {
     $('paBody').innerHTML = `
@@ -68,6 +68,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       ['Symbols', r.symbols.join(', ')],
       ['Swing', `trend: daily · zones: 4-hour · entry: 1-hour · options ${r.swing.dteMin}–${r.swing.dteMax} days out · up to ${r.swing.maxHoldDays} days`],
       ['Day', `trend: 1-hour · zones: 15-min · entry: 5-min · options ${r.day.dteMin}–${r.day.dteMax} days out · entries 9:45–3:00, out by 3:30`],
+      ...(r.orb ? [['Opening range', `${r.orb.symbols.join(', ')}: range = first 15 minutes (9:30-9:45); a 5-minute candle closes outside it; wait for price to come back to the broken edge and hold (no chasing); stop just past the edge; target ${r.orb.rr}x the risk; one per symbol per day; entries 9:45-12:00, out by 3:30`]] : []),
       ['Trend', 'two rising swing highs and lows (calls), or two falling (puts)'],
       ['Zone', "the candle that started a break of the last swing; dies if price closes through it; first return only"],
       ['Entry', 'price returns to the zone, then a candle closes back out of it and past the one before'],
@@ -147,7 +148,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
 
     const S = st.stats;
     const openBy = (k) => st.open.filter((p) => p.strat === k).length;
-    $('paScore').innerHTML = scoreCard('Swing', S.swing, openBy('swing')) + scoreCard('Day', S.day, openBy('day')) + scoreCard('Both', S.all, st.open.length);
+    $('paScore').innerHTML = scoreCard('Swing', S.swing, openBy('swing')) + scoreCard('Day', S.day, openBy('day')) + (S.orb ? scoreCard('Opening range', S.orb, openBy('orb')) : '') + scoreCard('All', S.all, st.open.length);
 
     CM.lineChart($('paChart'), st.equity, {
       color: '#4fc3ff', yFmt: (y) => f.usd0(y), xFmt: (x) => new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -210,7 +211,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
             <button class="link danger" id="paYes" type="button">Reset record</button>
             <button class="link" id="paNo" type="button">Keep it</button></p>
         </article>
-        <article class="card s8"><header class="card-h"><h3>Swing vs Day</h3><span class="fine">${GOAL} trades each before judging either</span></header><div class="mini-row" id="paScore"></div></article>
+        <article class="card s8"><header class="card-h"><h3>Strategies</h3><span class="fine">${GOAL} trades each before judging any</span></header><div class="mini-row" id="paScore"></div></article>
         <article class="card s12"><header class="card-h"><h3>Open trades</h3><span class="fine num" id="paOpenN"></span></header><div class="tbl-wrap" id="paOpen"></div></article>
         <article class="card s7"><header class="card-h"><h3>Setups</h3><label class="fine"><input type="checkbox" id="paShowWait"> show waiting</label></header><div class="tbl-wrap"><table class="tbl" id="paSignals"></table></div></article>
         <article class="card s5"><header class="card-h"><h3>Closed trades</h3></header><div class="tbl-wrap"><table class="tbl" id="paClosed"></table></div></article>
@@ -231,7 +232,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
 
   CM.panels['pa-bot'] = {
     eyebrow: 'Dashboard · Alpaca paper account',
-    sub: 'Calls and puts on chart structure: trend, breaks of structure, supply and demand zones. Swing and day trades scored separately.',
+    sub: 'Calls and puts on chart structure: trend, breaks of structure, supply and demand zones, and the opening range. Swing, day and opening-range trades scored separately.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';
@@ -243,7 +244,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       if (!st.configured) return 'The price action bot is not connected yet. It needs keys for its own Alpaca paper account.';
       const S = st.stats;
       const line = (n, s) => `${n}: ${s.n} trades, net ${f.signed(s.net)}${s.n ? `, ${pct(s.winRate)} wins` : ''}`;
-      return `Price action bot ${st.running ? 'is running' : 'is paused'} with ${st.open.length} trades open. ${line('Swing', S.swing)}. ${line('Day', S.day)}.`;
+      return `Price action bot ${st.running ? 'is running' : 'is paused'} with ${st.open.length} trades open. ${line('Swing', S.swing)}. ${line('Day', S.day)}.${S.orb ? ` ${line('Opening range', S.orb)}.` : ''}`;
     },
     mount(el) {
       root = el;
