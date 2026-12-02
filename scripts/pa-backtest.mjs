@@ -164,6 +164,7 @@ const ORB_VERSIONS = [
   ['1st video: 3R target, any direction', { ...C.orb, ema: false, target: 'fixed' }],
   ['+ 200 EMA filter, 3R target', { ...C.orb, ema: true, target: 'fixed' }],
   ['+ 200 EMA filter + next-level target (2nd video)', { ...C.orb, ema: true, target: 'level' }],
+  ['200 EMA for calls only + next-level target', { ...C.orb, ema: 'calls', target: 'level' }],
 ];
 const orbRuns = ORB_VERSIONS.map(([name, rules]) => {
   const trades = [];

@@ -152,7 +152,7 @@ The rules, chosen by the owner on Dec 1, 2026:
 - The range is the high and low of the first 15 minutes (9:30–9:45 ET).
 - Wait for a 5-minute candle to close outside it. Above means calls, below means puts.
 - No chasing: wait for price to come back to the broken edge and hold (a 5-minute candle that touches it and closes on the breakout side). If price closes back past the middle of the range, the setup is off.
-- From the second video: only buys above the 200 EMA on the 5-minute chart and only sells below it (`PA_ORB_EMA=0` turns it off).
+- From the second video: calls only when price is above the 200 EMA on the 5-minute chart. The owner chose to apply it to calls only (Dec 2), because on puts it skipped winners in the backtest. Puts trade on either side. `PA_ORB_EMA=both` applies it to both sides, `0` turns it off.
 - Stop just past the edge (and the retest candle). Take profit at the next obvious level: the nearest swing high (or low) at least 1× the risk away, capped at 4×, or 3× when there's none (`PA_ORB_TARGET=fixed` uses 3× always). Out by 3:30.
 - Backtest, last 90 days, 12 symbols, before option costs:
   - first video's rules: 511 trades, 29% wins, +0.02R a trade, worst stretch −54.6R;

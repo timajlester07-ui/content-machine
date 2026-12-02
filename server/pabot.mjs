@@ -60,7 +60,8 @@ function cfg() {
       dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 12 * 60, flatAt: 15 * 60 + 30, rr: numEnv('PA_ORB_RR', 3), minR: 0.0004, maxR: 0.01,
       // From the owner's second video (Dec 2): only trade with the 200 EMA on the 5-minute chart,
       // and take profit at the next obvious level (a swing high/low at least 1R away, at most 4R).
-      ema: env('PA_ORB_EMA', '1') !== '0', emaLen: 200,
+      // 'calls' (owner, Dec 2): the filter only gates calls; puts trade on either side of the EMA.
+      ema: { 0: false, 1: true, both: true, calls: 'calls' }[env('PA_ORB_EMA', 'calls')] ?? 'calls', emaLen: 200,
       target: env('PA_ORB_TARGET', 'level'), minTargetR: 1, maxTargetR: 4,
     },
   };
@@ -311,8 +312,9 @@ export function orbSignal({ bars, date, price, rules }) {
     if (r / entry > rules.maxR) return { none: `stop too far (${((r / entry) * 100).toFixed(2)}%)`, range, done: true };
     // Trend filter: buys only above the 200 EMA, sells only below it.
     const upTo = bars.filter((x) => x.t <= b.t);
-    const ema = rules.ema ? emaOf(upTo, rules.emaLen || 200) : null;
-    if (rules.ema) {
+    const useEma = rules.ema === 'calls' ? side === 'call' : !!rules.ema;
+    const ema = useEma ? emaOf(upTo, rules.emaLen || 200) : null;
+    if (useEma) {
       if (ema == null) return { none: 'not enough 5-minute history for the 200 EMA', range, done: true };
       if (side === 'call' ? entry < ema : entry > ema) return { none: `${side === 'call' ? 'upside' : 'downside'} setup but price is ${side === 'call' ? 'below' : 'above'} the 200 EMA (${ema.toFixed(2)}): not with the trend`, range, done: true };
     }
