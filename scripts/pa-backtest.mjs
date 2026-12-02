@@ -95,7 +95,7 @@ const now = Date.now();
 console.log(`Backtesting ${C.symbols.join(', ')} over the last ${DAYS} days (SIP prices, ending 20 minutes ago)...`);
 const rawDay = await bars('1Day', now - (DAYS + 400) * 864e5);
 const raw15 = await bars('15Min', now - (DAYS + 80) * 864e5);
-const raw5 = await bars('5Min', now - Math.min(DAYS, 90) * 864e5, C.all);
+const raw5 = await bars('5Min', now - (Math.min(DAYS, 90) + 5) * 864e5, C.all); // a few extra days for the 200 EMA
 const from = now - DAYS * 864e5;
 const swingTrades = [];
 const dayTrades = [];
@@ -159,28 +159,35 @@ for (const sym of C.symbols) {
 }
 
 // Opening range: decide at the end of every 5-minute candle, one trade per symbol per day.
-const orbTrades = [];
-for (const sym of C.orb.symbols) {
-  const m5 = sessionBars(raw5[sym], 5);
-  const usedDays = new Set();
-  for (let i = 0; i < m5.length; i++) {
-    const b5 = m5[i];
-    const T = b5.end;
-    if (T < from || usedDays.has(b5.date)) continue;
-    const todays = [];
-    for (let j = i; j >= 0 && m5[j].date === b5.date; j--) todays.unshift(m5[j]);
-    const sig = orbSignal({ bars: todays, date: b5.date, price: b5.c, rules: C.orb });
-    if (sig.none) {
-      if (sig.done) usedDays.add(b5.date);
-      continue;
+// Three versions: the first video's rules (3R, any direction), + the 200 EMA filter, + EMA and next-level target.
+const ORB_VERSIONS = [
+  ['1st video: 3R target, any direction', { ...C.orb, ema: false, target: 'fixed' }],
+  ['+ 200 EMA filter, 3R target', { ...C.orb, ema: true, target: 'fixed' }],
+  ['+ 200 EMA filter + next-level target (2nd video)', { ...C.orb, ema: true, target: 'level' }],
+];
+const orbRuns = ORB_VERSIONS.map(([name, rules]) => {
+  const trades = [];
+  for (const sym of C.orb.symbols) {
+    const m5 = sessionBars(raw5[sym], 5);
+    const usedDays = new Set();
+    for (let i = 0; i < m5.length; i++) {
+      const b5 = m5[i];
+      const T = b5.end;
+      if (T < from || usedDays.has(b5.date)) continue;
+      const sig = orbSignal({ bars: m5.slice(Math.max(0, i - 400), i + 1), date: b5.date, price: b5.c, rules });
+      if (sig.none) {
+        if (sig.done) usedDays.add(b5.date);
+        continue;
+      }
+      usedDays.add(b5.date);
+      const path = m5.filter((b) => b.t >= T && b.date === b5.date);
+      const res = follow(sig, path, (b) => b.m >= C.orb.flatAt - 5, Math.abs(sig.target - sig.entry) / sig.r);
+      if (res) trades.push({ sym, side: sig.side, t: T, ...res });
     }
-    usedDays.add(b5.date);
-    const path = m5.filter((b) => b.t >= T && b.date === b5.date);
-    const res = follow(sig, path, (b) => b.m >= C.orb.flatAt - 5, C.orb.rr);
-    if (res) orbTrades.push({ sym, side: sig.side, t: T, ...res });
   }
-}
+  return [name, trades];
+});
 
 summarize(`SWING (last ${DAYS} days)`, swingTrades);
 summarize(`DAY (last ${Math.min(DAYS, 90)} days)`, dayTrades);
-summarize(`OPENING RANGE on ${C.orb.symbols.join(', ')} (last ${Math.min(DAYS, 90)} days, target ${C.orb.rr}R)`, orbTrades);
+for (const [name, trades] of orbRuns) summarize(`OPENING RANGE · ${name} (${C.orb.symbols.length} symbols, last ${Math.min(DAYS, 90)} days)`, trades);

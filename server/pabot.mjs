@@ -58,6 +58,10 @@ function cfg() {
     orb: {
       symbols: env('PA_ORB_SYMBOLS', '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean), // empty = every symbol
       dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 12 * 60, flatAt: 15 * 60 + 30, rr: numEnv('PA_ORB_RR', 3), minR: 0.0004, maxR: 0.01,
+      // From the owner's second video (Dec 2): only trade with the 200 EMA on the 5-minute chart,
+      // and take profit at the next obvious level (a swing high/low at least 1R away, at most 4R).
+      ema: env('PA_ORB_EMA', '1') !== '0', emaLen: 200,
+      target: env('PA_ORB_TARGET', 'level'), minTargetR: 1, maxTargetR: 4,
     },
   };
 }
@@ -247,8 +251,30 @@ export function findSignal({ trendBars, zoneBars, entryBars, price, rules }) {
   return { side: want === 'demand' ? 'call' : 'put', zone: z, entry, stop, target, r, trend: tr.dir, why: `${tr.dir}trend, ${want} zone ${z.low.toFixed(2)}-${z.top.toFixed(2)} held and price closed back out of it` };
 }
 
+/** Exponential moving average of closes; null until there are `n` bars. */
+export function emaOf(bars, n) {
+  if (bars.length < n) return null;
+  const k = 2 / (n + 1);
+  let e = bars.slice(0, n).reduce((a, b) => a + b.c, 0) / n;
+  for (let i = n; i < bars.length; i++) e = bars[i].c * k + e * (1 - k);
+  return e;
+}
+
+/** The next obvious level past `entry` in the trade's direction: the nearest swing high (calls) or swing
+ * low (puts) on recent 5-minute bars that is at least minTargetR x risk away; capped at maxTargetR. */
+export function nextLevel(bars, side, entry, r, rules) {
+  const recent = bars.slice(-160); // about two sessions
+  const { highs, lows } = pivots(recent, 3);
+  const dayHi = Math.max(...recent.slice(-78).map((b) => b.h));
+  const dayLo = Math.min(...recent.slice(-78).map((b) => b.l));
+  const lv = side === 'call' ? [...highs.map((x) => x.price), dayHi].filter((x) => x >= entry + rules.minTargetR * r).sort((a, b) => a - b) : [...lows.map((x) => x.price), dayLo].filter((x) => x <= entry - rules.minTargetR * r).sort((a, b) => b - a);
+  if (!lv.length) return null;
+  const capped = side === 'call' ? Math.min(lv[0], entry + rules.maxTargetR * r) : Math.max(lv[0], entry - rules.maxTargetR * r);
+  return capped;
+}
+
 /**
- * Opening range breakout and retest, on today's finished 5-minute session bars.
+ * Opening range breakout and retest, on finished 5-minute session bars (several days, for the EMA).
  * Returns { side, entry, stop, target, r, range, why } on the bar that completes the retest, or { none }.
  */
 export function orbSignal({ bars, date, price, rules }) {
@@ -283,8 +309,23 @@ export function orbSignal({ bars, date, price, rules }) {
     if (side === 'call' ? entry <= stop : entry >= stop) return { none: 'price already past the stop', range, done: true };
     if (r / entry < rules.minR) return { none: `stop too close (${((r / entry) * 100).toFixed(3)}%)`, range, done: true };
     if (r / entry > rules.maxR) return { none: `stop too far (${((r / entry) * 100).toFixed(2)}%)`, range, done: true };
-    const target = side === 'call' ? entry + rules.rr * r : entry - rules.rr * r;
-    return { side, entry, stop, target, r, range, trend: side === 'call' ? 'up' : 'down', why: `opening range ${lo.toFixed(2)}-${hi.toFixed(2)} broke ${side === 'call' ? 'up' : 'down'}, price came back to ${edge.toFixed(2)} and held` };
+    // Trend filter: buys only above the 200 EMA, sells only below it.
+    const upTo = bars.filter((x) => x.t <= b.t);
+    const ema = rules.ema ? emaOf(upTo, rules.emaLen || 200) : null;
+    if (rules.ema) {
+      if (ema == null) return { none: 'not enough 5-minute history for the 200 EMA', range, done: true };
+      if (side === 'call' ? entry < ema : entry > ema) return { none: `${side === 'call' ? 'upside' : 'downside'} setup but price is ${side === 'call' ? 'below' : 'above'} the 200 EMA (${ema.toFixed(2)}): not with the trend`, range, done: true };
+    }
+    let target = side === 'call' ? entry + rules.rr * r : entry - rules.rr * r;
+    let tgtWhy = `${rules.rr}x the risk`;
+    if (rules.target === 'level') {
+      const lvl = nextLevel(upTo, side, entry, r, rules);
+      if (lvl != null) {
+        target = lvl;
+        tgtWhy = `next level ${lvl.toFixed(2)} (${(Math.abs(lvl - entry) / r).toFixed(1)}R)`;
+      } else tgtWhy = `no level found, ${rules.rr}x the risk`;
+    }
+    return { side, entry, stop, target, r, range, ema, trend: side === 'call' ? 'up' : 'down', why: `opening range ${lo.toFixed(2)}-${hi.toFixed(2)} broke ${side === 'call' ? 'up' : 'down'}, price came back to ${edge.toFixed(2)} and held${ema != null ? `, ${side === 'call' ? 'above' : 'below'} the 200 EMA` : ''}; target ${tgtWhy}` };
   }
   return { none: `broke ${side === 'call' ? 'above' : 'below'} the range: waiting for price to come back to ${edge.toFixed(2)} (no chasing)`, range };
 }
