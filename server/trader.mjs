@@ -10,6 +10,7 @@
 
 const DS = 'https://api.dexscreener.com';
 const RC = 'https://api.rugcheck.xyz';
+const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 const num = (v, d) => (process.env[v] != null && process.env[v] !== '' ? Number(process.env[v]) : d);
 
 export const RULES = {
@@ -20,7 +21,7 @@ export const RULES = {
   stopLoss: num('TRADER_STOP_LOSS', -0.2), // -20%
   maxHoldMin: num('TRADER_MAX_HOLD_MIN', 30), // time stop: sell no matter what (owner, Dec 1; was 120)
   fee: 0.01, // DEX + priority fees, each side
-  minLiquidity: num('TRADER_MIN_LIQUIDITY', 10000), // $ in the pool
+  minLiquidity: num('TRADER_MIN_LIQUIDITY', 50000), // $ in the pool (owner, Dec 2; was 10,000: pools under $50k lost $97 over 31 trades in run 2)
   maxAgeHours: num('TRADER_MAX_AGE_HOURS', 72), // only fresh coins
   minAgeMin: num('TRADER_MIN_AGE_MIN', 30), // but not brand-new: pools minutes old are where most rugs happen (owner, Dec 1)
   minVolume1h: num('TRADER_MIN_VOLUME_1H', 10000), // $ traded in the last hour
@@ -39,9 +40,9 @@ const AFTER_MIN = 120; // follow each sold coin this long after the sale
 // unknown; 'max' lets it through.
 export const VARIANTS = [
   { id: 'now', name: 'Current rules', desc: "The bot's rules, started fresh at the same time as the others.", rules: [] },
-  { id: 'A', name: 'A · Bigger pools', desc: 'Only pools with at least $50,000 of liquidity.', rules: [{ key: 'liq', op: 'min', value: 50000 }] },
+  { id: 'A', name: 'A · Even bigger pools', desc: 'Only pools with at least $100,000 of liquidity (the bot now needs $50,000).', rules: [{ key: 'liq', op: 'min', value: 100000 }] },
   { id: 'B', name: "B · Don't chase", desc: 'Skip coins already up more than 30% in the last 5 minutes.', rules: [{ key: 'chg5m', op: 'max', value: 0.3 }] },
-  { id: 'C', name: 'C · Let winners run', desc: 'No +40% take-profit. At +20% the stop moves to break-even, then trails 20% below the peak.', rules: [], exit: 'trail' },
+  { id: 'C', name: 'C · Old fixed exits', desc: 'The exits before Dec 2: take profit at +40%, stop at -20%. Checks that letting winners run keeps paying.', rules: [], exit: 'fixed' },
   { id: 'D', name: 'D · Fresh buying', desc: 'Buys must be at least 60% of trades in the last 5 minutes.', rules: [{ key: 'buyShare5m', op: 'min', value: 0.6 }] },
 ];
 
@@ -241,10 +242,11 @@ export function createTrader({ readJSON, writeJSON }) {
 
   const newBook = (def) => ({ id: def.id, def, startedAt: Date.now(), cash: RULES.startCash, open: [], closed: [], peak: RULES.startCash, maxDD: 0 });
   const freshVariants = () => VARIANTS.map((v) => newBook(v));
-  const freshLearn = () => ({ rules: [], exit: null, changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
+  const freshLearn = () => ({ rules: [], exit: env('TRADER_EXIT', 'trail') === 'fixed' ? null : 'trail', // owner approved letting winners run, Dec 2
+     changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(), ownerLiq50: Date.now(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -587,7 +589,7 @@ export function createTrader({ readJSON, writeJSON }) {
   }
   function afterReport() {
     const done = s.closed.filter((c) => c.after && c.after.done && c.exit > 0);
-    const tp = done.filter((c) => c.why === 'take profit');
+    const tp = done.filter((c) => c.pnl > 0); // winning exits: take-profits, or trailing/break-even stops in profit
     const sl = done.filter((c) => c.why === 'stop loss');
     return {
       tracking: s.closed.filter((c) => c.after && !c.after.done).length,
@@ -807,6 +809,12 @@ export function createTrader({ readJSON, writeJSON }) {
         s.ownerHold30 = Date.now();
         s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost.', tradesAt: s.stats.n, kind: 'owner' });
         think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120): every trade is sold after ${RULES.maxHoldMin} minutes no matter what.`);
+      }
+      if (!s.ownerLiq50) {
+        s.ownerLiq50 = Date.now();
+        s.variants = freshVariants(); // the bot's rules changed: restart the tests on the new rules
+        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the minimum pool to $${RULES.minLiquidity.toLocaleString('en-US')} (was $10,000)`, evidence: 'Run 2: pools under $50k lost $97.04 over 31 trades (9 wins); pools of $50k+ made $2.09 over 11 (5 wins); rule test A ($50k+) was the only profitable test (+$5.33). Rule tests restarted: $100k pools, the old fixed exits, don\'t chase, fresh buying.', tradesAt: s.stats.n, kind: 'owner' });
+        think(`New rule from you: only pools with $${RULES.minLiquidity.toLocaleString('en-US')}+ of liquidity. Exits now let winners run (you approved). Rule tests restarted on the new rules.`);
       }
       // Owner: 30 minutes only, no 60-minute comparison.
       if (s.variants.some((b) => b.id === 'H60')) {
