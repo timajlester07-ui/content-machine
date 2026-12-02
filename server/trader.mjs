@@ -19,7 +19,7 @@ export const RULES = {
   maxOpen: num('TRADER_MAX_OPEN', 3),
   takeProfit: num('TRADER_TAKE_PROFIT', 0.4), // +40%
   stopLoss: num('TRADER_STOP_LOSS', -0.2), // -20%
-  maxHoldMin: num('TRADER_MAX_HOLD_MIN', 30), // time stop: sell no matter what (owner, Dec 1; was 120)
+  maxHoldMin: num('TRADER_MAX_HOLD_MIN', 0), // time stop in minutes; 0 = none (owner removed it Dec 2; it was 30, before that 120)
   fee: 0.01, // DEX + priority fees, each side
   minLiquidity: num('TRADER_MIN_LIQUIDITY', 50000), // $ in the pool (owner, Dec 2; was 10,000: pools under $50k lost $97 over 31 trades in run 2)
   maxAgeHours: num('TRADER_MAX_AGE_HOURS', 72), // only fresh coins
@@ -60,7 +60,8 @@ const fmtStat = (key, v) => {
   return String(Math.round(v * 10) / 10);
 };
 export const ruleText = (r) => `${(STAT[r.key] || [r.key])[0]} ${r.op === 'min' ? 'at least' : 'at most'} ${fmtStat(r.key, r.value)}`;
-export const exitText = (e) => (e === 'trail' ? `no take-profit; break-even stop at +20%, then a 20% trailing stop; sell after ${RULES.maxHoldMin} min` : e && typeof e === 'object' ? `take profit at +${Math.round((e.tp ?? RULES.takeProfit) * 100)}%, stop at ${Math.round((e.sl ?? RULES.stopLoss) * 100)}%, sell after ${e.hold ?? RULES.maxHoldMin} min` : `take profit at +${Math.round(RULES.takeProfit * 100)}%, stop at ${Math.round(RULES.stopLoss * 100)}%, sell after ${RULES.maxHoldMin} min`);
+const holdText = (m) => (m > 0 ? `; sell after ${m} min` : '; no time limit');
+export const exitText = (e) => (e === 'trail' ? `no take-profit; break-even stop at +20%, then a 20% trailing stop${holdText(RULES.maxHoldMin)}` : e && typeof e === 'object' ? `take profit at +${Math.round((e.tp ?? RULES.takeProfit) * 100)}%, stop at ${Math.round((e.sl ?? RULES.stopLoss) * 100)}%${holdText(e.hold ?? RULES.maxHoldMin)}` : `take profit at +${Math.round(RULES.takeProfit * 100)}%, stop at ${Math.round(RULES.stopLoss * 100)}%${holdText(RULES.maxHoldMin)}`);
 
 /** First rule this coin breaks, as a reason, or null if it passes them all. */
 export function ruleBlocks(rules, f) {
@@ -105,12 +106,12 @@ export function exitFor(exit, p, ch, heldMin) {
     let stop = RULES.stopLoss;
     if (p.peakCh >= 0.2) stop = Math.max(0, (1 + p.peakCh) * 0.8 - 1);
     if (ch <= stop) return stop > RULES.stopLoss ? (stop === 0 ? 'break-even stop' : 'trailing stop') : 'stop loss';
-    return heldMin >= RULES.maxHoldMin ? `time stop (${RULES.maxHoldMin} min)` : null;
+    return RULES.maxHoldMin > 0 && heldMin >= RULES.maxHoldMin ? `time stop (${RULES.maxHoldMin} min)` : null;
   }
   const tp = exit && typeof exit === 'object' && exit.tp != null ? exit.tp : RULES.takeProfit;
   const sl = exit && typeof exit === 'object' && exit.sl != null ? exit.sl : RULES.stopLoss;
   const hold = exit && typeof exit === 'object' && exit.hold != null ? exit.hold : RULES.maxHoldMin;
-  return ch >= tp ? 'take profit' : ch <= sl ? 'stop loss' : heldMin >= hold ? `time stop (${hold} min)` : null;
+  return ch >= tp ? 'take profit' : ch <= sl ? 'stop loss' : hold > 0 && heldMin >= hold ? `time stop (${hold} min)` : null;
 }
 
 /* ======================================================================================
@@ -246,7 +247,7 @@ export function createTrader({ readJSON, writeJSON }) {
      changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(), ownerLiq50: Date.now(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(), ownerLiq50: Date.now(), ownerNoHold: Date.now(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -809,6 +810,11 @@ export function createTrader({ readJSON, writeJSON }) {
         s.ownerHold30 = Date.now();
         s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost.', tradesAt: s.stats.n, kind: 'owner' });
         think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120): every trade is sold after ${RULES.maxHoldMin} minutes no matter what.`);
+      }
+      if (!s.ownerNoHold && RULES.maxHoldMin <= 0) {
+        s.ownerNoHold = Date.now();
+        s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: 'Owner removed the time stop (was 30 minutes)', evidence: 'With the trailing stop letting winners run, a fixed time limit would cut them off. Trades now close only on the -20% stop, the break-even stop or the trailing stop.', tradesAt: s.stats.n, kind: 'owner' });
+        think('Time limit removed at your request: trades close only on the -20% stop, the break-even stop or the trailing stop.');
       }
       if (!s.ownerLiq50) {
         s.ownerLiq50 = Date.now();
