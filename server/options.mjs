@@ -27,8 +27,8 @@ function config() {
     maxOpen: numEnv('OPTIONS_MAX_OPEN', 4),
     dteMin: numEnv('OPTIONS_DTE_MIN', 30),
     dteMax: numEnv('OPTIONS_DTE_MAX', 45),
-    delta: numEnv('OPTIONS_SHORT_DELTA', 0.2),
-    deltaBand: 0.06, // accept 0.14-0.26 when 0.20 itself isn't listed
+    delta: numEnv('OPTIONS_SHORT_DELTA', 0.25), // owner, Dec 7 (was 0.20): at 0.20 the credit never reached 20% of the width in a calm market
+    deltaBand: 0.06, // accept 0.19-0.31 when 0.25 itself isn't listed
     width: numEnv('OPTIONS_WIDTH', 5),
     minCreditPct: numEnv('OPTIONS_MIN_CREDIT_PCT', 0.2),
     maxLegSpread: numEnv('OPTIONS_MAX_LEG_SPREAD', 0.5), // widest bid/ask allowed on a leg. The free 'indicative' feed

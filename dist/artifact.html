@@ -2062,7 +2062,7 @@ ALPACA_API_SECRET_KEY=your-paper-secret</pre></li>
   }
 
   function rulesCard(r) {
-    r = r || { symbols: ['SPY', 'QQQ'], qty: 1, maxOpen: 4, dteMin: 30, dteMax: 45, delta: 0.2, width: 5, minCreditPct: 0.2, takeProfit: 0.5, stopMult: 2, exitDte: 21, maxLegSpread: 0.5 };
+    r = r || { symbols: ['SPY', 'QQQ'], qty: 1, maxOpen: 4, dteMin: 30, dteMax: 45, delta: 0.25, width: 5, minCreditPct: 0.2, takeProfit: 0.5, stopMult: 2, exitDte: 21, maxLegSpread: 0.5 };
     const rows = [
       ['Trade', `Put credit spreads on ${r.symbols.join(', ')}`],
       ['Expiration', `${r.dteMin}–${r.dteMax} days out`],
@@ -3132,7 +3132,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       <article class="card s4"><header class="card-h"><h3>Kalshi paper account</h3><span class="pill">Paper</span></header>
         <p class="big num">${f.usd(srv.equity)}</p>
         <p class="fine num ${net >= 0 ? 'up' : 'down'}">${f.signed(net)} since ${new Date(srv.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${R.trades} trades, ${R.wins} won · ${f.usd(R.fees)} in Kalshi fees</p>
-        <p class="fine">Buys Yes or No only when the model's odds beat Kalshi's ask by ${Math.round(srv.rules.minEdge * 100)}¢+ after fees, between ${srv.rules.tradeFromLeft / 60} and ${srv.rules.tradeToLeft / 60} minutes left. $${srv.rules.size} a trade, one per round.${srv.lastError ? ` <span class="down">Feed problem: ${CM.esc(srv.lastError)}</span>` : ''}</p></article>
+        <p class="fine">${srv.rules.trading ? `Buys Yes or No only when the model's odds beat Kalshi's ask by ${Math.round(srv.rules.minEdge * 100)}¢+ after fees, between ${srv.rules.tradeFromLeft / 60} and ${srv.rules.tradeToLeft / 60} minutes left. $${srv.rules.size} a trade, one per round.` : '<b>Paper trading is off.</b> It lost the $250 account on its first afternoon, and Kalshi\'s odds proved more accurate than the model\'s. Recording and scoring continue.'}${srv.lastError ? ` <span class="down">Feed problem: ${CM.esc(srv.lastError)}</span>` : ''}</p></article>
       <article class="card s8"><header class="card-h"><h3>Accurate, or just agreeing with the market?</h3><span class="fine">${R.rounds} rounds scored at 10 minutes left</span></header>
         <div class="mini-row">
           <div class="mini"><span class="eyebrow">Model's error</span><b class="num">${R.brierModel == null ? '—' : R.brierModel.toFixed(3)}</b><span class="fine">Brier score, lower is better</span></div>

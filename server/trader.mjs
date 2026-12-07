@@ -27,6 +27,7 @@ export const RULES = {
   minVolume1h: num('TRADER_MIN_VOLUME_1H', 10000), // $ traded in the last hour
   followUpMin: 60, // re-check skipped coins after this long
   copycatHours: num('TRADER_COPYCAT_HOURS', 24), // skip a coin whose name another coin used this recently
+  cooldownHours: num('TRADER_COOLDOWN_HOURS', 24), // no re-buying a coin for this long after losing on it
 };
 
 const TICK_MS = 20_000; // finding and checking new coins
@@ -214,6 +215,7 @@ async function getJSON(url) {
 /** Best (deepest) Solana pair per token address. */
 async function pairsFor(addresses) {
   const out = new Map();
+  out.all = new Map(); // token -> every pair seen, so a position can stay on the pool it was bought in
   for (let i = 0; i < addresses.length; i += 30) {
     const batch = addresses.slice(i, i + 30);
     const pairs = (await getJSON(`${DS}/tokens/v1/solana/${batch.join(',')}`)) || [];
@@ -222,9 +224,26 @@ async function pairsFor(addresses) {
       if (!a || !batch.includes(a) || !p.priceUsd) continue;
       const cur = out.get(a);
       if (!cur || (p.liquidity?.usd || 0) > (cur.liquidity?.usd || 0)) out.set(a, p);
+      (out.all.get(a) || out.all.set(a, []).get(a)).push(p);
     }
   }
   return out;
+}
+/** The pair for an open position: the pool it was bought in when it's still listed, else the deepest. */
+const pairOf = (map, p) => (p.pair && map.all && (map.all.get(p.addr) || []).find((x) => x.pairAddress === p.pair)) || map.get(p.addr);
+
+/**
+ * A price that drops more than 60% from the last one in a single check is treated as suspect: it is
+ * acted on only if it is still there 20 seconds later. Wrong reads (a different pool, a glitch) sold
+ * ACR at -100% and EXEN at -89% in $900k+ pools; a real crash still gets sold, 20 seconds later.
+ */
+export function acceptPrice(p, next, now = Date.now()) {
+  if (!(p.price > 0) || next >= p.price * 0.4) {
+    p.suspectSince = 0;
+    return true;
+  }
+  if (!p.suspectSince) p.suspectSince = now;
+  return now - p.suspectSince >= 20_000;
 }
 
 const impact = (usd, liq) => (liq > 0 ? Math.min(0.5, usd / (liq / 2)) : 0.5);
@@ -247,7 +266,7 @@ export function createTrader({ readJSON, writeJSON }) {
      changes: [], proposals: [], alerts: [], tried: [], nextId: 1, lastRun: 0, said100: false });
   const fresh = () => ({
     v: 1, running: true, startedAt: Date.now(), start: RULES.startCash, cash: RULES.startCash,
-    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], ownerMinAge: Date.now(), ownerHold30: Date.now(), ownerLiq50: Date.now(), ownerNoHold: Date.now(),
+    open: [], closed: [], equity: [], thoughts: [], skipped: [], seen: [], names: {}, variants: freshVariants(), learn: freshLearn(), retry: {}, sources: {}, checkedAt: [], cooldown: {}, ownerMinAge: Date.now(), ownerHold30: Date.now(), ownerLiq50: Date.now(), ownerNoHold: Date.now(),
     stats: { n: 0, wins: 0, gw: 0, gl: 0, scanned: 0, passed: 0 }, peak: RULES.startCash, maxDD: 0,
   });
 
@@ -264,6 +283,7 @@ export function createTrader({ readJSON, writeJSON }) {
     const pnl = proceeds - p.size;
     s.cash += proceeds;
     s.stats.n++;
+    if (pnl <= 0) s.cooldown[p.addr] = Date.now() + RULES.cooldownHours * 3.6e6;
     if (pnl > 0) {
       s.stats.wins++;
       s.stats.gw += pnl;
@@ -286,7 +306,7 @@ export function createTrader({ readJSON, writeJSON }) {
     for (const book of s.variants) {
       const v = book.def;
       for (const p of book.open.slice()) {
-        const pair = map.get(p.addr);
+        const pair = pairOf(map, p);
         if (!pair || !(Number(pair.liquidity?.usd) > 0)) {
           p.missingSince = p.missingSince || Date.now();
           if (Date.now() - p.missingSince >= 60_000) {
@@ -296,6 +316,7 @@ export function createTrader({ readJSON, writeJSON }) {
           continue;
         }
         p.missingSince = 0;
+        if (!acceptPrice(p, Number(pair.priceUsd))) continue;
         p.price = Number(pair.priceUsd);
         p.liq = Number(pair.liquidity.usd);
         const value = p.qty * p.price;
@@ -321,7 +342,7 @@ export function createTrader({ readJSON, writeJSON }) {
     const keep = [];
     for (const p of snapshot) {
       if (!s.open.includes(p)) continue; // sold by hand while prices were loading
-      const pair = map.get(p.addr);
+      const pair = pairOf(map, p);
       if (!pair || !(Number(pair.liquidity?.usd) > 0)) {
         p.missingSince = p.missingSince || Date.now();
         if (Date.now() - p.missingSince >= 60_000) {
@@ -333,6 +354,15 @@ export function createTrader({ readJSON, writeJSON }) {
         continue;
       }
       p.missingSince = 0;
+      if (!acceptPrice(p, Number(pair.priceUsd))) {
+        if (p.suspectSince && !p.suspectNoted) {
+          p.suspectNoted = true;
+          think(`${p.sym}: price read ${(Number(pair.priceUsd) / p.price - 1) * 100 > -100 ? ((Number(pair.priceUsd) / p.price - 1) * 100).toFixed(0) : '-100'}% in one check. Waiting 20 seconds to confirm before acting.`);
+        }
+        keep.push(p);
+        continue;
+      }
+      p.suspectNoted = false;
       p.price = Number(pair.priceUsd);
       p.liq = Number(pair.liquidity.usd);
       // Judge exits on what selling now would actually return, after the fee and slippage,
@@ -419,7 +449,7 @@ export function createTrader({ readJSON, writeJSON }) {
   async function evaluate(addrs) {
     const map = await pairsFor(addrs);
     for (const addr of addrs) {
-      s.seen.push(addr);
+      if (!s.seen.includes(addr)) s.seen.push(addr); // re-checks used to fill this and let coins be rediscovered
       const pair = map.get(addr);
       if (!pair) {
         skip(null, addr, 'no trading pair yet', true);
@@ -435,6 +465,12 @@ export function createTrader({ readJSON, writeJSON }) {
         continue;
       }
       if (!owner || owner.addr !== addr) s.names[nm] = { addr, t: Date.now() };
+      // Lost on this coin recently? Don't buy it again for 24 hours (Warren, QI and PumpFrog were each
+      // bought 5-6 times in a row, losing almost every time).
+      if (s.cooldown[addr] > Date.now()) {
+        skip(pair, addr, `lost on ${sym} ${Math.max(1, Math.round((Date.now() - (s.cooldown[addr] - RULES.cooldownHours * 3.6e6)) / 3.6e6))}h ago: no re-buy for ${RULES.cooldownHours} hours`);
+        continue;
+      }
       const liq = Number(pair.liquidity?.usd) || 0;
       const ageH = pair.pairCreatedAt ? (Date.now() - pair.pairCreatedAt) / 3.6e6 : Infinity;
       const vol1h = Number(pair.volume?.h1) || 0;
@@ -475,7 +511,7 @@ export function createTrader({ readJSON, writeJSON }) {
         if (variantBlocks(v, feat) || book.open.length >= RULES.maxOpen || book.cash < RULES.size || book.open.some((p) => p.addr === addr)) continue;
         const c = RULES.fee + impact(RULES.size, liq);
         book.cash -= RULES.size;
-        book.open.push({ addr, sym, size: RULES.size, qty: (RULES.size * (1 - c)) / price0, entryRaw: price0, price: price0, liq, openedAt: Date.now() });
+        book.open.push({ addr, sym, pair: pair.pairAddress, size: RULES.size, qty: (RULES.size * (1 - c)) / price0, entryRaw: price0, price: price0, liq, openedAt: Date.now() });
       }
       if (s.open.length >= RULES.maxOpen) { think(`${sym} passed every check, but ${RULES.maxOpen} positions are already open.`); continue; }
       if (s.cash < RULES.size) { think(`${sym} passed, but cash is under ${usd(RULES.size)}.`); continue; }
@@ -485,7 +521,7 @@ export function createTrader({ readJSON, writeJSON }) {
       const cost = RULES.fee + impact(RULES.size, liq);
       const qty = (RULES.size * (1 - cost)) / price;
       s.cash -= RULES.size;
-      s.open.push({ addr, sym, name: pair.baseToken.name, url: pair.url, size: RULES.size, qty, entryRaw: price, price, liq, openedAt: Date.now(), rcScore: rc.score_normalised ?? rc.score ?? null, feat });
+      s.open.push({ addr, sym, pair: pair.pairAddress, name: pair.baseToken.name, url: pair.url, size: RULES.size, qty, entryRaw: price, price, liq, openedAt: Date.now(), rcScore: rc.score_normalised ?? rc.score ?? null, feat });
       think(`Bought ${usd(RULES.size)} of ${sym} at $${price.toPrecision(4)} (liquidity ${usd(liq)}, RugCheck score ${rc.score_normalised ?? rc.score ?? '—'}, ${(cost * 100).toFixed(1)}% fees and slippage).`);
     }
     if (s.seen.length > 3000) s.seen.splice(0, s.seen.length - 3000);
@@ -544,6 +580,7 @@ export function createTrader({ readJSON, writeJSON }) {
     try {
       if (Date.now() - lastScan >= SCAN_MS) await discover();
       for (const [k, v] of Object.entries(s.names)) if (Date.now() - v.t > 2 * RULES.copycatHours * 3.6e6) delete s.names[k];
+      for (const [k, v] of Object.entries(s.cooldown)) if (v < Date.now()) delete s.cooldown[k];
       queueRetries();
       while (s.checkedAt.length && s.checkedAt[0] < Date.now() - 3600e3) s.checkedAt.shift();
       if (queue.length) await evaluate(queue.splice(0, 10));
@@ -811,6 +848,13 @@ export function createTrader({ readJSON, writeJSON }) {
         s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: `Owner changed the time stop to ${RULES.maxHoldMin} minutes (was 120)`, evidence: 'In run 1, 8 of 9 winners hit +40% within 17 minutes and no trade ever reached 120 minutes; of the 3 trades held past 30 minutes, 2 lost.', tradesAt: s.stats.n, kind: 'owner' });
         think(`Time stop is now ${RULES.maxHoldMin} minutes (was 120): every trade is sold after ${RULES.maxHoldMin} minutes no matter what.`);
       }
+      if (!s.cooldown) {
+        s.cooldown = {};
+        // Seed from recent losses, and de-duplicate the seen list.
+        for (const c of s.closed) if (c.pnl <= 0 && Date.now() - c.t < RULES.cooldownHours * 3.6e6) s.cooldown[c.addr] = c.t + RULES.cooldownHours * 3.6e6;
+        s.seen = [...new Set(s.seen)];
+        think(`Fixed two bugs: (1) a coin I lost on can't be bought again for ${RULES.cooldownHours} hours (Warren, QI and PumpFrog were re-bought 5-6 times); (2) a price drop over 60% in one check is confirmed for 20 seconds before acting, and each position stays on the pool it was bought in (bad reads sold ACR at -100% and EXEN at -89%).`);
+      }
       if (!s.ownerNoHold && RULES.maxHoldMin <= 0) {
         s.ownerNoHold = Date.now();
         s.learn.changes.push({ id: s.learn.nextId++, t: Date.now(), date: new Date().toISOString().slice(0, 10), what: 'Owner removed the time stop (was 30 minutes)', evidence: 'With the trailing stop letting winners run, a fixed time limit would cut them off. Trades now close only on the -20% stop, the break-even stop or the trailing stop.', tradesAt: s.stats.n, kind: 'owner' });
@@ -853,7 +897,7 @@ export function createTrader({ readJSON, writeJSON }) {
       if (!p) return { error: 'That position is already closed.' };
       let pair;
       try {
-        pair = (await pairsFor([addr])).get(addr);
+        pair = pairOf(await pairsFor([addr]), p);
       } catch (e) {
         return { error: `Couldn't get a fresh price (${e.message}). Nothing was sold; try again.` };
       }
@@ -873,7 +917,7 @@ export function createTrader({ readJSON, writeJSON }) {
     },
     reset() {
       // Keep what protects the next run: the copycat name memory and the coins waiting for a re-check.
-      const keep = { names: s.names, retry: s.retry, runs: (s.runs || []).concat({ startedAt: s.startedAt, endedAt: Date.now(), start: s.start, end: equityNow(), trades: s.stats.n, wins: s.stats.wins }) };
+      const keep = { names: s.names, retry: s.retry, cooldown: s.cooldown || {}, runs: (s.runs || []).concat({ startedAt: s.startedAt, endedAt: Date.now(), start: s.start, end: equityNow(), trades: s.stats.n, wins: s.stats.wins }) };
       s = { ...fresh(), ...keep };
       queue.length = 0; // rule tests and learning restart with the record
       think(`Reset to $250 paper money. Previous run: ${keep.runs[keep.runs.length - 1].trades} trades, ended at ${usd(keep.runs[keep.runs.length - 1].end)}. Copycat memory kept.`);

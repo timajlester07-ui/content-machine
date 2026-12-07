@@ -19,6 +19,9 @@ const SERIES = 'KXBTC15M';
 const num = (k, d) => (process.env[k] != null && process.env[k] !== '' ? Number(process.env[k]) : d);
 
 export const BRULES = {
+  // Paper trading is off (owner, Dec 7): it lost the whole $250 on its first afternoon, and after 587
+  // rounds Kalshi's odds were more accurate than the model's. Recording and scoring continue.
+  trading: (process.env.BTC15_TRADE || '0') === '1',
   startCash: 250,
   size: num('BTC15_SIZE', 25), // $ per trade
   minEdge: num('BTC15_MIN_EDGE', 0.04), // model odds minus (ask + fee per contract)
@@ -205,7 +208,7 @@ export function createBtc15({ readJSON, writeJSON }) {
           if (s.rounds.length > 3000) s.rounds.shift();
         }
         // Paper trade: once per round, inside the trading window, only with enough edge.
-        if (!m.traded && !s.open.some((t) => t.ticker === m.ticker) && P != null && left <= BRULES.tradeFromLeft && left >= BRULES.tradeToLeft) {
+        if (BRULES.trading && !m.traded && !s.open.some((t) => t.ticker === m.ticker) && P != null && left <= BRULES.tradeFromLeft && left >= BRULES.tradeToLeft) {
           const d = decide(P, m.yesAsk, m.noAsk, s.cash);
           if (d) {
             m.traded = true;
@@ -256,6 +259,10 @@ export function createBtc15({ readJSON, writeJSON }) {
     async start() {
       s = (await readJSON('btc15.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      if (!BRULES.trading && !s.tradingOffNoted) {
+        s.tradingOffNoted = true;
+        think('Paper trading turned off: the model lost the $250 account and Kalshi\'s odds were more accurate over 587 rounds. Still recording every round and scoring the model against Kalshi.');
+      }
       if (!s.thoughts.length) think('Started: BTC every 2 seconds from Coinbase, Kraken and Bitstamp, and Kalshi\'s real prices for each 15-minute round. Paper trades only when the model beats Kalshi\'s price by 4c after fees.');
       setInterval(tick, 2000);
       tick();
