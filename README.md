@@ -165,6 +165,17 @@ The rules, chosen by the owner on Dec 1, 2026:
 - **Swing:** 30 trades in a year, +0.13R a trade, profit factor 1.24.
 - **Day:** 88 trades in 90 days, +0.05R a trade, profit factor 1.15. That's about break-even before option costs.
 
+## Forex bot
+
+The 7 major currency pairs (EUR/USD, USD/JPY, GBP/USD, AUD/USD, USD/CAD, USD/CHF, NZD/USD) on a free OANDA **practice** account: paper money, real prices. Open a practice account at oanda.com, generate a personal access token under Manage API Access, and set `OANDA_API_KEY` and `OANDA_ACCOUNT_ID` (looks like `101-001-1234567-001`). It refuses any URL but `api-fxpractice.oanda.com`.
+
+Two strategies, scored separately:
+
+- **Trend pullback** (1-hour): price and the 50 EMA on the same side of the 200 EMA; wait for a pullback to the 50 EMA and a candle that closes back in the trend's direction past the one before. Stop just past the pullback, target 2R.
+- **London breakout**: the Asian range (midnight to 7 AM London) on 15-minute candles; the first close outside it between 7 and 10 AM London. Stop at the other side of the range, target 1.5R, out at 4 PM London, one per pair a day. Skips ranges unusually narrow or wide for the pair.
+
+Each trade risks 1% of the account; stop and target are placed on OANDA's servers with the order. At most 4 open, one per pair, no new trades after a 3% down day, skips spreads over 20% of the stop distance. Backtest: `node --env-file=.env scripts/fx-backtest.mjs 365`.
+
 ## Options bot setup
 
 1. Make a free account at [alpaca.markets](https://alpaca.markets) and switch to the **Paper** account.

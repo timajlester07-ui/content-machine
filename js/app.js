@@ -13,6 +13,7 @@
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'options-bot', name: 'Options Bot', pos: [19.5, -27], color: '#b48cff', aliases: ['options', 'spreads', 'alpaca', 'stocks'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },
+    { id: 'fx-bot', name: 'Forex Bot', pos: [-25, -38], color: '#7ee787', aliases: ['forex', 'fx', 'forex bot', 'currency', 'currencies', 'oanda', 'eur/usd', 'london breakout'] },
     { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
 

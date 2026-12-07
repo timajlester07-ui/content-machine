@@ -17,6 +17,7 @@ import { createTrader } from './trader.mjs';
 import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
+import { createFxBot } from './fxbot.mjs';
 import { createBtc15 } from './btc15.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -75,6 +76,10 @@ await copyBot.start();
 // ---- Price Action Bot: calls and puts on chart structure, its own Alpaca paper account ----
 const paBot = createPaBot({ readJSON, writeJSON });
 await paBot.start();
+
+// ---- Forex Bot: the 7 major currency pairs on an OANDA practice account ----
+const fxBot = createFxBot({ readJSON, writeJSON });
+await fxBot.start();
 
 // ---- BTC 15-minute recorder: Kalshi's real prices, paper trades, accuracy vs the market ----
 const btc15 = createBtc15({ readJSON, writeJSON });
@@ -270,7 +275,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true, btc15: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true, fx: true, btc15: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -326,6 +331,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/pa/reset' && req.method === 'POST') {
       paBot.reset();
       return send(res, 200, paBot.state());
+    }
+    if (p === '/api/fx') return send(res, 200, fxBot.state());
+    if (p === '/api/fx/running' && req.method === 'POST') {
+      fxBot.setRunning(JSON.parse(await readBody(req)).running);
+      return send(res, 200, fxBot.state());
+    }
+    if (p === '/api/fx/reset' && req.method === 'POST') {
+      fxBot.reset();
+      return send(res, 200, fxBot.state());
     }
     if (p === '/api/options') return send(res, 200, optionsBot.state());
     if (p === '/api/options/running' && req.method === 'POST') {
@@ -424,6 +438,7 @@ server.listen(PORT, HOST, () => {
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   const o = optionsBot.state();
+  console.log(`  Forex bot: ${fxBot.state().configured ? 'trend pullbacks and London breakouts on an OANDA practice account' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
   console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });
