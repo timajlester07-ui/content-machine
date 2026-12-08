@@ -79,11 +79,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       ['Charts', '5, 15, 30 and 60-minute, each scored on its own'],
       ['Trend', 'calls only above the 200 EMA, puts only below it'],
       ['Levels', 'support and resistance from zigzag swings; price must be at support (calls) or resistance (puts)'],
-      ['Trigger', 'stochastic under 20 crossing up and MACD below zero crossing up (calls); over 80 crossing down and above zero crossing down (puts)'],
+      ['Trigger', 'stochastic under 20 crossing up (calls), over 80 crossing down (puts). No MACD (dropped Dec 8 after the backtests)'],
       ['Scoring', `call wins if price is higher at expiry, put if lower; checked at ${r.expiries.join(', ')} minutes`],
       ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
       ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
-      ['Rule tests', 'A: no S/R needed · B: no MACD · C: no stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size)'],
+      ['Rule tests', 'A: no S/R needed · B: MACD added back (the old rules) · C: MACD instead of stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size)'],
       ['Learning', st.history ? `starts from last year's backtest (${st.history.mine} of your signals); proposes a change only when it holds up in last year's history and in live signals` : 'proposes changes only when they hold up in both halves of the record'],
     ];
     return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
@@ -248,7 +248,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels['fx-bot'] = {
     eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
-    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance, stochastic and MACD. Scored at 2, 5, 15, 30 and 60-minute expiries.',
+    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';

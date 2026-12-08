@@ -5,8 +5,9 @@
 // tie. Signal price = close of the candle that triggered it; expiry price = close of the 1-minute
 // candle ending at expiry (2, 5, 15, 30 and 60 minutes).
 //
-// Rule sets: your rules; A no S/R needed; B no MACD; C no stochastic; D your rules + bigger chart
-// agrees; E your rules + rejection candle; F your rules + normal volatility. Baseline: "every candle,
+// Rule sets (since Dec 8 your rules have no MACD: 200 EMA trend + S/R level + stochastic): your rules;
+// A no S/R needed; B MACD added back (old rules); C MACD instead of stochastic; D your rules + bigger
+// chart agrees; E your rules + rejection candle; F your rules + normal volatility. Baseline: "every candle,
 // call above the 200 EMA, put below".
 //
 // Break-even at payout p is 1 / (1 + p): 80% -> 55.6%, 85% -> 54.1%, 90% -> 52.6%.
@@ -16,7 +17,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
-import { BINARY_RULES as R, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
+import { BINARY_RULES as R, PO_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
 
 const C = fxConfig();
 if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
@@ -26,10 +27,10 @@ if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
 const DAYS = Number(process.argv[2]) || 365;
 const CHARTS = [['5m', 'M5', 5, 'H1'], ['15m', 'M15', 15, 'H1'], ['30m', 'M30', 30, 'H1'], ['1h', 'H1', 60, 'H4']];
 const BOOKS = [
-  ['mine', 'Your rules'], ['noLevel', 'A · S/R not required'], ['noMacd', 'B · no MACD'], ['noStoch', 'C · no stochastic'],
+  ['mine', 'Your rules (no MACD)'], ['noLevel', 'A · S/R not required'], ['withMacd', 'B · MACD added back'], ['macdNotStoch', 'C · MACD instead of stochastic'],
   ['htf', 'D · + bigger chart agrees'], ['rejection', 'E · + rejection candle'], ['vol', 'F · + normal volatility'],
 ];
-const RULES = { mine: R, noLevel: { ...R, requireLevel: false }, noMacd: { ...R, useMacd: false }, noStoch: { ...R, useStoch: false } };
+const RULES = { mine: PO_RULES, noLevel: { ...PO_RULES, requireLevel: false }, withMacd: R, macdNotStoch: { ...R, useStoch: false } };
 const EXP = R.expiries;
 
 async function candles(pair, gran, mins, fromMs) {
@@ -174,5 +175,5 @@ for (const c of combos.slice(0, 10)) console.log(`  ${c.name}, ${c.ch}, ${c.e} m
 console.log('\nBreak-even: 55.6% at an 80% payout, 54.1% at 85%, 52.6% at 90%.');
 
 mkdirSync('data/review', { recursive: true });
-writeFileSync('data/review/po-seed.json', JSON.stringify({ v: 1, createdAt: now, days: DAYS, from, signals }));
+writeFileSync('data/review/po-seed.json', JSON.stringify({ v: 1, rulesV: 2, createdAt: now, days: DAYS, from, signals }));
 console.log(`Saved ${signals.length} signals to data/review/po-seed.json for the live bot's learning.`);

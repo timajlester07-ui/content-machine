@@ -26,6 +26,10 @@ export const SR_RULES = {
 // Calls and puts with a fixed expiry (owner, Dec 8): a call wins if price is higher at expiry, a put if
 // lower. No stop or target, so the stop-distance and room-to-target checks don't apply.
 export const BINARY_RULES = { ...SR_RULES, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
+// The PO Bot's live rules (owner, Dec 8, after the backtests): MACD dropped. Trend (200 EMA) + price at
+// zigzag support/resistance + stochastic turning from oversold/overbought. BINARY_RULES (with MACD)
+// stays as a rule test.
+export const PO_RULES = { ...BINARY_RULES, useMacd: false };
 
 /*
  * Extra checks (owner approved, Dec 8), each tested as its own rule set next to the owner's rules:
@@ -293,7 +297,12 @@ export function srSignal(bars, I, i, R = SR_RULES, price = null) {
   if (R.binary) {
     return {
       side: up ? 'call' : 'put', entry, trend, level: level.price, features: featuresAt(bars, I, i),
-      why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${Number(level.price.toPrecision(6))}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`,
+      why: [
+        `${up ? 'above' : 'below'} the 200 EMA`,
+        `at ${up ? 'support' : 'resistance'} ${Number(level.price.toPrecision(6))}`,
+        R.useStoch === false ? '' : `stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}`,
+        R.useMacd === false ? '' : `MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`,
+      ].filter(Boolean).join(', '),
     };
   }
   if (r < R.minRAtr * a) return { none: 'stop too close', trend };

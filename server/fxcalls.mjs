@@ -2,9 +2,9 @@
 // New York morning only, scored at 5/15/30/60-minute expiries. No orders are placed anywhere:
 // it reads OANDA practice prices, records each signal and checks the price at each expiry.
 //
-//   Rules:    server/fxsr.mjs (200 EMA trend, zigzag support/resistance, stochastic + MACD turning
-//             from oversold/overbought). Signals 8 AM - 2 PM New York, Monday-Friday, on the 5, 15,
-//             30 and 60-minute charts.
+//   Rules:    server/fxsr.mjs PO_RULES (200 EMA trend, price at zigzag support/resistance, stochastic
+//             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals 8 AM - 2 PM
+//             New York, Monday-Friday, on the 5, 15, 30 and 60-minute charts.
 //   Paper:    $100 a call or put at an 85% payout (FX_PAYOUT): a win pays $85, a loss costs $100,
 //             a tie returns the stake. Break-even is 54.1% wins.
 //   News:     the week's economic calendar (high impact). A signal is skipped if high-impact news for
@@ -16,7 +16,7 @@
 //             rules by itself.
 
 import { fxConfig } from './fxbot.mjs';
-import { BINARY_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
+import { BINARY_RULES, PO_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -27,10 +27,10 @@ export const CHARTS = [
   { id: '1h', gran: 'H1', mins: 60, htf: 'H4' },
 ];
 export const BOOKS = {
-  mine: { name: 'Your rules', rules: BINARY_RULES },
-  noLevel: { name: 'A · S/R not required', rules: { ...BINARY_RULES, requireLevel: false } },
-  noMacd: { name: 'B · Stochastic only (no MACD)', rules: { ...BINARY_RULES, useMacd: false } },
-  noStoch: { name: 'C · MACD only (no stochastic)', rules: { ...BINARY_RULES, useStoch: false } },
+  mine: { name: 'Your rules', rules: PO_RULES },
+  noLevel: { name: 'A · S/R not required', rules: { ...PO_RULES, requireLevel: false } },
+  withMacd: { name: 'B · MACD added back (old rules)', rules: BINARY_RULES },
+  macdNotStoch: { name: 'C · MACD instead of stochastic', rules: { ...BINARY_RULES, useStoch: false } },
   // Your rules plus one extra check (owner approved, Dec 8). These take a subset of your signals.
   htf: { name: 'D · + bigger chart agrees', check: 'htf' },
   rejection: { name: 'E · + rejection candle', check: 'rejection' },
@@ -55,6 +55,27 @@ export function callsConfig() {
 }
 
 /* ---------- pure helpers (exported for tests) ---------- */
+
+/**
+ * Records made before the MACD was dropped (rules v1) -> today's rule sets. The old "no MACD" test is
+ * exactly today's rules, the old rules are B, the old "no stochastic" test is C. Old A (no level, with
+ * MACD) has no match and is dropped; D/E/F are rebuilt from today's rules using each signal's checks.
+ */
+export function remapV1(list) {
+  const out = [];
+  const to = { mine: 'withMacd', noMacd: 'mine', noStoch: 'macdNotStoch' };
+  for (const x of list) {
+    if (!to[x.book]) continue;
+    const book = to[x.book];
+    const rec = { ...x, book, ...(x.id ? { id: x.id.replace(/^[^-]+/, book) } : {}) };
+    out.push(rec);
+    if (book !== 'mine' || !rec.checks) continue;
+    for (const [id, b] of Object.entries(BOOKS)) {
+      if (b.check && rec.checks[b.check]) out.push({ ...rec, book: id, ...(rec.id ? { id: rec.id.replace(/^[^-]+/, id) } : {}) });
+    }
+  }
+  return out;
+}
 export const currencies = (pair) => pair.split('_');
 
 /** High-impact events for either currency of the pair that sit too close to time t. */
@@ -219,7 +240,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   const lastEnd = {}; // pair|chart -> end of the last candle evaluated
   const triedAt = {};
 
-  const fresh = () => ({ v: 1, running: true, startedAt: Date.now(), signals: [], thoughts: [], news: { at: 0, events: [], error: '' }, proposals: [], seenProposals: {} });
+  const fresh = () => ({ v: 1, rulesV: 2, running: true, startedAt: Date.now(), signals: [], thoughts: [], news: { at: 0, events: [], error: '' }, proposals: [], seenProposals: {} });
   let dirty = false;
   const save = () => {
     dirty = false;
@@ -474,9 +495,18 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     async start() {
       s = (await readJSON('fxcalls.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      if ((s.rulesV || 1) < 2) {
+        // Owner dropped the MACD (Dec 8): carry the record over to the new rule sets.
+        const had = s.signals.length;
+        if (had) s.signals = remapV1(s.signals);
+        s.rulesV = 2;
+        if (had) think('Rules changed (your call): MACD dropped. Your rules are now 200 EMA trend + support/resistance + stochastic. The old rules (with MACD) keep running as rule test B. Earlier signals were moved to match.');
+        dirty = true;
+      }
       const sd = await readJSON('fxseed.json', null);
       if (sd && Array.isArray(sd.signals)) {
-        seed = sd.signals.filter((x) => BOOKS[x.book] && x.res).map((x) => ({ ...x, seed: true }));
+        const list = (sd.rulesV || 1) < 2 ? remapV1(sd.signals) : sd.signals;
+        seed = list.filter((x) => BOOKS[x.book] && x.res).map((x) => ({ ...x, seed: true }));
         seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
       }
       if (configured && practiceOnly) {
