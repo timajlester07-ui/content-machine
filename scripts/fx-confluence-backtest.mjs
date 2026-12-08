@@ -35,13 +35,13 @@ async function candles(pair, gran, mins, fromMs) {
   for (;;) {
     const q = new URLSearchParams({ granularity: gran, price: 'M', count: '5000', from: new Date(from).toISOString() });
     let j = null;
-    for (let tries = 0; tries < 4; tries++) {
+    for (let tries = 0; tries < 8; tries++) {
       const r = await fetch(`${C.base}/v3/instruments/${pair}/candles?${q}`, { headers: { authorization: `Bearer ${C.token}`, 'accept-datetime-format': 'RFC3339' } }).catch(() => null);
       if (r && r.ok) {
         j = await r.json();
         break;
       }
-      await new Promise((res) => setTimeout(res, 2000 * (tries + 1)));
+      await new Promise((res) => setTimeout(res, 5000 * (tries + 1)));
     }
     if (!j) throw new Error(`OANDA candles failed for ${pair} ${gran}`);
     const list = j.candles || [];
