@@ -165,7 +165,7 @@ The rules, chosen by the owner on Dec 1, 2026:
 - **Swing:** 30 trades in a year, +0.13R a trade, profit factor 1.24.
 - **Day:** 88 trades in 90 days, +0.05R a trade, profit factor 1.15. That's about break-even before option costs.
 
-## Forex bot (paper calls & puts)
+## PO Bot (paper forex calls & puts)
 
 Paper call and put signals on the 7 major pairs (EUR/USD, USD/JPY, GBP/USD, AUD/USD, USD/CAD, USD/CHF, NZD/USD), 8 AM-2 PM New York, Monday-Friday. Prices come from a free OANDA **practice** account (`OANDA_API_KEY`, `OANDA_ACCOUNT_ID`); no orders are placed anywhere. Rules (owner's design, `server/fxsr.mjs`): calls only above the 200 EMA and puts only below; price at a zigzag support (calls) or resistance (puts); stochastic under 20 crossing up and MACD below zero crossing up for calls, the mirror for puts. It runs on the 5, 15, 30 and 60-minute charts and scores each signal at 5, 15, 30 and 60-minute expiries: a call wins if price is higher at expiry. Paper $100 each at an 85% payout (`FX_PAYOUT`), so break-even is 54.1% wins.
 

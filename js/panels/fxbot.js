@@ -1,5 +1,5 @@
 /*
- * Forex calls & puts: paper call/put signals on the 7 major pairs, 8 AM-2 PM New York, scored at
+ * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 8 AM-2 PM New York, scored at
  * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
@@ -252,10 +252,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : 'waiting for 8 AM';
     },
     summary: () => {
-      if (!SERVER || !st) return 'The forex calls and puts tracker runs on the Jarvis server.';
-      if (!st.configured) return 'The forex tracker is not connected yet. It needs an OANDA practice token and account ID.';
+      if (!SERVER || !st) return 'The PO Bot runs on the Jarvis server.';
+      if (!st.configured) return 'The PO Bot is not connected yet. It needs an OANDA practice token and account ID.';
       const parts = st.rules.expiries.map((e) => `${e} minutes ${rate(st.grid.all[e])} of ${st.grid.all[e].n}`);
-      return `Forex calls and puts ${st.running ? 'is running' : 'is paused'}. Win rates by expiry: ${parts.join(', ')}. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%.${st.proposals && st.proposals.length ? ` ${st.proposals.length} proposal${st.proposals.length > 1 ? 's' : ''} waiting.` : ''}`;
+      return `PO Bot ${st.running ? 'is running' : 'is paused'}. Win rates by expiry: ${parts.join(', ')}. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%.${st.proposals && st.proposals.length ? ` ${st.proposals.length} proposal${st.proposals.length > 1 ? 's' : ''} waiting.` : ''}`;
     },
     mount(el) {
       root = el;
