@@ -25,7 +25,8 @@ export const SR_RULES = {
 };
 // Calls and puts with a fixed expiry (owner, Dec 8): a call wins if price is higher at expiry, a put if
 // lower. No stop or target, so the stop-distance and room-to-target checks don't apply.
-export const BINARY_RULES = { ...SR_RULES, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
+// Hours: 8 AM - 4 PM New York (owner extended the window from 2 PM to 4 PM on Dec 8).
+export const BINARY_RULES = { ...SR_RULES, endMin: 16 * 60, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
 // The PO Bot's live rules (owner, Dec 8, after the backtests): MACD dropped. Trend (200 EMA) + price at
 // zigzag support/resistance + stochastic turning from oversold/overbought. BINARY_RULES (with MACD)
 // stays as a rule test.

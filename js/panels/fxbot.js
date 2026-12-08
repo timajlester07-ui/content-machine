@@ -1,5 +1,5 @@
 /*
- * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 8 AM-2 PM New York, scored at
+ * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 8 AM-4 PM New York, scored at
  * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
@@ -46,6 +46,7 @@
   const esc = CM.esc;
   const nice = (p) => String(p || '').replace('_', '/');
   const px = (pair, x) => (x == null ? '—' : Number(x).toFixed(String(pair).includes('JPY') ? 3 : 5));
+  const clock = (m) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'PM' : 'AM'}`;
   const etTime = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
   const etDay = (t) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric' });
   const when = (t) => `${etDay(t)} ${etTime(t)}`;
@@ -133,7 +134,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     src.className = 'pill ' + (st.lastError ? 'is-warn' : 'is-on');
     const c = st.clock;
     const nowEt = `${Math.floor(c.minutes / 60) % 12 || 12}:${String(c.minutes % 60).padStart(2, '0')} ${c.minutes >= 720 ? 'PM' : 'AM'}`;
-    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? 'taking signals until 2 PM' : 'outside 8 AM–2 PM: no new signals'}. No real money.`;
+    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? `taking signals until ${clock(st.rules.endMin)}` : `outside ${clock(st.rules.startMin)}–${clock(st.rules.endMin)}: no new signals`}. No real money.`;
 
     $('fxState').textContent = st.running ? (c.open ? 'Watching' : 'Waiting') : 'Paused';
     $('fxState').className = 'pill ' + (st.running ? 'is-on' : '');
@@ -171,7 +172,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         .map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <span class="tag">${x.chart}</span>${x.skip ? ` <span class="tag down" title="${esc((x.news || []).join('; '))}">skipped: news</span>` : ''}${x.newsUnknown ? ' <span class="tag">news unknown</span>' : ''}
           <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
           <td class="r num">${px(x.pair, x.entry)}</td></tr>`)
-        .join('') || `<tr><td colspan="3" class="empty">Signals land here between 8 AM and 2 PM New York time, about 1–2 a day across all pairs and charts.</td></tr>`
+        .join('') || `<tr><td colspan="3" class="empty">Signals land here between ${clock(st.rules.startMin)} and ${clock(st.rules.endMin)} New York time, about 10 a day across all pairs and charts.</td></tr>`
     }</tbody>`;
 
     // Live win rate, with last year's (backtest) underneath in grey.
@@ -248,7 +249,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels['fx-bot'] = {
     eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
-    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
+    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–4 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';

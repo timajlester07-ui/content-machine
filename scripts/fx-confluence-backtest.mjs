@@ -1,7 +1,7 @@
 // Backtest the PO Bot with everything lining up at once (owner's request, Dec 8).
 //
 // Starts from the owner's rules (200 EMA trend, at support/resistance, stochastic and MACD crossing
-// within 3 candles, see server/fxsr.mjs) on the 5, 15, 30 and 60-minute charts, 8 AM - 2 PM New York,
+// within 3 candles, see server/fxsr.mjs) on the 5, 15, 30 and 60-minute charts, 8 AM - 4 PM New York,
 // then adds stricter "line up" requirements:
 //   G  all three extra checks at once: bigger chart agrees + rejection candle + normal volatility
 //   H  every chart's trend agrees: 5m, 15m, 30m, 1h and 4h all on the trade's side of their 200 EMA
@@ -61,7 +61,7 @@ const inWindow = (T) => {
 };
 const history = (mins) => from - mins * 300 * 60000 * 1.6 - 5 * 864e5;
 
-console.log(`PO Bot "everything lines up" backtest${NO_MACD ? ' WITHOUT THE MACD' : ''}: ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-2 PM New York...`);
+console.log(`PO Bot "everything lines up" backtest${NO_MACD ? ' WITHOUT THE MACD' : ''}: ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-4 PM New York...`);
 const signals = [];
 
 for (const pair of C.pairs) {

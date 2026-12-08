@@ -3,7 +3,7 @@
 // it reads OANDA practice prices, records each signal and checks the price at each expiry.
 //
 //   Rules:    server/fxsr.mjs PO_RULES (200 EMA trend, price at zigzag support/resistance, stochastic
-//             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals 8 AM - 2 PM
+//             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals 8 AM - 4 PM
 //             New York, Monday-Friday, on the 5, 15, 30 and 60-minute charts.
 //   Paper:    $100 a call or put at an 85% payout (FX_PAYOUT): a win pays $85, a loss costs $100,
 //             a tie returns the stake. Break-even is 54.1% wins.
@@ -510,7 +510,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
       }
       if (configured && practiceOnly) {
-        if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, 8 AM-2 PM New York, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
+        if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, 8 AM-4 PM New York, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
         timer = setInterval(tick, 20_000);
         tick();
       }
