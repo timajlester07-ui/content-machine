@@ -16,21 +16,25 @@
 //             rules by itself.
 
 import { fxConfig } from './fxbot.mjs';
-import { BINARY_RULES, indicators, srSignal, zoned } from './fxsr.mjs';
+import { BINARY_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
 export const CHARTS = [
-  { id: '5m', gran: 'M5', mins: 5 },
-  { id: '15m', gran: 'M15', mins: 15 },
-  { id: '30m', gran: 'M30', mins: 30 },
-  { id: '1h', gran: 'H1', mins: 60 },
+  { id: '5m', gran: 'M5', mins: 5, htf: 'H1' },
+  { id: '15m', gran: 'M15', mins: 15, htf: 'H1' },
+  { id: '30m', gran: 'M30', mins: 30, htf: 'H1' },
+  { id: '1h', gran: 'H1', mins: 60, htf: 'H4' },
 ];
 export const BOOKS = {
   mine: { name: 'Your rules', rules: BINARY_RULES },
   noLevel: { name: 'A · S/R not required', rules: { ...BINARY_RULES, requireLevel: false } },
   noMacd: { name: 'B · Stochastic only (no MACD)', rules: { ...BINARY_RULES, useMacd: false } },
   noStoch: { name: 'C · MACD only (no stochastic)', rules: { ...BINARY_RULES, useStoch: false } },
+  // Your rules plus one extra check (owner approved, Dec 8). These take a subset of your signals.
+  htf: { name: 'D · + bigger chart agrees', check: 'htf' },
+  rejection: { name: 'E · + rejection candle', check: 'rejection' },
+  vol: { name: 'F · + normal volatility', check: 'vol' },
 };
 export const EXPIRIES = BINARY_RULES.expiries;
 const TZ = BINARY_RULES.tz;
@@ -44,7 +48,9 @@ export function callsConfig() {
     breakEven: 1 / (1 + payout),
     newsBeforeMin: 30, // news that came out up to 30 minutes before the signal
     newsAfterMin: Math.max(...EXPIRIES), // news due before the longest expiry ends
-    learn: { minBook: 50, minLead: 0.05, minBucket: 30, badRate: 0.42, warnAfter: 100 },
+    // With last year's history loaded, a proposal must hold in the history AND in at least liveBook /
+    // liveBucket live signals; without history it must hold in both halves of the live record.
+    learn: { minBook: 50, minLead: 0.05, minBucket: 30, badRate: 0.42, warnAfter: 100, liveBook: 30, liveBucket: 20 },
   };
 }
 
@@ -78,11 +84,15 @@ export function score(list, e, cfg) {
   return { n: w + l, w, l, ties, rate: w + l ? w / (w + l) : null, pnl: w * cfg.payout * cfg.stake - l * cfg.stake };
 }
 
-const halves = (list) => {
+/** [first, second] for "holds up in both": history vs live when there is history, else the two halves of time. */
+export const halves = (list) => {
+  const hist = list.filter((x) => x.seed);
+  if (hist.length) return [hist, list.filter((x) => !x.seed)];
   const sorted = list.slice().sort((a, b) => a.t - b.t);
   const m = sorted.length >> 1;
   return [sorted.slice(0, m), sorted.slice(m)];
 };
+const liveOnly = (list) => list.filter((x) => !x.seed);
 
 const depthBucket = (s) => {
   const f = s.features || {};
@@ -105,7 +115,14 @@ export const BUCKETS = {
   },
   setup: depthBucket,
   trend: emaBucket,
-  medium: (s) => (s.mediumNews ? 'medium news nearby' : 'no medium news nearby'),
+  medium: (s) => (s.seed ? null : s.mediumNews ? 'medium news nearby' : 'no medium news nearby'),
+  htf: (s) => (s.features && s.features.htf != null ? (s.features.htf ? 'bigger chart agrees' : 'bigger chart disagrees') : null),
+  rejection: (s) => (s.features && s.features.rejection !== undefined ? (s.features.rejection ? `rejection candle (${s.features.rejection})` : 'no rejection candle') : null),
+  vol: (s) => {
+    const v = s.features && s.features.volRatio;
+    if (v == null) return null;
+    return v < 0.75 ? 'quiet market (under 0.75x usual)' : v > 1.75 ? 'fast market (over 1.75x usual)' : 'normal movement';
+  },
 };
 
 /** Win rate by bucket at expiry e. */
@@ -134,17 +151,22 @@ export function proposals(byBook, skipped, cfg) {
   const L = cfg.learn;
   const out = [];
   const mine = byBook.mine || [];
+  const seeded = Object.values(byBook).some((l) => l.some((x) => x.seed));
+  const where = seeded ? "in last year's history and in live signals" : 'in both halves of the record';
+  // Both parts must have results; with history, the live part needs enough signals of its own.
+  const both = (a, b, minLive) => a.n > 0 && b.n > 0 && (!seeded || b.n >= minLive);
   for (const e of EXPIRIES) {
     const base = score(mine, e, cfg);
     const [m1, m2] = halves(mine).map((h) => score(h, e, cfg));
     // A variation beats the owner's rules
     for (const [id, list] of Object.entries(byBook)) {
-      if (id === 'mine') continue;
+      if (id === 'mine' || !BOOKS[id]) continue;
       const v = score(list, e, cfg);
       if (v.n < L.minBook || base.n < L.minBook) continue;
       const [v1, v2] = halves(list).map((h) => score(h, e, cfg));
+      if (!both(v1, v2, L.liveBook) || !both(m1, m2, L.liveBook)) continue;
       if (v1.rate - m1.rate >= L.minLead && v2.rate - m2.rate >= L.minLead && v.rate > cfg.breakEven) {
-        out.push({ id: `book:${id}:${e}`, kind: 'variation', text: `${BOOKS[id].name} wins ${(v.rate * 100).toFixed(1)}% at ${e}-minute expiries vs ${(base.rate * 100).toFixed(1)}% for your rules (${v.n} vs ${base.n} signals), ahead in both halves of the record. Switch to it?` });
+        out.push({ id: `book:${id}:${e}`, kind: 'variation', text: `${BOOKS[id].name} wins ${(v.rate * 100).toFixed(1)}% at ${e}-minute expiries vs ${(base.rate * 100).toFixed(1)}% for your rules (${v.n} vs ${base.n} signals), ahead ${where}. Switch to it?` });
       }
     }
     // A bucket that keeps losing under the owner's rules
@@ -159,20 +181,21 @@ export function proposals(byBook, skipped, cfg) {
         const g = score(arr, e, cfg);
         if (g.n < L.minBucket) continue;
         const [g1, g2] = halves(arr).map((h) => score(h, e, cfg));
+        if (!both(g1, g2, L.liveBucket)) continue;
         const rest = score(mine.filter((s) => f(s) !== key), e, cfg);
         if (g1.rate <= L.badRate && g2.rate <= L.badRate && rest.rate != null && rest.rate > g.rate + 0.05) {
-          out.push({ id: `skip:${k}:${key}:${e}`, kind: 'skip', text: `${key}: ${(g.rate * 100).toFixed(1)}% wins at ${e}-minute expiries over ${g.n} signals (under ${L.badRate * 100}% in both halves), vs ${(rest.rate * 100).toFixed(1)}% for everything else. Stop taking these?` });
+          out.push({ id: `skip:${k}:${key}:${e}`, kind: 'skip', text: `${key}: ${(g.rate * 100).toFixed(1)}% wins at ${e}-minute expiries over ${g.n} signals (under ${L.badRate * 100}% ${where}), vs ${(rest.rate * 100).toFixed(1)}% for everything else. Stop taking these?` });
         }
       }
     }
-    // Is skipping news helping?
+    // Live only from here: the history has no news record.
+    const live = score(liveOnly(mine), e, cfg);
     const sk = score(skipped, e, cfg);
-    if (sk.n >= L.minBucket && base.n >= L.minBook && sk.rate >= base.rate + 0.05) {
-      out.push({ id: `news:${e}`, kind: 'news', text: `Signals skipped for news won ${(sk.rate * 100).toFixed(1)}% at ${e}-minute expiries (${sk.n}) vs ${(base.rate * 100).toFixed(1)}% for the ones taken. The news skip isn't helping at this expiry.` });
+    if (sk.n >= L.minBucket && live.n >= L.minBook && sk.rate >= live.rate + 0.05) {
+      out.push({ id: `news:${e}`, kind: 'news', text: `Signals skipped for news won ${(sk.rate * 100).toFixed(1)}% at ${e}-minute expiries (${sk.n}) vs ${(live.rate * 100).toFixed(1)}% for the ones taken. The news skip isn't helping at this expiry.` });
     }
-    // Warning: below break-even after enough signals
-    if (base.n >= L.warnAfter && base.rate < cfg.breakEven) {
-      out.push({ id: `warn:${e}:${Math.floor(base.n / 50)}`, kind: 'warn', text: `After ${base.n} signals, your rules win ${(base.rate * 100).toFixed(1)}% at ${e}-minute expiries, under the ${(cfg.breakEven * 100).toFixed(1)}% needed to break even at a ${Math.round(cfg.payout * 100)}% payout.` });
+    if (live.n >= L.warnAfter && live.rate < cfg.breakEven) {
+      out.push({ id: `warn:${e}:${Math.floor(live.n / 50)}`, kind: 'warn', text: `After ${live.n} live signals, your rules win ${(live.rate * 100).toFixed(1)}% at ${e}-minute expiries, under the ${(cfg.breakEven * 100).toFixed(1)}% needed to break even at a ${Math.round(cfg.payout * 100)}% payout.` });
     }
   }
   return out;
@@ -188,6 +211,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   const configured = !!(C.token && C.account);
   const practiceOnly = /fxpractice\.oanda\.com/.test(C.base);
   let s = null;
+  let seed = []; // last year's backtest signals (fxseed.json), read-only, used for learning
+  let seedInfo = null;
   let busy = false;
   let lastError = '';
   let timer = null;
@@ -266,6 +291,18 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     return z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= BINARY_RULES.startMin && z.minutes < BINARY_RULES.endMin;
   };
 
+  const htfCache = {};
+  async function htfTrend(pair, gran, T) {
+    const mins = gran === 'H4' ? 240 : 60;
+    const key = `${pair}|${gran}`;
+    let c = htfCache[key];
+    if (!c || Date.now() - c.at > 5 * 60000) {
+      const bars = await candles(pair, gran, mins, 400);
+      c = htfCache[key] = { at: Date.now(), bars, e200: ema(bars.map((b) => b.c), BINARY_RULES.emaLen) };
+    }
+    return trendAt(c.bars, c.e200, T);
+  }
+
   async function scanChart(ch, now, px) {
     const ms = ch.mins * 60000;
     const due = Math.floor(now / ms) * ms; // the candle ending here should be finished
@@ -285,9 +322,21 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (!inWindow(last.end)) continue; // same window as the backtest: candles ending 8:00 to 1:59
       const i = bars.length - 1;
       const ind = indicators(bars, BINARY_RULES); // the variations share the indicators
+      let htf; // the bigger chart's trend, fetched only when something fires
+      const made = {};
       for (const [id, book] of Object.entries(BOOKS)) {
-        const sig = srSignal(bars, ind, i, book.rules, null);
-        if (sig.none) continue;
+        let sig;
+        if (book.check) {
+          // D/E/F: your rules' signal, only when its extra check passed
+          if (!made.mine || !made.mine.checks || !made.mine.checks[book.check]) continue;
+          sig = made.mine;
+        } else {
+          sig = srSignal(bars, ind, i, book.rules, null);
+          if (sig.none) continue;
+          if (htf === undefined) htf = await htfTrend(pair, ch.htf, last.end).catch(() => null);
+          enrich(sig, bars, ind, i, htf, BINARY_RULES);
+        }
+        made[id] = sig;
         if (s.signals.some((x) => x.book === id && x.pair === pair && x.chart === ch.id && x.barT === last.end)) continue;
         const p = px[pair];
         if (!p || !p.tradeable) continue;
@@ -295,7 +344,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         const medium = newsNear(s.news.events, pair, now, cfg, 'Medium');
         const rec = {
           id: `${id}-${pair}-${ch.id}-${last.end}`, book: id, pair, chart: ch.id, side: sig.side, barT: last.end, t: now, entry: p.mid,
-          why: sig.why, features: sig.features, level: sig.level,
+          why: sig.why, features: sig.features, checks: sig.checks, level: sig.level,
           news: near.length ? near.map((e) => `${e.cur} ${e.title} at ${new Date(e.t).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })}`) : null,
           newsUnknown: !s.news.events.length || undefined,
           mediumNews: medium.length > 0 || undefined,
@@ -342,7 +391,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
 
   function learn() {
     const byBook = {};
-    for (const id of Object.keys(BOOKS)) byBook[id] = s.signals.filter((x) => x.book === id && !x.skip);
+    for (const id of Object.keys(BOOKS)) byBook[id] = [...seed.filter((x) => x.book === id), ...s.signals.filter((x) => x.book === id && !x.skip)];
     const skipped = s.signals.filter((x) => x.book === 'mine' && x.skip);
     const list = proposals(byBook, skipped, cfg);
     for (const p of list) {
@@ -396,8 +445,13 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     }
     const books = Object.entries(BOOKS).map(([id, b]) => {
       const l = s.signals.filter((x) => x.book === id && !x.skip);
-      return { id, name: b.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])) };
+      const h = seed.filter((x) => x.book === id);
+      return {
+        id, name: b.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])),
+        hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])),
+      };
     });
+    const learnList = [...seed.filter((x) => x.book === 'mine'), ...taken];
     const z = zoned(now, TZ);
     const today = s.news.events.filter((e) => e.impact === 'High' && C.pairs.some((p) => currencies(p).includes(e.cur)) && e.t > now - 3600e3 && e.t < now + 36 * 3600e3);
     return {
@@ -405,7 +459,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       clock: { minutes: z.minutes, weekday: z.weekday, open: inWindow(now) },
       paper: { stake: cfg.stake, payout: cfg.payout, breakEven: cfg.breakEven },
       grid, skipped: Object.fromEntries(EXPIRIES.map((e) => [e, score(skipped, e, cfg)])), books,
-      learn: Object.fromEntries(EXPIRIES.map((e) => [e, breakdown(taken, e, cfg)])),
+      learn: Object.fromEntries(EXPIRIES.map((e) => [e, breakdown(learnList, e, cfg)])),
+      history: seedInfo,
       proposals: s.proposals,
       news: { at: s.news.at, error: s.news.error, upcoming: today.slice(0, 20) },
       recent: mine.slice(-40).reverse(),
@@ -419,6 +474,11 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     async start() {
       s = (await readJSON('fxcalls.json', null)) || fresh();
       if (s.v !== 1) s = fresh();
+      const sd = await readJSON('fxseed.json', null);
+      if (sd && Array.isArray(sd.signals)) {
+        seed = sd.signals.filter((x) => BOOKS[x.book] && x.res).map((x) => ({ ...x, seed: true }));
+        seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
+      }
       if (configured && practiceOnly) {
         if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, 8 AM-2 PM New York, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
         timer = setInterval(tick, 20_000);

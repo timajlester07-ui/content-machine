@@ -83,7 +83,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       ['Scoring', `call wins if price is higher at expiry, put if lower; checked at ${r.expiries.join(', ')} minutes`],
       ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
       ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
-      ['Learning', 'tests three variations next to your rules and proposes changes only when they hold up in both halves of the record'],
+      ['Rule tests', 'A: no S/R needed · B: no MACD · C: no stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size)'],
+      ['Learning', st.history ? `starts from last year's backtest (${st.history.mine} of your signals); proposes a change only when it holds up in last year's history and in live signals` : 'proposes changes only when they hold up in both halves of the record'],
     ];
     return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`)
@@ -173,8 +174,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         .join('') || `<tr><td colspan="3" class="empty">Signals land here between 8 AM and 2 PM New York time, about 1–2 a day across all pairs and charts.</td></tr>`
     }</tbody>`;
 
-    $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e} min</th>`).join('')}</tr></thead><tbody>${st.books
-      .map((b) => `<tr><td>${b.id === 'mine' ? '<b>' + esc(b.name) + '</b>' : esc(b.name)} <small class="fine">${b.n}</small></td>${st.rules.expiries.map((e) => `<td class="r num ${cls(b.byExp[e])}">${rate(b.byExp[e])}</td>`).join('')}</tr>`)
+    // Live win rate, with last year's (backtest) underneath in grey.
+    $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>${st.books
+      .map((b) => `<tr><td>${b.id === 'mine' ? '<b>' + esc(b.name) + '</b>' : esc(b.name)}<br><small class="fine">${b.n} live${b.hist ? ` · ${b.hist} last year` : ''}</small></td>${st.rules.expiries
+        .map((e) => `<td class="r num"><span class="${cls(b.byExp[e])}">${rate(b.byExp[e])}</span>${b.hist ? `<br><small class="fine ${cls(b.histByExp[e])}">${rate(b.histByExp[e])}</small>` : ''}</td>`)
+        .join('')}</tr>`)
       .join('')}<tr><td>Your rules, skipped for news</td>${st.rules.expiries.map((e) => `<td class="r num">${rate(st.skipped[e])} <small class="fine">${st.skipped[e].n}</small></td>`).join('')}</tr></tbody>`;
 
     const L = st.learn[exp];
@@ -183,9 +187,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }</div>`;
     $('fxLearn').innerHTML = [
       group('By chart', L.chart), group('By pair', L.pair), group('By hour (New York)', L.hour), group('Calls vs puts', L.side),
-      group('How oversold / overbought', L.setup), group('Distance from the 200 EMA', L.trend), group('Medium news nearby', L.medium),
+      group('How oversold / overbought', L.setup), group('Distance from the 200 EMA', L.trend), group('Bigger chart trend', L.htf),
+      group('Rejection candle', L.rejection), group('Market speed', L.vol), group('Medium news nearby (live only)', L.medium),
     ].join('');
-    $('fxLearnExp').textContent = `${exp}-minute expiries, your rules, signals taken`;
+    $('fxLearnExp').textContent = `${exp}-minute expiries, your rules${st.history ? ` · last year (${st.history.mine} signals) + live` : ', live'}`;
 
     $('fxThoughts').innerHTML = st.thoughts
       .slice(-14)
@@ -203,7 +208,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <header class="card-h"><h3>Paper calls &amp; puts</h3><span class="pills"><span class="pill" id="fxState"></span><span class="pill">Paper</span></span></header>
           <p class="big num" id="fxPnl"></p>
           <p class="fine num" id="fxPnlNote"></p>
-          <div class="row">${[5, 15, 30, 60].map((e) => `<button class="btn" data-exp="${e}" type="button">${e} min</button>`).join('')}</div>
+          <div class="row">${st.rules.expiries.map((e) => `<button class="btn" data-exp="${e}" type="button">${e} min</button>`).join('')}</div>
           <div class="row">
             <button class="btn primary" id="fxToggle" type="button"></button>
             <button class="btn" id="fxReset" type="button">Reset record</button>
@@ -217,7 +222,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
         <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
         <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
-        <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">same signals, one part changed</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
+        <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">live · last year in grey</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
         <div class="s12" id="fxRules"></div>
       </div>`;
@@ -243,7 +248,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels['fx-bot'] = {
     eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
-    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance, stochastic and MACD. Scored at 5, 15, 30 and 60-minute expiries.',
+    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance, stochastic and MACD. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';
