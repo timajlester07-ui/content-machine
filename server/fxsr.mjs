@@ -25,7 +25,69 @@ export const SR_RULES = {
 };
 // Calls and puts with a fixed expiry (owner, Dec 8): a call wins if price is higher at expiry, a put if
 // lower. No stop or target, so the stop-distance and room-to-target checks don't apply.
-export const BINARY_RULES = { ...SR_RULES, binary: true, expiries: [5, 15, 30, 60] };
+export const BINARY_RULES = { ...SR_RULES, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
+
+/*
+ * Extra checks (owner approved, Dec 8), each tested as its own rule set next to the owner's rules:
+ *   htf:       the bigger chart agrees: 1-hour chart above/below its 200 EMA for 5, 15 and 30-minute
+ *              signals; the 4-hour chart for 1-hour signals.
+ *   rejection: one of the last 3 candles shows rejection at the level: a long wick (half the candle or
+ *              more) through the level with the close back in the trade's half, or an engulfing candle.
+ *   vol:       the pair is moving normally: average candle size between 0.75x and 1.75x its usual
+ *              (median of the last 500 candles).
+ */
+export function rejectionAt(bars, i, side) {
+  for (let j = Math.max(1, i - 2); j <= i; j++) {
+    const b = bars[j];
+    const p = bars[j - 1];
+    const range = b.h - b.l;
+    if (!(range > 0)) continue;
+    if (side === 'call') {
+      if (Math.min(b.o, b.c) - b.l >= 0.5 * range && b.c >= b.l + 0.5 * range) return 'long lower wick';
+      if (b.c > b.o && p.c < p.o && b.c >= p.o && b.o <= p.c) return 'bullish engulfing';
+    } else {
+      if (b.h - Math.max(b.o, b.c) >= 0.5 * range && b.c <= b.h - 0.5 * range) return 'long upper wick';
+      if (b.c < b.o && p.c > p.o && b.c <= p.o && b.o >= p.c) return 'bearish engulfing';
+    }
+  }
+  return null;
+}
+
+export function volRatio(I, i, n = 500) {
+  const xs = [];
+  for (let j = Math.max(0, i - n + 1); j <= i; j++) if (I.atr[j] != null) xs.push(I.atr[j]);
+  if (xs.length < 50 || I.atr[i] == null) return null;
+  xs.sort((a, b) => a - b);
+  const med = xs[xs.length >> 1];
+  return med > 0 ? Math.round((I.atr[i] / med) * 100) / 100 : null;
+}
+
+/** Adds the extra checks to a call/put signal. `htf` is the bigger chart's trend: 'up', 'down' or null. */
+export function enrich(sig, bars, I, i, htf, R = BINARY_RULES) {
+  const rej = rejectionAt(bars, i, sig.side);
+  const vr = volRatio(I, i, R.volLookback);
+  sig.checks = {
+    htf: htf == null ? null : htf === (sig.side === 'call' ? 'up' : 'down'),
+    rejection: !!rej,
+    vol: vr == null ? null : vr >= R.volLow && vr <= R.volHigh,
+  };
+  sig.features = { ...(sig.features || {}), htf: sig.checks.htf, rejection: rej, volRatio: vr };
+  return sig;
+}
+
+/** Trend of a finished bigger-chart candle series at time T: 'up' if its last close is above the 200 EMA. */
+export function trendAt(bars, e200, T) {
+  let lo = 0;
+  let hi = bars.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (bars[m].end <= T) lo = m + 1;
+    else hi = m;
+  }
+  const i = lo - 1;
+  if (i < 0 || e200[i] == null) return null;
+  return bars[i].c > e200[i] ? 'up' : 'down';
+}
 
 /* ---------- clock ---------- */
 const fmtCache = new Map();

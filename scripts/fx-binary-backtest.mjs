@@ -1,22 +1,22 @@
-// Backtest the morning call/put signals (owner's rules, Dec 8) on OANDA's past prices.
+// Backtest the PO Bot's call/put signals (owner's rules, Dec 8) and every rule test on OANDA's past prices.
 //
-// Rules: server/fxsr.mjs (200 EMA trend, zigzag support/resistance, stochastic + MACD oversold or
-// overbought and turning). Signals only between 8 AM and 2 PM New York time, Monday-Friday.
-// A call wins if the price is higher at expiry than at the signal, a put if lower; equal is a push.
-// The signal price is the close of the candle that triggered it (mid price); the expiry price is the
-// close of the 5-minute candle ending at expiry. It runs the same rules on 5, 15, 30 and 60-minute
-// charts and scores 5, 15, 30 and 60-minute expiries for each.
+// Rules: server/fxsr.mjs. Signals 8 AM - 2 PM New York, Monday-Friday, on the 5, 15, 30 and 60-minute
+// charts. A call wins if the price is higher at expiry than at the signal, a put if lower; equal is a
+// tie. Signal price = close of the candle that triggered it; expiry price = close of the 1-minute
+// candle ending at expiry (2, 5, 15, 30 and 60 minutes).
 //
-// Baseline: "every candle in the window, call above the 200 EMA, put below". If the signals don't
-// beat that, the stochastic/MACD/S/R part isn't adding anything.
+// Rule sets: your rules; A no S/R needed; B no MACD; C no stochastic; D your rules + bigger chart
+// agrees; E your rules + rejection candle; F your rules + normal volatility. Baseline: "every candle,
+// call above the 200 EMA, put below".
 //
-// Break-even win rate at payout p (profit per $1 on a win, losing $1 on a loss) is 1 / (1 + p):
-// 80% payout -> 55.6%, 85% -> 54.1%, 90% -> 52.6%.
+// Break-even at payout p is 1 / (1 + p): 80% -> 55.6%, 85% -> 54.1%, 90% -> 52.6%.
+// It also saves every signal to data/review/po-seed.json, so the live bot's learning starts with history.
 //
 // Run: node --env-file=.env scripts/fx-binary-backtest.mjs [days=365]
 
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
-import { BINARY_RULES as R, indicators, srSignal, zoned } from '../server/fxsr.mjs';
+import { BINARY_RULES as R, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
 
 const C = fxConfig();
 if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
@@ -24,16 +24,29 @@ if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
   process.exit(1);
 }
 const DAYS = Number(process.argv[2]) || 365;
-const CHARTS = [['5-minute', 'M5', 5], ['15-minute', 'M15', 15], ['30-minute', 'M30', 30], ['1-hour', 'H1', 60]];
+const CHARTS = [['5m', 'M5', 5, 'H1'], ['15m', 'M15', 15, 'H1'], ['30m', 'M30', 30, 'H1'], ['1h', 'H1', 60, 'H4']];
+const BOOKS = [
+  ['mine', 'Your rules'], ['noLevel', 'A · S/R not required'], ['noMacd', 'B · no MACD'], ['noStoch', 'C · no stochastic'],
+  ['htf', 'D · + bigger chart agrees'], ['rejection', 'E · + rejection candle'], ['vol', 'F · + normal volatility'],
+];
+const RULES = { mine: R, noLevel: { ...R, requireLevel: false }, noMacd: { ...R, useMacd: false }, noStoch: { ...R, useStoch: false } };
+const EXP = R.expiries;
 
 async function candles(pair, gran, mins, fromMs) {
   const out = [];
   let from = fromMs;
   for (;;) {
     const q = new URLSearchParams({ granularity: gran, price: 'M', count: '5000', from: new Date(from).toISOString() });
-    const r = await fetch(`${C.base}/v3/instruments/${pair}/candles?${q}`, { headers: { authorization: `Bearer ${C.token}`, 'accept-datetime-format': 'RFC3339' } });
-    const j = await r.json();
-    if (!r.ok) throw new Error(`OANDA ${r.status}: ${j.errorMessage || ''}`);
+    let j = null;
+    for (let tries = 0; tries < 4; tries++) {
+      const r = await fetch(`${C.base}/v3/instruments/${pair}/candles?${q}`, { headers: { authorization: `Bearer ${C.token}`, 'accept-datetime-format': 'RFC3339' } }).catch(() => null);
+      if (r && r.ok) {
+        j = await r.json();
+        break;
+      }
+      await new Promise((res) => setTimeout(res, 2000 * (tries + 1)));
+    }
+    if (!j) throw new Error(`OANDA candles failed for ${pair} ${gran}`);
     const list = j.candles || [];
     out.push(...fromOanda(list, mins).filter((b) => b.complete));
     if (list.length < 5000) break;
@@ -49,20 +62,27 @@ const inWindow = (T) => {
   const z = zoned(T, R.tz);
   return z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= R.startMin && z.minutes < R.endMin;
 };
+const history = (mins) => from - mins * 300 * 60000 * 1.6 - 5 * 864e5;
 
-console.log(`Call/put signals on ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-2 PM New York, OANDA practice prices...`);
-const sig = {}; // chart -> list of { pair, side, t, out: {exp: 1|0|-1} }
-const base = {}; // chart -> exp -> [wins, losses]
-for (const [name] of CHARTS) {
-  sig[name] = [];
-  base[name] = Object.fromEntries(R.expiries.map((e) => [e, [0, 0]]));
-}
+console.log(`PO Bot backtest: ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-2 PM New York, OANDA practice prices...`);
+const signals = [];
+const base = {}; // chart -> exp -> [w, l]
+for (const [ch] of CHARTS) base[ch] = Object.fromEntries(EXP.map((e) => [e, [0, 0]]));
+
 for (const pair of C.pairs) {
-  process.stderr.write(`${pair} `);
-  const m5 = await candles(pair, 'M5', 5, from - 5 * 864e5);
-  const closeAt = new Map(m5.map((b) => [b.end, b.c]));
-  for (const [name, gran, mins] of CHARTS) {
-    const bars = gran === 'M5' ? m5 : await candles(pair, gran, mins, from - mins * 300 * 60000 * 1.6 - 5 * 864e5);
+  process.stderr.write(`${pair}: 1-minute prices`);
+  const m1 = await candles(pair, 'M1', 1, from - 864e5);
+  const closeAt = new Map(m1.map((b) => [b.end, b.c]));
+  m1.length = 0;
+  const htfBars = {};
+  for (const g of ['H1', 'H4']) {
+    const mins = g === 'H1' ? 60 : 240;
+    const bars = await candles(pair, g, mins, history(mins));
+    htfBars[g] = { bars, e200: ema(bars.map((b) => b.c), R.emaLen) };
+  }
+  for (const [ch, gran, mins, htfG] of CHARTS) {
+    process.stderr.write(` · ${ch}`);
+    const bars = gran === 'H1' ? htfBars.H1.bars : await candles(pair, gran, mins, history(mins));
     const I = indicators(bars, R);
     for (let i = 1; i < bars.length; i++) {
       const T = bars[i].end;
@@ -70,66 +90,89 @@ for (const pair of C.pairs) {
       const entry = bars[i].c;
       const outcome = (side) => {
         const o = {};
-        for (const e of R.expiries) {
+        for (const e of EXP) {
           const x = closeAt.get(T + e * 60000);
           if (x == null) continue;
-          o[e] = x === entry ? 0 : (x > entry) === (side === 'call') ? 1 : -1;
+          o[e] = { r: x === entry ? 0 : (x > entry) === (side === 'call') ? 1 : -1 };
         }
         return o;
       };
-      // baseline: follow the 200 EMA on every candle
       if (I.e200[i] != null) {
         const o = outcome(bars[i].c > I.e200[i] ? 'call' : 'put');
-        for (const e of R.expiries) if (o[e]) base[name][e][o[e] > 0 ? 0 : 1]++;
+        for (const e of EXP) if (o[e] && o[e].r) base[ch][e][o[e].r > 0 ? 0 : 1]++;
       }
-      const s = srSignal(bars, I, i, R);
-      if (s.none) continue;
-      sig[name].push({ pair, side: s.side, t: T, out: outcome(s.side) });
+      let mineSig = null;
+      for (const [id, rules] of Object.entries(RULES)) {
+        const s = srSignal(bars, I, i, rules);
+        if (s.none) continue;
+        const H = htfBars[htfG];
+        enrich(s, bars, I, i, trendAt(H.bars, H.e200, T), R);
+        const rec = { book: id, pair, chart: ch, side: s.side, t: T, barT: T, entry, features: s.features, checks: s.checks, res: outcome(s.side), seed: true };
+        signals.push(rec);
+        if (id === 'mine') mineSig = rec;
+      }
+      if (mineSig) {
+        for (const k of ['htf', 'rejection', 'vol']) if (mineSig.checks[k]) signals.push({ ...mineSig, book: k });
+      }
     }
   }
+  process.stderr.write('\n');
 }
-process.stderr.write('\n');
 
-const pctS = (w, l) => (w + l ? ((100 * w) / (w + l)).toFixed(1) + '%' : '—');
+/* ---------- report ---------- */
 const tally = (list, e) => {
   let w = 0;
   let l = 0;
-  let p = 0;
+  let t = 0;
   for (const x of list) {
-    const o = x.out[e];
-    if (o === 1) w++;
-    else if (o === -1) l++;
-    else if (o === 0) p++;
+    const o = x.res[e];
+    if (!o) continue;
+    if (o.r > 0) w++;
+    else if (o.r < 0) l++;
+    else t++;
   }
-  return { w, l, p };
+  return { w, l, t, n: w + l, rate: w + l ? w / (w + l) : null };
 };
-const money = (t, payout) => t.w * payout * 100 - t.l * 100;
-const sgn = (x) => (x >= 0 ? '+$' : '-$') + Math.abs(x).toFixed(0);
+const pc = (x) => (x.rate == null ? '   —  ' : `${(x.rate * 100).toFixed(1)}%`.padStart(6));
+const cell = (x) => `${pc(x)} ${`(${x.n})`.padEnd(6)}`;
+const head = `  ${'chart'.padEnd(10)}${EXP.map((e) => `${e} min`.padEnd(14)).join('')}`;
 const days = DAYS * (5 / 7);
-let best = null;
-for (const [name] of CHARTS) {
-  const list = sig[name];
-  console.log(`\n${name.toUpperCase()} CHART: ${list.length} signals (${(list.length / days).toFixed(1)} a weekday across 7 pairs) · ${list.filter((x) => x.side === 'call').length} calls, ${list.filter((x) => x.side === 'put').length} puts`);
-  console.log('  expiry   win rate   wins/losses/ties   1st half   2nd half   baseline   $100 a trade at 80% payout · 85% · 90%');
-  for (const e of R.expiries) {
-    const t = tally(list, e);
-    const h1 = tally(list.filter((x) => x.t < mid), e);
-    const h2 = tally(list.filter((x) => x.t >= mid), e);
-    const [bw, bl] = base[name][e];
-    console.log(`  ${String(e).padStart(2)} min   ${pctS(t.w, t.l).padStart(8)}   ${`${t.w}/${t.l}/${t.p}`.padStart(16)}   ${pctS(h1.w, h1.l).padStart(8)}   ${pctS(h2.w, h2.l).padStart(8)}   ${pctS(bw, bl).padStart(8)}   ${sgn(money(t, 0.8))} · ${sgn(money(t, 0.85))} · ${sgn(money(t, 0.9))}`);
-    const wr = t.w + t.l ? t.w / (t.w + t.l) : 0;
-    if (t.w + t.l >= 100 && (!best || wr > best.wr)) best = { name, e, wr, list };
+for (const [id, name] of BOOKS) {
+  const L = signals.filter((x) => x.book === id);
+  console.log(`\n${name.toUpperCase()}: ${L.length} signals (${(L.length / days).toFixed(1)} a weekday)`);
+  console.log(head);
+  for (const [ch] of [...CHARTS, ['all']]) {
+    const l = ch === 'all' ? L : L.filter((x) => x.chart === ch);
+    console.log(`  ${(ch === 'all' ? 'all charts' : ch).padEnd(10)}${EXP.map((e) => cell(tally(l, e))).join('')}`);
+  }
+  const h1 = L.filter((x) => x.t < mid);
+  const h2 = L.filter((x) => x.t >= mid);
+  console.log(`  ${'1st half'.padEnd(10)}${EXP.map((e) => cell(tally(h1, e))).join('')}`);
+  console.log(`  ${'2nd half'.padEnd(10)}${EXP.map((e) => cell(tally(h2, e))).join('')}`);
+}
+console.log('\nBASELINE (every candle, follow the 200 EMA)');
+console.log(head);
+for (const [ch] of CHARTS) console.log(`  ${ch.padEnd(10)}${EXP.map((e) => `${pc({ rate: base[ch][e][0] / (base[ch][e][0] + base[ch][e][1]) })}        `).join('')}`);
+
+// Best book/chart/expiry with enough signals, and whether it held in both halves
+const combos = [];
+for (const [id, name] of BOOKS) {
+  for (const [ch] of [...CHARTS, ['all']]) {
+    const l = signals.filter((x) => x.book === id && (ch === 'all' || x.chart === ch));
+    for (const e of EXP) {
+      const t = tally(l, e);
+      if (t.n < 100) continue;
+      const a = tally(l.filter((x) => x.t < mid), e);
+      const b = tally(l.filter((x) => x.t >= mid), e);
+      combos.push({ name, ch, e, ...t, h1: a.rate, h2: b.rate });
+    }
   }
 }
-if (best) {
-  console.log(`\nBest combination: ${best.name} chart, ${best.e}-minute expiry (${(best.wr * 100).toFixed(1)}%). By pair and side:`);
-  const by = (f) => Object.entries(best.list.reduce((a, x) => ((a[f(x)] = a[f(x)] || []).push(x), a), {})).map(([k, arr]) => {
-    const t = tally(arr, best.e);
-    return `${k.replace('_', '/')} ${pctS(t.w, t.l)} (${t.w + t.l})`;
-  });
-  console.log(`  ${by((x) => x.pair).join(' · ')}`);
-  console.log(`  ${by((x) => x.side).join(' · ')}`);
-  const months = by((x) => new Date(x.t).toISOString().slice(0, 7));
-  console.log(`  by month: ${months.join(' · ')}`);
-}
-console.log('\nBreak-even win rate: 55.6% at an 80% payout, 54.1% at 85%, 52.6% at 90%.');
+combos.sort((a, b) => b.rate - a.rate);
+console.log('\nTOP 10 (100+ signals):');
+for (const c of combos.slice(0, 10)) console.log(`  ${c.name}, ${c.ch}, ${c.e} min: ${(c.rate * 100).toFixed(1)}% of ${c.n} · halves ${(c.h1 * 100).toFixed(1)}% / ${(c.h2 * 100).toFixed(1)}%${c.h1 >= 0.541 && c.h2 >= 0.541 ? '  <- above 54.1% in both halves' : ''}`);
+console.log('\nBreak-even: 55.6% at an 80% payout, 54.1% at 85%, 52.6% at 90%.');
+
+mkdirSync('data/review', { recursive: true });
+writeFileSync('data/review/po-seed.json', JSON.stringify({ v: 1, createdAt: now, days: DAYS, from, signals }));
+console.log(`Saved ${signals.length} signals to data/review/po-seed.json for the live bot's learning.`);
