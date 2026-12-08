@@ -165,16 +165,13 @@ The rules, chosen by the owner on Dec 1, 2026:
 - **Swing:** 30 trades in a year, +0.13R a trade, profit factor 1.24.
 - **Day:** 88 trades in 90 days, +0.05R a trade, profit factor 1.15. That's about break-even before option costs.
 
-## Forex bot
+## Forex bot (paper calls & puts)
 
-The 7 major currency pairs (EUR/USD, USD/JPY, GBP/USD, AUD/USD, USD/CAD, USD/CHF, NZD/USD) on a free OANDA **practice** account: paper money, real prices. Open a practice account at oanda.com, generate a personal access token under Manage API Access, and set `OANDA_API_KEY` and `OANDA_ACCOUNT_ID` (looks like `101-001-1234567-001`). It refuses any URL but `api-fxpractice.oanda.com`.
+Paper call and put signals on the 7 major pairs (EUR/USD, USD/JPY, GBP/USD, AUD/USD, USD/CAD, USD/CHF, NZD/USD), 8 AM-2 PM New York, Monday-Friday. Prices come from a free OANDA **practice** account (`OANDA_API_KEY`, `OANDA_ACCOUNT_ID`); no orders are placed anywhere. Rules (owner's design, `server/fxsr.mjs`): calls only above the 200 EMA and puts only below; price at a zigzag support (calls) or resistance (puts); stochastic under 20 crossing up and MACD below zero crossing up for calls, the mirror for puts. It runs on the 5, 15, 30 and 60-minute charts and scores each signal at 5, 15, 30 and 60-minute expiries: a call wins if price is higher at expiry. Paper $100 each at an 85% payout (`FX_PAYOUT`), so break-even is 54.1% wins.
 
-Two strategies, scored separately:
+News: it reads the week's economic calendar and skips signals with high-impact news for either currency from 30 minutes before to 60 minutes after; skipped signals are still scored, to show whether skipping helps. Learning: it runs three variations next to the owner's rules (no S/R needed, no MACD, no stochastic), breaks results down by chart, pair, hour, side and setup, and proposes changes only when they hold up in both halves of the record.
 
-- **Trend pullback** (1-hour): price and the 50 EMA on the same side of the 200 EMA; wait for a pullback to the 50 EMA and a candle that closes back in the trend's direction past the one before. Stop just past the pullback, target 2R.
-- **London breakout**: the Asian range (midnight to 7 AM London) on 15-minute candles; the first close outside it between 7 and 10 AM London. Stop at the other side of the range, target 1.5R, out at 4 PM London, one per pair a day. Skips ranges unusually narrow or wide for the pair.
-
-Each trade risks 1% of the account; stop and target are placed on OANDA's servers with the order. At most 4 open, one per pair, no new trades after a 3% down day, skips spreads over 20% of the stop distance. Backtest: `node --env-file=.env scripts/fx-backtest.mjs 365`.
+Backtest (Dec 8, 365 days): best was the 5-minute chart at 60-minute expiry, 53.2% over 282 signals (56% then 50% by half-year), under break-even at 80-85% payouts. `node --env-file=.env scripts/fx-binary-backtest.mjs 365`. The earlier stop/target bot (trend pullback, London breakout; `server/fxbot.mjs`, `scripts/fx-backtest.mjs`) lost money in its backtest and is not started.
 
 ## Options bot setup
 

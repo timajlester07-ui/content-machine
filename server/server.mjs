@@ -17,7 +17,7 @@ import { createTrader } from './trader.mjs';
 import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
-import { createFxBot } from './fxbot.mjs';
+import { createFxCalls } from './fxcalls.mjs';
 import { createBtc15 } from './btc15.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,8 +77,9 @@ await copyBot.start();
 const paBot = createPaBot({ readJSON, writeJSON });
 await paBot.start();
 
-// ---- Forex Bot: the 7 major currency pairs on an OANDA practice account ----
-const fxBot = createFxBot({ readJSON, writeJSON });
+// ---- Forex calls & puts: paper signals on the 7 major pairs, prices from an OANDA practice account ----
+// (The stop/target trend and London bot in fxbot.mjs lost money in its backtest and is not started.)
+const fxBot = createFxCalls({ readJSON, writeJSON });
 await fxBot.start();
 
 // ---- BTC 15-minute recorder: Kalshi's real prices, paper trades, accuracy vs the market ----
@@ -438,7 +439,7 @@ server.listen(PORT, HOST, () => {
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   const o = optionsBot.state();
-  console.log(`  Forex bot: ${fxBot.state().configured ? 'trend pullbacks and London breakouts on an OANDA practice account' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
+  console.log(`  Forex bot: ${fxBot.state().configured ? 'paper calls and puts, 8 AM-2 PM New York, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
   console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });

@@ -155,14 +155,32 @@ function triggers(I, i, R) {
   let macdUp = false;
   let macdDn = false;
   for (let j = Math.max(1, i - w + 1); j <= i; j++) {
-    if (crossUp(I.k, I.d, j) && Math.min(I.k[j - 1], I.k[j]) < R.oversold) stochUp = true;
-    if (crossDown(I.k, I.d, j) && Math.max(I.k[j - 1], I.k[j]) > R.overbought) stochDn = true;
-    if (crossUp(I.macd, I.signal, j) && I.macd[j] < 0) macdUp = true;
-    if (crossDown(I.macd, I.signal, j) && I.macd[j] > 0) macdDn = true;
+    if (R.useStoch === false) {
+      stochUp = stochDn = true;
+    } else if (crossUp(I.k, I.d, j) && Math.min(I.k[j - 1], I.k[j]) < R.oversold) stochUp = true;
+    else if (crossDown(I.k, I.d, j) && Math.max(I.k[j - 1], I.k[j]) > R.overbought) stochDn = true;
+    if (R.useMacd === false) {
+      macdUp = macdDn = true;
+    } else if (crossUp(I.macd, I.signal, j) && I.macd[j] < 0) macdUp = true;
+    else if (crossDown(I.macd, I.signal, j) && I.macd[j] > 0) macdDn = true;
   }
+  const kUp = R.useStoch === false || I.k[i] > I.d[i];
+  const kDn = R.useStoch === false || I.k[i] < I.d[i];
+  const mUp = R.useMacd === false || I.macd[i] > I.signal[i];
+  const mDn = R.useMacd === false || I.macd[i] < I.signal[i];
+  return { buy: stochUp && macdUp && kUp && mUp, sell: stochDn && macdDn && kDn && mDn };
+}
+
+/** What the chart looked like at the signal, for learning what wins. */
+export function featuresAt(bars, I, i) {
+  const a = I.atr[i] || 1e-9;
+  let kExt = I.k[i];
+  for (let j = Math.max(0, i - 3); j <= i; j++) kExt = bars[i].c > I.e200[i] ? Math.min(kExt, I.k[j]) : Math.max(kExt, I.k[j]);
   return {
-    buy: stochUp && macdUp && I.k[i] > I.d[i] && I.macd[i] > I.signal[i],
-    sell: stochDn && macdDn && I.k[i] < I.d[i] && I.macd[i] < I.signal[i],
+    stochExtreme: Math.round(kExt),
+    emaDistAtr: Math.round((Math.abs(bars[i].c - I.e200[i]) / a) * 10) / 10,
+    macdAtr: Math.round((Math.abs(I.macd[i]) / a) * 100) / 100,
+    atrPct: Math.round((a / bars[i].c) * 1e5) / 1e3,
   };
 }
 
@@ -203,14 +221,17 @@ export function srSignal(bars, I, i, R = SR_RULES, price = null) {
   const tol = R.touchAtr * a;
   // The level it bounced from: a swing low near the pullback's low (buys), below the entry.
   const levels = piv.filter((p) => p.type === (up ? 'L' : 'H') && (up ? p.price < entry : p.price > entry) && Math.abs(ext - p.price) <= tol);
+  if (!levels.length && R.binary && R.requireLevel === false) {
+    return { side: up ? 'call' : 'put', entry, trend, level: null, features: featuresAt(bars, I, i), why: `${up ? 'above' : 'below'} the 200 EMA, ${R.useStoch === false ? '' : `stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}`}${R.useStoch === false || R.useMacd === false ? '' : ', '}${R.useMacd === false ? '' : `MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`} (not at a level)` };
+  }
   if (!levels.length) return { none: `${up ? 'buy' : 'sell'} trigger, but price isn't at a ${up ? 'support' : 'resistance'} level`, trend };
   const level = levels.reduce((x, p) => (up ? (p.price > x.price ? p : x) : p.price < x.price ? p : x));
   const stop = up ? Math.min(level.price, ext) - R.stopAtr * a : Math.max(level.price, ext) + R.stopAtr * a;
   const r = Math.abs(entry - stop);
   if (R.binary) {
     return {
-      side: up ? 'call' : 'put', entry, trend, level: level.price,
-      why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${level.price}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`,
+      side: up ? 'call' : 'put', entry, trend, level: level.price, features: featuresAt(bars, I, i),
+      why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${Number(level.price.toPrecision(6))}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`,
     };
   }
   if (r < R.minRAtr * a) return { none: 'stop too close', trend };
@@ -230,6 +251,6 @@ export function srSignal(bars, I, i, R = SR_RULES, price = null) {
   }
   return {
     side: up ? 'buy' : 'sell', entry, stop, target, r, trend, level: level.price,
-    why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${level.price}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}; target ${tWhy}`,
+    why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${Number(level.price.toPrecision(6))}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}; target ${tWhy}`,
   };
 }

@@ -1,16 +1,21 @@
 /*
- * Forex Bot: the 7 major currency pairs on an OANDA practice account (paper money, real prices).
- * Two strategies (Trend pullback and London breakout) run side by side and are scored separately.
+ * Forex calls & puts: paper call/put signals on the 7 major pairs, 8 AM-2 PM New York, scored at
+ * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
   'use strict';
   const CM = window.CM;
   const f = CM.fmt;
   const SERVER = !!(CM.server && CM.server.fx);
-  const GOAL = 30; // trades per strategy before judging it
   let root = null;
   let st = null;
   let err = '';
+  let exp = 60;
+  try {
+    exp = Number(localStorage.getItem('cm:fxExp')) || 60;
+  } catch (e) {
+    /* storage unavailable */
+  }
 
   async function pull() {
     try {
@@ -39,11 +44,15 @@
 
   const $ = (id) => root.querySelector('#' + id);
   const esc = CM.esc;
-  const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
-  const when = (t) => (t ? new Date(t).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
   const nice = (p) => String(p || '').replace('_', '/');
   const px = (pair, x) => (x == null ? '—' : Number(x).toFixed(String(pair).includes('JPY') ? 3 : 5));
-  const NAME = { trend: 'Trend', london: 'London' };
+  const etTime = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  const etDay = (t) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric' });
+  const when = (t) => `${etDay(t)} ${etTime(t)}`;
+  const rate = (s) => (s && s.rate != null ? (s.rate * 100).toFixed(0) + '%' : '—');
+  const cls = (s) => (!s || s.rate == null ? '' : s.rate >= st.paper.breakEven ? 'up' : s.rate < 0.5 ? 'down' : '');
+  const CHART = { '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': '1-hour', all: 'All charts' };
+  const mark = (r) => (!r ? '<span class="fine">…</span>' : r.r == null ? '<span class="fine">n/a</span>' : r.r > 0 ? '<b class="up">won</b>' : r.r < 0 ? '<b class="down">lost</b>' : '<span class="fine">tie</span>');
 
   function setupView(message) {
     $('fxBody').innerHTML = `
@@ -51,43 +60,34 @@
         <header class="card-h"><h3>Connect a free OANDA practice account</h3></header>
         ${message ? `<p class="callout">${esc(message)}</p>` : ''}
         <ol class="steps-list">
-          <li>Open a free practice (demo) account at <a href="https://www.oanda.com/us-en/trading/demo-account/" target="_blank" rel="noopener">oanda.com</a>. It comes with paper money.</li>
-          <li>Sign in, open <b>Manage API Access</b> in your account settings, and generate a personal access token for the practice account.</li>
-          <li>Copy the practice account's ID (it looks like <code>101-001-1234567-001</code>). Add both to the server's settings:
+          <li>Open a free practice (demo) account at <a href="https://www.oanda.com/us-en/trading/demo-account/" target="_blank" rel="noopener">oanda.com</a>.</li>
+          <li>Generate a personal access token under <b>Manage API Access</b>, and copy the practice account ID (starts with <code>101-</code>).</li>
+          <li>Add both to the server's settings:
             <pre class="code">OANDA_API_KEY=your-practice-token
 OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
-          <li>Restart Jarvis. It starts trading when the market is open (Sunday 5 PM to Friday 5 PM New York time).</li>
+          <li>Restart Jarvis.</li>
         </ol>
-        <p class="fine">It only talks to <code>api-fxpractice.oanda.com</code> and refuses a live account.</p>
-      </article>
-      ${rulesCard(null)}`;
+        <p class="fine">It only reads prices. No orders are placed anywhere.</p>
+      </article>`;
   }
 
   function rulesCard(r) {
-    r = r || { pairs: ['EUR_USD', 'USD_JPY', 'GBP_USD', 'AUD_USD', 'USD_CAD', 'USD_CHF', 'NZD_USD'], riskPct: 0.01, maxOpen: 4, dailyLossPct: 0.03, trend: { rr: 2 }, london: { rr: 1.5 } };
+    const hm = (m) => `${m % 720 === 0 ? 12 : Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'PM' : 'AM'}`;
     const rows = [
       ['Pairs', r.pairs.map(nice).join(', ')],
-      ['Trend', 'on the 1-hour chart, price and the 50 EMA on the same side of the 200 EMA; buy pullbacks to the 50 EMA in an uptrend, sell them in a downtrend'],
-      ['Trend entry', 'a candle closes back in the trend’s direction and past the candle before'],
-      ['Trend stop / target', `just past the pullback’s low (or high) · ${r.trend.rr}× the risk`],
-      ['London', 'the Asian range (midnight to 7 AM London); trade the first 15-minute close outside it, 7–10 AM London'],
-      ['London stop / target', `the other side of the range · ${r.london.rr}× the risk · anything still open closes at 4 PM London · one per pair a day`],
-      ['Skips', 'Asian ranges that are unusually narrow or wide for the pair; spreads over 20% of the stop distance'],
-      ['Size', `${Math.round(r.riskPct * 100)}% of the account at risk per trade, ${r.maxOpen} open at most, one per pair`],
-      ['Daily limit', `no new trades after a ${Math.round(r.dailyLossPct * 100)}% down day`],
-      ['Safety', 'stop and target sit on OANDA’s servers with each order, so they hold even if Jarvis is down'],
+      ['Hours', `${hm(r.startMin)} to ${hm(r.endMin)} New York time, Monday to Friday`],
+      ['Charts', '5, 15, 30 and 60-minute, each scored on its own'],
+      ['Trend', 'calls only above the 200 EMA, puts only below it'],
+      ['Levels', 'support and resistance from zigzag swings; price must be at support (calls) or resistance (puts)'],
+      ['Trigger', 'stochastic under 20 crossing up and MACD below zero crossing up (calls); over 80 crossing down and above zero crossing down (puts)'],
+      ['Scoring', `call wins if price is higher at expiry, put if lower; checked at ${r.expiries.join(', ')} minutes`],
+      ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
+      ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
+      ['Learning', 'tests three variations next to your rules and proposes changes only when they hold up in both halves of the record'],
     ];
     return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`)
       .join('')}</dl></article>`;
-  }
-
-  function scoreCard(name, s, open) {
-    const pf = s.pf == null ? (s.n ? '∞' : '—') : s.pf.toFixed(2);
-    const verdict = s.n < GOAL ? `${s.n} of ${GOAL} trades before judging it` : s.net > 0 && (s.pf == null || s.pf >= 1.3) ? 'working so far' : 'not working';
-    return `<div class="mini"><span class="eyebrow">${name}</span><b class="num ${s.net >= 0 ? 'up' : 'down'}">${s.n ? f.signed(s.net) : '$0'}</b>
-      <span class="fine">${s.n} trades · ${pct(s.winRate)} wins · avg ${s.avgR == null ? '—' : s.avgR.toFixed(2) + 'R'} · profit factor ${pf} · ${open} open</span>
-      <span class="fine">${esc(verdict)}</span></div>`;
   }
 
   function render() {
@@ -97,7 +97,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (!SERVER) {
       src.textContent = 'Needs the Jarvis server';
       src.className = 'pill is-warn';
-      note.textContent = 'This bot places practice orders through OANDA, so it runs on the Jarvis server.';
+      note.textContent = 'This tracker reads OANDA prices from the Jarvis server.';
       if (!$('fxBody').dataset.setup) {
         setupView('');
         $('fxBody').dataset.setup = '1';
@@ -107,7 +107,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (!st) {
       src.textContent = 'Connecting';
       src.className = 'pill is-warn';
-      note.textContent = err || 'Waiting for the bot…';
+      note.textContent = err || 'Waiting for the tracker…';
       return;
     }
     if (!st.configured) {
@@ -128,57 +128,67 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     if (!$('fxGrid')) build();
 
-    src.textContent = 'OANDA practice · real prices';
+    src.textContent = 'OANDA practice prices · paper';
     src.className = 'pill ' + (st.lastError ? 'is-warn' : 'is-on');
-    const L = st.london || {};
-    const hm = L.minutes != null ? `${String(Math.floor(L.minutes / 60)).padStart(2, '0')}:${String(L.minutes % 60).padStart(2, '0')}` : '';
-    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying every minute.` : `London time ${hm}. Orders fill at OANDA's real prices on a practice account. No real money.`;
+    const c = st.clock;
+    const nowEt = `${Math.floor(c.minutes / 60) % 12 || 12}:${String(c.minutes % 60).padStart(2, '0')} ${c.minutes >= 720 ? 'PM' : 'AM'}`;
+    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? 'taking signals until 2 PM' : 'outside 8 AM–2 PM: no new signals'}. No real money.`;
 
-    const a = st.account || {};
-    $('fxState').textContent = st.running ? 'On' : 'Paused';
+    $('fxState').textContent = st.running ? (c.open ? 'Watching' : 'Waiting') : 'Paused';
     $('fxState').className = 'pill ' + (st.running ? 'is-on' : '');
-    $('fxToggle').textContent = st.running ? 'Pause new trades' : 'Resume';
-    $('fxNav').textContent = a.nav ? f.usd(a.nav) : '—';
-    const day = a.nav && a.dayStart ? a.nav - a.dayStart : null;
-    $('fxDay').textContent = day == null ? 'Practice account value' : `${f.signed(day)} today (London day)${day / a.dayStart <= -st.rules.dailyLossPct ? ' · daily limit hit, no new trades today' : ''}`;
-    $('fxDay').className = 'fine num ' + (day == null ? '' : day >= 0 ? 'up' : 'down');
+    $('fxToggle').textContent = st.running ? 'Pause signals' : 'Resume';
+    for (const b of root.querySelectorAll('[data-exp]')) b.classList.toggle('primary', Number(b.dataset.exp) === exp);
 
-    const S = st.stats;
-    const openBy = (k) => st.open.filter((p) => p.strat === k).length;
-    $('fxScore').innerHTML = scoreCard('Trend pullback', S.trend, openBy('trend')) + scoreCard('London breakout', S.london, openBy('london')) + scoreCard('All', S.all, st.open.length);
+    const all = st.grid.all[exp];
+    $('fxPnl').textContent = all.n || all.ties ? f.signed(all.pnl) : '$0';
+    $('fxPnl').className = 'big num ' + (all.pnl >= 0 ? 'up' : 'down');
+    $('fxPnlNote').textContent = `${exp}-minute expiries · ${all.n + all.ties} signal${all.n + all.ties === 1 ? '' : 's'} · ${rate(all)} wins (needs ${(st.paper.breakEven * 100).toFixed(1)}%)`;
 
-    CM.lineChart($('fxChart'), st.equity, {
-      color: '#7ee787', yFmt: (y) => f.usd0(y), xFmt: (x) => new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      empty: 'Account value is recorded every 15 minutes once the bot connects.',
-    });
+    $('fxScore').innerHTML = `<thead><tr><th>Chart</th>${st.rules.expiries.map((e) => `<th class="r">${e} min</th>`).join('')}</tr></thead><tbody>${['5m', '15m', '30m', '1h', 'all']
+      .map((ch) => `<tr><td>${ch === 'all' ? '<b>All charts</b>' : CHART[ch]}</td>${st.rules.expiries
+        .map((e) => {
+          const s = st.grid[ch][e];
+          return `<td class="r num ${cls(s)}">${rate(s)} <small class="fine">${s.w}/${s.l}${s.ties ? '/' + s.ties : ''}</small></td>`;
+        })
+        .join('')}</tr>`)
+      .join('')}</tbody>`;
 
-    $('fxOpenN').textContent = `${st.open.length} of ${st.rules.maxOpen}`;
-    $('fxOpen').innerHTML = st.open.length
-      ? `<table class="tbl"><thead><tr><th>Trade</th><th class="r">Units</th><th class="r">Entry</th><th class="r">Stop / target</th><th class="r">At risk</th><th class="r">P/L</th></tr></thead><tbody>${st.open
-          .map((p) => `<tr><td><b>${esc(nice(p.pair))}</b> ${p.side} <span class="tag">${NAME[p.strat]}</span></td><td class="r num">${Number(p.units).toLocaleString('en-US')}</td>
-            <td class="r num">${px(p.pair, p.entry)}</td><td class="r num">${px(p.pair, p.stop)} / ${px(p.pair, p.target)}</td><td class="r num">${f.usd0(p.riskUsd)}</td>
-            <td class="r num ${p.unrealized == null ? '' : p.unrealized >= 0 ? 'up' : 'down'}">${p.unrealized == null ? '—' : f.signed(p.unrealized)}</td></tr>`)
-          .join('')}</tbody></table>`
-      : '<p class="empty">No trades open. It checks every pair each time a candle finishes while the market is open.</p>';
+    const pr = st.proposals || [];
+    $('fxProps').innerHTML = pr.length
+      ? `<ul class="plain">${pr.map((p) => `<li class="${p.kind === 'warn' ? 'down' : ''}"><b>${p.kind === 'warn' ? 'Warning' : 'Proposal'}:</b> ${esc(p.text)}</li>`).join('')}</ul><p class="fine">Tell Jarvis in chat which ones to adopt.</p>`
+      : '<p class="empty">Nothing yet. It needs about 50 signals per rule set (30 for a single pair or hour) before it suggests anything, and only things that hold up in both halves of the record.</p>';
 
-    $('fxSignals').innerHTML = `<thead><tr><th>Time</th><th>Pair</th><th>Strategy</th><th>Decision</th></tr></thead><tbody>${
-      st.signals
-        .filter((g) => g.decision !== 'wait' || $('fxShowWait').checked)
-        .slice(0, 25)
-        .map((g) => `<tr><td class="num">${when(g.t)}</td><td><b>${esc(nice(g.pair))}</b></td><td>${NAME[g.strat]}</td><td>${g.decision === 'trade' ? `<span class="tag up">${g.side === 'buy' ? 'bought' : 'sold'}</span> ` : g.decision === 'skip' ? '<span class="tag down">skipped</span> ' : ''}<span class="fine">${esc(g.reason || '')}</span></td></tr>`)
-        .join('') || '<tr><td colspan="4" class="empty">Setups land here: trades taken, setups skipped and why.</td></tr>'
+    const N = st.news;
+    $('fxNews').innerHTML = `${N.error ? `<p class="callout">Calendar problem: ${esc(N.error)}${N.at ? '. Using the copy from earlier.' : ''}</p>` : ''}${
+      N.upcoming.length
+        ? `<table class="tbl"><tbody>${N.upcoming.map((e) => `<tr><td class="num">${etDay(e.t)} ${etTime(e.t)}</td><td><b>${esc(e.cur)}</b></td><td>${esc(e.title)}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="empty">No high-impact news for these currencies in the next day and a half.</p>'
+    }<p class="fine">${N.at ? `Calendar checked ${etTime(N.at)} New York. ` : ''}Signals from 30 minutes after to 60 minutes before these are skipped.</p>`;
+
+    $('fxRecent').innerHTML = `<thead><tr><th>Signal</th><th>Trade and result at expiry</th><th class="r">Price</th></tr></thead><tbody>${
+      st.recent
+        .map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <span class="tag">${x.chart}</span>${x.skip ? ` <span class="tag down" title="${esc((x.news || []).join('; '))}">skipped: news</span>` : ''}${x.newsUnknown ? ' <span class="tag">news unknown</span>' : ''}
+          <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
+          <td class="r num">${px(x.pair, x.entry)}</td></tr>`)
+        .join('') || `<tr><td colspan="3" class="empty">Signals land here between 8 AM and 2 PM New York time, about 1–2 a day across all pairs and charts.</td></tr>`
     }</tbody>`;
 
-    $('fxClosed').innerHTML = `<thead><tr><th>Closed</th><th>Trade</th><th>Exit</th><th class="r">R</th><th class="r">P/L</th></tr></thead><tbody>${
-      st.closed
-        .slice(0, 20)
-        .map((p) => `<tr><td class="num">${when(p.closedAt)}</td><td><b>${esc(nice(p.pair))}</b> ${p.side} <span class="tag">${NAME[p.strat]}</span></td><td><span class="fine">${esc(p.exitWhy || '')}</span></td>
-          <td class="r num">${p.rMult == null ? '—' : p.rMult.toFixed(2)}</td><td class="r num ${p.pnl >= 0 ? 'up' : 'down'}">${f.signed(p.pnl)}</td></tr>`)
-        .join('') || '<tr><td colspan="5" class="empty">Closed trades land here.</td></tr>'
-    }</tbody>`;
+    $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e} min</th>`).join('')}</tr></thead><tbody>${st.books
+      .map((b) => `<tr><td>${b.id === 'mine' ? '<b>' + esc(b.name) + '</b>' : esc(b.name)} <small class="fine">${b.n}</small></td>${st.rules.expiries.map((e) => `<td class="r num ${cls(b.byExp[e])}">${rate(b.byExp[e])}</td>`).join('')}</tr>`)
+      .join('')}<tr><td>Your rules, skipped for news</td>${st.rules.expiries.map((e) => `<td class="r num">${rate(st.skipped[e])} <small class="fine">${st.skipped[e].n}</small></td>`).join('')}</tr></tbody>`;
+
+    const L = st.learn[exp];
+    const group = (title, rows) => `<div class="mini"><span class="eyebrow">${title}</span>${
+      rows.length ? rows.map((x) => `<span class="fine num"><span class="${cls(x)}">${rate(x)}</span> ${esc(x.key)} <small>(${x.n})</small></span>`).join('') : '<span class="fine">no results yet</span>'
+    }</div>`;
+    $('fxLearn').innerHTML = [
+      group('By chart', L.chart), group('By pair', L.pair), group('By hour (New York)', L.hour), group('Calls vs puts', L.side),
+      group('How oversold / overbought', L.setup), group('Distance from the 200 EMA', L.trend), group('Medium news nearby', L.medium),
+    ].join('');
+    $('fxLearnExp').textContent = `${exp}-minute expiries, your rules, signals taken`;
 
     $('fxThoughts').innerHTML = st.thoughts
-      .slice(-12)
+      .slice(-14)
       .reverse()
       .map((t) => `<li><time class="num">${when(t.t)}</time><span>${esc(t.msg)}</span></li>`)
       .join('');
@@ -190,27 +200,39 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('fxBody').innerHTML = `
       <div class="grid" id="fxGrid">
         <article class="card s4">
-          <header class="card-h"><h3>Practice account</h3><span class="pills"><span class="pill" id="fxState"></span><span class="pill">Paper</span></span></header>
-          <p class="big num" id="fxNav"></p>
-          <p class="fine num" id="fxDay"></p>
+          <header class="card-h"><h3>Paper calls &amp; puts</h3><span class="pills"><span class="pill" id="fxState"></span><span class="pill">Paper</span></span></header>
+          <p class="big num" id="fxPnl"></p>
+          <p class="fine num" id="fxPnlNote"></p>
+          <div class="row">${[5, 15, 30, 60].map((e) => `<button class="btn" data-exp="${e}" type="button">${e} min</button>`).join('')}</div>
           <div class="row">
             <button class="btn primary" id="fxToggle" type="button"></button>
             <button class="btn" id="fxReset" type="button">Reset record</button>
           </div>
-          <p class="confirm" id="fxConfirm" hidden>This clears Jarvis's record of trades. Trades already open on OANDA keep their stops and targets.
+          <p class="confirm" id="fxConfirm" hidden>This clears every signal and result.
             <button class="link danger" id="fxYes" type="button">Reset record</button>
             <button class="link" id="fxNo" type="button">Keep it</button></p>
         </article>
-        <article class="card s8"><header class="card-h"><h3>Strategies</h3><span class="fine">${GOAL} trades each before judging any</span></header><div class="mini-row" id="fxScore"></div></article>
-        <article class="card s12"><header class="card-h"><h3>Open trades</h3><span class="fine num" id="fxOpenN"></span></header><div class="tbl-wrap" id="fxOpen"></div></article>
-        <article class="card s7"><header class="card-h"><h3>Setups</h3><label class="fine"><input type="checkbox" id="fxShowWait"> show waiting</label></header><div class="tbl-wrap"><table class="tbl" id="fxSignals"></table></div></article>
-        <article class="card s5"><header class="card-h"><h3>Closed trades</h3></header><div class="tbl-wrap"><table class="tbl" id="fxClosed"></table></div></article>
-        <article class="card s8"><header class="card-h"><h3>Practice account value</h3></header><canvas class="chart" id="fxChart" style="height:180px"></canvas></article>
-        <article class="card s4"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
+        <article class="card s8"><header class="card-h"><h3>Win rate by chart and expiry</h3><span class="fine">green = above break-even</span></header><div class="tbl-wrap"><table class="tbl" id="fxScore"></table></div></article>
+        <article class="card s6"><header class="card-h"><h3>Proposals</h3></header><div id="fxProps"></div></article>
+        <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
+        <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
+        <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
+        <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">same signals, one part changed</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
+        <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
         <div class="s12" id="fxRules"></div>
       </div>`;
     $('fxToggle').addEventListener('click', () => post('/api/fx/running', { running: !(st && st.running) }));
-    $('fxShowWait').addEventListener('change', render);
+    for (const b of root.querySelectorAll('[data-exp]')) {
+      b.addEventListener('click', () => {
+        exp = Number(b.dataset.exp);
+        try {
+          localStorage.setItem('cm:fxExp', String(exp));
+        } catch (e) {
+          /* storage unavailable */
+        }
+        render();
+      });
+    }
     $('fxReset').addEventListener('click', () => ($('fxConfirm').hidden = false));
     $('fxNo').addEventListener('click', () => ($('fxConfirm').hidden = true));
     $('fxYes').addEventListener('click', () => {
@@ -220,20 +242,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   CM.panels['fx-bot'] = {
-    eyebrow: 'Dashboard · OANDA practice account',
-    sub: 'The 7 major currency pairs. Trend pullbacks on the 1-hour chart and London breakouts of the Asian range, scored separately.',
+    eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
+    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–2 PM New York: 200 EMA trend, support and resistance, stochastic and MACD. Scored at 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';
       if (!st.configured) return 'not connected';
-      return `${st.open ? st.open.length : 0} open · ${st.account && st.account.nav ? f.usd0(st.account.nav) : 'paper'}`;
+      const a = st.grid && st.grid.all[60];
+      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : 'waiting for 8 AM';
     },
     summary: () => {
-      if (!SERVER || !st) return 'The forex bot runs on the Jarvis server with an OANDA practice account.';
-      if (!st.configured) return 'The forex bot is not connected yet. It needs an OANDA practice token and account ID.';
-      const S = st.stats;
-      const line = (n, s) => `${n}: ${s.n} trades, net ${f.signed(s.net)}${s.n ? `, ${pct(s.winRate)} wins` : ''}`;
-      return `Forex bot ${st.running ? 'is running' : 'is paused'} with ${st.open.length} trades open. ${line('Trend pullback', S.trend)}. ${line('London breakout', S.london)}.`;
+      if (!SERVER || !st) return 'The forex calls and puts tracker runs on the Jarvis server.';
+      if (!st.configured) return 'The forex tracker is not connected yet. It needs an OANDA practice token and account ID.';
+      const parts = st.rules.expiries.map((e) => `${e} minutes ${rate(st.grid.all[e])} of ${st.grid.all[e].n}`);
+      return `Forex calls and puts ${st.running ? 'is running' : 'is paused'}. Win rates by expiry: ${parts.join(', ')}. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%.${st.proposals && st.proposals.length ? ` ${st.proposals.length} proposal${st.proposals.length > 1 ? 's' : ''} waiting.` : ''}`;
     },
     mount(el) {
       root = el;
