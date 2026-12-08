@@ -1,0 +1,235 @@
+// Forex "morning" strategy (owner's design, Dec 8): trade with the trend, buy oversold pullbacks to
+// support (sell overbought rallies to resistance), New York morning only.
+//
+//   Hours:   entries 8 AM - 2 PM New York time; anything still open closes at 2 PM.
+//   Trend:   price above the 200 EMA = buys only; below = sells only.
+//   S/R:     zigzag swing lows are support, swing highs are resistance (a swing counts once price has
+//            reversed by 3x the average candle range). Price must be at a support level (buys) or
+//            resistance level (sells) in the last few candles.
+//   Trigger: stochastic (14,3,3) under 20 and %K crossing up through %D (buys) / over 80 crossing down
+//            (sells), AND the MACD (12,26,9) below zero and crossing up through its signal line (buys) /
+//            above zero crossing down (sells). Both within the last 3 candles; it fires once, when the
+//            second one happens.
+//   Stop:    just past the support (resistance) level or the pullback's low (high), whichever is further.
+//   Target:  the next resistance (support) level. Skipped if that's under 1.5x the risk. If there is
+//            no level beyond price (new highs/lows), 2x the risk.
+//
+// Everything here is pure and works on any candle size, so the backtest and the bot share it.
+
+export const SR_RULES = {
+  startMin: 8 * 60, endMin: 14 * 60, tz: 'America/New_York',
+  emaLen: 200, stochK: 14, stochSmooth: 3, stochD: 3, oversold: 20, overbought: 80,
+  macdFast: 12, macdSlow: 26, macdSignal: 9, crossWithin: 3,
+  zigAtr: 3, atrLen: 14, touchBars: 6, touchAtr: 0.5, stopAtr: 0.25, minRAtr: 0.5, maxRAtr: 5,
+  minTargetR: 1.5, fallbackR: 2, levels: 30,
+};
+// Calls and puts with a fixed expiry (owner, Dec 8): a call wins if price is higher at expiry, a put if
+// lower. No stop or target, so the stop-distance and room-to-target checks don't apply.
+export const BINARY_RULES = { ...SR_RULES, binary: true, expiries: [5, 15, 30, 60] };
+
+/* ---------- clock ---------- */
+const fmtCache = new Map();
+export function zoned(ms, tz) {
+  const key = tz + Math.floor(ms / 60000);
+  const hit = fmtCache.get(key);
+  if (hit) return hit;
+  let f = fmtCache.get('fmt:' + tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' });
+    fmtCache.set('fmt:' + tz, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const out = { date: `${p.year}-${p.month}-${p.day}`, minutes: (Number(p.hour) % 24) * 60 + Number(p.minute), weekday: p.weekday };
+  if (fmtCache.size > 400000) fmtCache.clear();
+  fmtCache.set(key, out);
+  return out;
+}
+
+/* ---------- indicators (index i only uses candles 0..i) ---------- */
+export function ema(values, n) {
+  const out = new Array(values.length).fill(null);
+  const k = 2 / (n + 1);
+  let start = values.findIndex((v) => v != null);
+  if (start < 0 || values.length - start < n) return out;
+  let e = 0;
+  for (let i = start; i < start + n; i++) e += values[i];
+  e /= n;
+  out[start + n - 1] = e;
+  for (let i = start + n; i < values.length; i++) {
+    e = values[i] * k + e * (1 - k);
+    out[i] = e;
+  }
+  return out;
+}
+const sma = (values, n) => {
+  const out = new Array(values.length).fill(null);
+  let sum = 0;
+  let cnt = 0;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] == null) {
+      sum = 0;
+      cnt = 0;
+      continue;
+    }
+    sum += values[i];
+    cnt++;
+    if (cnt > n) sum -= values[i - n];
+    if (cnt >= n) out[i] = sum / n;
+  }
+  return out;
+};
+
+export function indicators(bars, R = SR_RULES) {
+  const c = bars.map((b) => b.c);
+  const e200 = ema(c, R.emaLen);
+  const fast = ema(c, R.macdFast);
+  const slow = ema(c, R.macdSlow);
+  const macd = c.map((_, i) => (fast[i] == null || slow[i] == null ? null : fast[i] - slow[i]));
+  const signal = ema(macd, R.macdSignal);
+  const raw = bars.map((b, i) => {
+    if (i < R.stochK - 1) return null;
+    let hh = -Infinity;
+    let ll = Infinity;
+    for (let j = i - R.stochK + 1; j <= i; j++) {
+      hh = Math.max(hh, bars[j].h);
+      ll = Math.min(ll, bars[j].l);
+    }
+    return hh > ll ? ((b.c - ll) / (hh - ll)) * 100 : 50;
+  });
+  const k = sma(raw, R.stochSmooth);
+  const d = sma(k, R.stochD);
+  const tr = bars.map((b, i) => (i ? Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c)) : b.h - b.l));
+  const atr = sma(tr, R.atrLen);
+  const pivots = zigzag(bars, atr, R.zigAtr);
+  return { e200, macd, signal, k, d, atr, pivots };
+}
+
+/**
+ * Zigzag swings without hindsight: a swing high is only known once price has fallen `mult` x ATR
+ * from it (and the reverse for lows). Each pivot records `conf`, the candle where it became known.
+ */
+export function zigzag(bars, atr, mult) {
+  const piv = [];
+  let dir = 0;
+  let hi = -Infinity;
+  let hiI = -1;
+  let lo = Infinity;
+  let loI = -1;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    const a = atr[i];
+    if (b.h > hi) {
+      hi = b.h;
+      hiI = i;
+    }
+    if (b.l < lo) {
+      lo = b.l;
+      loI = i;
+    }
+    if (a == null) continue;
+    const need = mult * a;
+    if (dir >= 0 && hi - b.l >= need && hiI < i) {
+      if (dir === 0 || dir === 1) piv.push({ type: 'H', price: hi, idx: hiI, conf: i });
+      dir = -1;
+      lo = b.l;
+      loI = i;
+      hi = -Infinity;
+    } else if (dir <= 0 && b.h - lo >= need && loI < i) {
+      piv.push({ type: 'L', price: lo, idx: loI, conf: i });
+      dir = 1;
+      hi = b.h;
+      hiI = i;
+      lo = Infinity;
+    }
+  }
+  return piv;
+}
+
+const crossUp = (a, b, j) => a[j - 1] != null && b[j - 1] != null && a[j - 1] <= b[j - 1] && a[j] > b[j];
+const crossDown = (a, b, j) => a[j - 1] != null && b[j - 1] != null && a[j - 1] >= b[j - 1] && a[j] < b[j];
+
+function triggers(I, i, R) {
+  const w = R.crossWithin;
+  let stochUp = false;
+  let stochDn = false;
+  let macdUp = false;
+  let macdDn = false;
+  for (let j = Math.max(1, i - w + 1); j <= i; j++) {
+    if (crossUp(I.k, I.d, j) && Math.min(I.k[j - 1], I.k[j]) < R.oversold) stochUp = true;
+    if (crossDown(I.k, I.d, j) && Math.max(I.k[j - 1], I.k[j]) > R.overbought) stochDn = true;
+    if (crossUp(I.macd, I.signal, j) && I.macd[j] < 0) macdUp = true;
+    if (crossDown(I.macd, I.signal, j) && I.macd[j] > 0) macdDn = true;
+  }
+  return {
+    buy: stochUp && macdUp && I.k[i] > I.d[i] && I.macd[i] > I.signal[i],
+    sell: stochDn && macdDn && I.k[i] < I.d[i] && I.macd[i] < I.signal[i],
+  };
+}
+
+/** Pivots known by candle i (pivots sorted by conf). */
+function knownPivots(piv, i, n) {
+  let lo = 0;
+  let hi = piv.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (piv[m].conf <= i) lo = m + 1;
+    else hi = m;
+  }
+  return piv.slice(Math.max(0, lo - n), lo);
+}
+
+/**
+ * Setup on the finished candle i. Returns { side, entry, stop, target, r, why, level } or { none }.
+ * `price` (optional) is the live price to enter at; defaults to the candle's close.
+ */
+export function srSignal(bars, I, i, R = SR_RULES, price = null) {
+  const b = bars[i];
+  const a = I.atr[i];
+  if (I.e200[i] == null || a == null || I.signal[i] == null || I.d[i] == null) return { none: 'not enough history for the 200 EMA' };
+  const up = b.c > I.e200[i];
+  const trend = up ? 'up' : 'down';
+  const t = triggers(I, i, R);
+  const t1 = i > 0 ? triggers(I, i - 1, R) : { buy: false, sell: false };
+  const fired = up ? t.buy && !t1.buy : t.sell && !t1.sell;
+  if (!fired) {
+    const st = I.k[i] < R.oversold ? 'oversold' : I.k[i] > R.overbought ? 'overbought' : 'neutral';
+    return { none: `${up ? 'above' : 'below'} the 200 EMA, stochastic ${Math.round(I.k[i])} (${st}), MACD ${I.macd[i] < 0 ? 'below' : 'above'} zero: no ${up ? 'buy' : 'sell'} trigger`, trend };
+  }
+  const piv = knownPivots(I.pivots, i, R.levels);
+  const from = Math.max(0, i - R.touchBars + 1);
+  let ext = up ? Infinity : -Infinity;
+  for (let j = from; j <= i; j++) ext = up ? Math.min(ext, bars[j].l) : Math.max(ext, bars[j].h);
+  const entry = price || b.c;
+  const tol = R.touchAtr * a;
+  // The level it bounced from: a swing low near the pullback's low (buys), below the entry.
+  const levels = piv.filter((p) => p.type === (up ? 'L' : 'H') && (up ? p.price < entry : p.price > entry) && Math.abs(ext - p.price) <= tol);
+  if (!levels.length) return { none: `${up ? 'buy' : 'sell'} trigger, but price isn't at a ${up ? 'support' : 'resistance'} level`, trend };
+  const level = levels.reduce((x, p) => (up ? (p.price > x.price ? p : x) : p.price < x.price ? p : x));
+  const stop = up ? Math.min(level.price, ext) - R.stopAtr * a : Math.max(level.price, ext) + R.stopAtr * a;
+  const r = Math.abs(entry - stop);
+  if (R.binary) {
+    return {
+      side: up ? 'call' : 'put', entry, trend, level: level.price,
+      why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${level.price}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}`,
+    };
+  }
+  if (r < R.minRAtr * a) return { none: 'stop too close', trend };
+  if (r > R.maxRAtr * a) return { none: 'stop too far', trend };
+  // Target: the next opposite level beyond the entry.
+  const beyond = piv.filter((p) => p.type === (up ? 'H' : 'L') && (up ? p.price > entry : p.price < entry));
+  let target;
+  let tWhy;
+  if (beyond.length) {
+    const next = beyond.reduce((x, p) => (up ? (p.price < x.price ? p : x) : p.price > x.price ? p : x));
+    if (Math.abs(next.price - entry) < R.minTargetR * r) return { none: `next ${up ? 'resistance' : 'support'} is under ${R.minTargetR}x the risk away`, trend };
+    target = next.price;
+    tWhy = `next ${up ? 'resistance' : 'support'}`;
+  } else {
+    target = up ? entry + R.fallbackR * r : entry - R.fallbackR * r;
+    tWhy = `${R.fallbackR}x the risk (no ${up ? 'resistance above' : 'support below'})`;
+  }
+  return {
+    side: up ? 'buy' : 'sell', entry, stop, target, r, trend, level: level.price,
+    why: `${up ? 'above' : 'below'} the 200 EMA, at ${up ? 'support' : 'resistance'} ${level.price}, stochastic ${up ? 'oversold and turning up' : 'overbought and turning down'}, MACD ${up ? 'below zero crossing up' : 'above zero crossing down'}; target ${tWhy}`,
+  };
+}
