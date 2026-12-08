@@ -11,17 +11,20 @@
 //   K  I and J2 together (everything)
 // Expiry prices come from 1-minute candles; scoring as in fx-binary-backtest.mjs.
 //
-// Run: node --env-file=.env scripts/fx-confluence-backtest.mjs [days=365]
+// Run: node --env-file=.env scripts/fx-confluence-backtest.mjs [days=365] [--no-macd]
+// --no-macd drops the MACD rule from every row (trend, level and stochastic still required).
 
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
-import { BINARY_RULES as R, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
+import { BINARY_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
 
 const C = fxConfig();
 if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
   console.error('Needs OANDA_API_KEY (practice) in .env.');
   process.exit(1);
 }
-const DAYS = Number(process.argv[2]) || 365;
+const DAYS = Number(process.argv.find((a) => /^\d+$/.test(a))) || 365;
+const NO_MACD = process.argv.includes('--no-macd');
+const R = NO_MACD ? { ...BINARY_RULES, useMacd: false } : BINARY_RULES;
 const CHARTS = [['5m', 'M5', 5, 'H1'], ['15m', 'M15', 15, 'H1'], ['30m', 'M30', 30, 'H1'], ['1h', 'H1', 60, 'H4']];
 const EXP = R.expiries;
 const WINDOW = 60 * 60000;
@@ -58,7 +61,7 @@ const inWindow = (T) => {
 };
 const history = (mins) => from - mins * 300 * 60000 * 1.6 - 5 * 864e5;
 
-console.log(`PO Bot "everything lines up" backtest: ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-2 PM New York...`);
+console.log(`PO Bot "everything lines up" backtest${NO_MACD ? ' WITHOUT THE MACD' : ''}: ${C.pairs.join(', ')}, last ${DAYS} days, 8 AM-2 PM New York...`);
 const signals = [];
 
 for (const pair of C.pairs) {
@@ -104,7 +107,7 @@ for (const pair of C.pairs) {
 
 const extras = (s) => s.checks.htf === true && s.checks.rejection && s.checks.vol === true;
 const BOOKS = [
-  ['Your rules (all 4 rules together)', () => true],
+  [NO_MACD ? 'Your rules minus MACD (trend + level + stochastic)' : 'Your rules (all 4 rules together)', () => true],
   ['G · + all 3 extras (bigger chart, rejection candle, normal speed)', extras],
   ['H · + every chart trend agrees (5m, 15m, 30m, 1h, 4h)', (s) => s.allTrend],
   ['I · G and H together (every rule, every trend)', (s) => extras(s) && s.allTrend],
