@@ -56,6 +56,9 @@ function cfg() {
     // close outside it; wait for price to come back to the broken edge and hold; stop just past the
     // edge; target 3x the risk (as drawn in the video). One trade per symbol per day.
     orb: {
+      // Paused by the owner on Dec 9 after 18 paper trades (4 wins, -$1,593): most stops hit within
+      // minutes of entry. Set PA_ORB_ON=1 to turn it back on. Open trades are still managed either way.
+      on: env('PA_ORB_ON', '0') === '1',
       symbols: env('PA_ORB_SYMBOLS', '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean), // empty = every symbol
       dteMin: 1, dteMax: 9, dteTarget: 1, entryStart: 9 * 60 + 45, entryEnd: 12 * 60, flatAt: 15 * 60 + 30, rr: numEnv('PA_ORB_RR', 3), minR: 0.0004, maxR: 0.01,
       // From the owner's second video (Dec 2): only trade with the 200 EMA on the 5-minute chart,
@@ -784,7 +787,7 @@ export function createPaBot({ readJSON, writeJSON }) {
             }
           }
         }
-        for (const sym of C.orb.symbols) {
+        for (const sym of C.orb.on ? C.orb.symbols : []) {
           try {
             await evaluateOrb(sym, now, today, px[sym], dayOk);
           } catch (e) {
@@ -816,6 +819,11 @@ export function createPaBot({ readJSON, writeJSON }) {
       if (s.v !== 1) s = fresh();
       if (configured && paperOnly && s.thoughts.length && !s.orbOn) think(`New strategy from your video: Opening range on ${C.orb.symbols.join(' and ')}. Range = first 15 minutes; a 5-minute close outside it; buy when price comes back to the broken edge and holds; stop just past the edge; target ${C.orb.rr}x the risk; one per symbol per day, entries until 12:00 ET.`);
       s.orbOn = true;
+      if (configured && paperOnly && !C.orb.on && !s.orbPaused) {
+        think('Opening range paused (your call, Dec 9): 18 trades, 4 wins, -$1,593, and most stops hit within minutes. Swing and day trades keep running; open trades are still managed.');
+        s.orbPaused = true;
+      }
+      if (C.orb.on) s.orbPaused = false;
       if (configured && paperOnly && !s.thoughts.length) think(`Price Action Bot started on its own Alpaca paper account: swing and day trades on ${C.symbols.join(', ')}.`);
       if (configured && paperOnly) {
         setInterval(tick, 60_000);

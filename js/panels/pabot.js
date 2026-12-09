@@ -68,7 +68,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       ['Symbols', r.symbols.join(', ')],
       ['Swing', `trend: daily · zones: 4-hour · entry: 1-hour · options ${r.swing.dteMin}–${r.swing.dteMax} days out · up to ${r.swing.maxHoldDays} days`],
       ['Day', `trend: 1-hour · zones: 15-min · entry: 5-min · options ${r.day.dteMin}–${r.day.dteMax} days out · entries 9:45–3:00, out by 3:30`],
-      ...(r.orb ? [['Opening range', `${r.orb.symbols.join(', ')}: range = first 15 minutes (9:30-9:45); a 5-minute candle closes outside it; wait for price to come back to the broken edge and hold (no chasing); stop just past the edge; target ${r.orb.rr}x the risk; one per symbol per day; entries 9:45-12:00, out by 3:30`]] : []),
+      ...(r.orb ? [['Opening range', `${r.orb.on === false ? 'PAUSED (Dec 9; set PA_ORB_ON=1 to resume). ' : ''}${r.orb.symbols.join(', ')}: range = first 15 minutes (9:30-9:45); a 5-minute candle closes outside it; wait for price to come back to the broken edge and hold (no chasing); stop just past the edge; target ${r.orb.rr}x the risk; one per symbol per day; entries 9:45-12:00, out by 3:30`]] : []),
       ['Trend', 'two rising swing highs and lows (calls), or two falling (puts)'],
       ['Zone', "the candle that started a break of the last swing; dies if price closes through it; first return only"],
       ['Entry', 'price returns to the zone, then a candle closes back out of it and past the one before'],
