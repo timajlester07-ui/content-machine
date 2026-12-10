@@ -439,7 +439,7 @@ server.listen(PORT, HOST, () => {
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   const o = optionsBot.state();
-  console.log(`  PO Bot: ${fxBot.state().configured ? 'paper calls and puts, 8 AM-2 PM New York, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
+  console.log(`  PO Bot: ${fxBot.state().configured ? 'paper calls and puts whenever the currency market is open, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
   console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });
