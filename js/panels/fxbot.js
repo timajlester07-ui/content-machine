@@ -81,10 +81,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       ['Trend', 'calls only above the 200 EMA, puts only below it'],
       ['Levels', 'support and resistance from zigzag swings; price must be at support (calls) or resistance (puts)'],
       ['Trigger', 'stochastic under 20 crossing up (calls), over 80 crossing down (puts). No MACD (dropped Dec 8 after the backtests)'],
+      ['Entry', `not on the bounce candle: it waits for the next ${r.waitMin}-minute candle to close and enters then, on every chart (your call, Dec 10). Rule test G still enters right on the bounce, to compare`],
       ['Scoring', `call wins if price is higher at expiry, put if lower; checked at ${r.expiries.join(', ')} minutes`],
       ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
       ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
-      ['Rule tests', 'A: no S/R needed · B: MACD added back (the old rules) · C: MACD instead of stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size)'],
+      ['Rule tests', 'A: no S/R needed · B: MACD added back (the old rules) · C: MACD instead of stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size) · G: your rules, entered on the bounce candle (the way it worked before Dec 10). A–F wait for the 5-minute candle like your rules'],
+      ['Jump test', `separate from your rules: when a 1-minute candle is ${st.jumps.mult}x the average of the last ${st.jumps.lookback}, bet it comes back (a jump up is a put), entered a minute later. Not on the :00/:15/:30/:45 (scheduled news), one per pair per 15 minutes, never skipped for news`],
       ['Learning', st.history ? `starts from last year's backtest (${st.history.mine} of your signals); proposes a change only when it holds up in last year's history and in live signals` : 'proposes changes only when they hold up in both halves of the record'],
     ];
     return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
@@ -170,10 +172,19 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('fxRecent').innerHTML = `<thead><tr><th>Signal</th><th>Trade and result at expiry</th><th class="r">Price</th></tr></thead><tbody>${
       st.recent
         .map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <span class="tag">${x.chart}</span>${x.skip ? ` <span class="tag down" title="${esc((x.news || []).join('; '))}">skipped: news</span>` : ''}${x.newsUnknown ? ' <span class="tag">news unknown</span>' : ''}
-          <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
-          <td class="r num">${px(x.pair, x.entry)}</td></tr>`)
+          <div>${x.entry == null && !x.missed ? `<span class="fine">setup found; waiting for the next 5-minute candle, enters at ${etTime(x.t)}</span>` : st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
+          <td class="r num">${x.entry == null ? `<span class="fine">${px(x.pair, x.signalPx)}<br>at bounce</span>` : px(x.pair, x.entry)}${x.entry != null && x.signalPx != null && x.features && x.features.wait != null ? `<br><small class="fine ${x.features.wait > 0 ? 'up' : x.features.wait < 0 ? 'down' : ''}">wait ${x.features.wait > 0 ? 'went your way' : x.features.wait < 0 ? 'went against' : 'flat'}</small>` : ''}</td></tr>`)
         .join('') || `<tr><td colspan="3" class="empty">Signals land here whenever the currency market is open (Sunday evening to Friday afternoon, New York time).</td></tr>`
     }</tbody>`;
+
+    const J = st.jumps;
+    $('fxJumps').innerHTML = `<table class="tbl"><thead><tr><th></th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>
+      <tr><td>Live <small class="fine">${J.n} so far</small></td>${st.rules.expiries.map((e) => `<td class="r num ${cls(J.byExp[e])}">${rate(J.byExp[e])} <small class="fine">${J.byExp[e].n}</small></td>`).join('')}</tr>
+      ${J.hist ? `<tr><td class="fine">Last year <small>${J.hist}</small></td>${st.rules.expiries.map((e) => `<td class="r num fine">${rate(J.histByExp[e])}</td>`).join('')}</tr>` : ''}
+      </tbody></table>
+      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}</small>${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
+        <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td><td class="r num">${px(x.pair, x.entry)}</td></tr>`).join('') || '<tr><td class="empty">No big jumps yet. Expect around 10 a weekday across the 7 pairs, many of them overnight.</td></tr>'}</tbody></table>
+      <p class="fine">Backtest: 55.7% at 15 minutes over 2,503 jumps last year (54.7% and 56.7% in the two halves). Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
 
     // Live win rate, with last year's (backtest) underneath in grey.
     $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>${st.books
@@ -189,7 +200,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('fxLearn').innerHTML = [
       group('By chart', L.chart), group('By pair', L.pair), group('By hour (New York)', L.hour), group('Calls vs puts', L.side),
       group('How oversold / overbought', L.setup), group('Distance from the 200 EMA', L.trend), group('Bigger chart trend', L.htf),
-      group('Rejection candle', L.rejection), group('Market speed', L.vol), group('Medium news nearby (live only)', L.medium),
+      group('Rejection candle', L.rejection), group('Market speed', L.vol), group('The 5-minute wait candle', L.wait || []), group('Medium news nearby (live only)', L.medium),
     ].join('');
     $('fxLearnExp').textContent = `${exp}-minute expiries, your rules${st.history ? ` · last year (${st.history.mine} signals) + live` : ', live'}`;
 
@@ -222,6 +233,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s6"><header class="card-h"><h3>Proposals</h3></header><div id="fxProps"></div></article>
         <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
         <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
+        <article class="card s12"><header class="card-h"><h3>Test: bet against big jumps</h3><span class="fine">separate from your rules · paper</span></header><div class="tbl-wrap" id="fxJumps"></div></article>
         <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
         <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">live · last year in grey</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>

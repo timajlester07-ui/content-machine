@@ -5,6 +5,9 @@
 //   Rules:    server/fxsr.mjs PO_RULES (200 EMA trend, price at zigzag support/resistance, stochastic
 //             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals whenever the currency
 //             market is open (Sunday 5 PM - Friday 5 PM New York, see inSession), on the 5, 15, 30 and 60-minute charts.
+//   Entry:    (owner, Dec 10) not on the bounce candle: it waits for the next 5-minute candle to close and
+//             enters then, on every chart. Test G keeps entering right on the bounce (the old way).
+//   Idea:     "bet against big jumps" (server/fxjump.mjs), tested next to the rules, separate from them.
 //   Paper:    $100 a call or put at an 85% payout (FX_PAYOUT): a win pays $85, a loss costs $100,
 //             a tie returns the stake. Break-even is 54.1% wins.
 //   News:     the week's economic calendar (high impact). A signal is skipped if high-impact news for
@@ -17,6 +20,7 @@
 
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
+import { JUMP_RULES, findJumps } from './fxjump.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -35,7 +39,13 @@ export const BOOKS = {
   htf: { name: 'D · + bigger chart agrees', check: 'htf' },
   rejection: { name: 'E · + rejection candle', check: 'rejection' },
   vol: { name: 'F · + normal volatility', check: 'vol' },
+  // Your rules' signal entered right on the bounce candle, the way it worked before Dec 10.
+  bounceNow: { name: 'G · enter on the bounce candle (before Dec 10)', same: 'mine', now: true },
+  // A separate idea, not a version of your rules: never proposed as a replacement for them.
+  jumpFade: { name: 'Idea · bet against big 1-minute jumps', idea: 'jump' },
 };
+// Every rule set except G waits this long after the bounce candle before entering (owner, Dec 10).
+export const WAIT_MIN = 5;
 export const EXPIRIES = BINARY_RULES.expiries;
 const TZ = BINARY_RULES.tz;
 const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
@@ -75,6 +85,52 @@ export function remapV1(list) {
     }
   }
   return out;
+}
+
+/**
+ * Records made before the 5-minute wait (rules v2) -> today's rule sets. They all entered on the bounce
+ * candle, so your rules' records become test G (which still enters that way); the rest have no match
+ * (their rule sets now wait too) and are dropped.
+ */
+export function remapV2(list) {
+  return list.filter((x) => x.book === 'mine').map((x) => ({ ...x, book: 'bounceNow', ...(x.id ? { id: x.id.replace(/^[^-]+/, 'bounceNow') } : {}) }));
+}
+
+/* History file (fxseed.json) v2: compact rows so a year of every rule set fits the 20MB import.
+ * Row: [book, pair, chart, side 'c'/'p', barT, waitMin, results ('+' won, '-' lost, '0' tie, '.' none,
+ * one per `exp`), features [stochExtreme, emaDistAtr, htf 1/0/null, rejection code, volRatio, wait 1/-1/0/null]]. */
+const REJ = ['long lower wick', 'bullish engulfing', 'long upper wick', 'bearish engulfing'];
+const tri = (v) => (v == null ? null : v ? 1 : 0);
+export function packSeed(list, exp) {
+  return list.map((x) => {
+    const f = x.features || {};
+    const res = exp.map((e) => {
+      const r = x.res && x.res[e];
+      return !r || r.r == null ? '.' : r.r > 0 ? '+' : r.r < 0 ? '-' : '0';
+    }).join('');
+    const feats = x.book === 'jumpFade' ? [f.jumpX ?? null] : [f.stochExtreme ?? null, f.emaDistAtr ?? null, tri(f.htf), f.rejection ? REJ.indexOf(f.rejection) : f.rejection === null ? -1 : null, f.volRatio ?? null, f.wait ?? null];
+    return [x.book, x.pair, x.chart, x.side === 'call' ? 'c' : 'p', x.barT, Math.round((x.t - x.barT) / 60000), res, feats];
+  });
+}
+export function unpackSeed(sd, R = BINARY_RULES) {
+  if (Array.isArray(sd.signals)) return sd.signals; // v1: full records
+  const exp = sd.exp || EXPIRIES;
+  return (sd.rows || []).map(([book, pair, chart, side, barT, wait, res, ft]) => {
+    const r = {};
+    exp.forEach((e, k) => {
+      const ch = res[k];
+      if (ch && ch !== '.') r[e] = { r: ch === '+' ? 1 : ch === '-' ? -1 : 0 };
+    });
+    let features;
+    let checks;
+    if (book === 'jumpFade') features = { jumpX: ft[0] };
+    else {
+      const [stochExtreme, emaDistAtr, htf, rej, volRatio, w] = ft;
+      features = { stochExtreme, emaDistAtr, htf: htf == null ? null : !!htf, rejection: rej == null ? undefined : rej < 0 ? null : REJ[rej], volRatio, wait: w };
+      checks = { htf: features.htf, rejection: !!features.rejection, vol: volRatio == null ? null : volRatio >= R.volLow && volRatio <= R.volHigh };
+    }
+    return { book, pair, chart, side: side === 'c' ? 'call' : 'put', barT, t: barT + wait * 60000, features, checks, res: r };
+  });
 }
 export const currencies = (pair) => pair.split('_');
 
@@ -144,6 +200,12 @@ export const BUCKETS = {
     if (v == null) return null;
     return v < 0.75 ? 'quiet market (under 0.75x usual)' : v > 1.75 ? 'fast market (over 1.75x usual)' : 'normal movement';
   },
+  // The 5-minute candle it waited for: did price move the trade's way before entry?
+  wait: (s) => {
+    const w = s.features && s.features.wait;
+    if (w == null) return null;
+    return w > 0 ? 'wait candle went your way' : w < 0 ? 'wait candle went against you' : 'wait candle flat';
+  },
 };
 
 /** Win rate by bucket at expiry e. */
@@ -181,7 +243,7 @@ export function proposals(byBook, skipped, cfg) {
     const [m1, m2] = halves(mine).map((h) => score(h, e, cfg));
     // A variation beats the owner's rules
     for (const [id, list] of Object.entries(byBook)) {
-      if (id === 'mine' || !BOOKS[id]) continue;
+      if (id === 'mine' || !BOOKS[id] || BOOKS[id].idea) continue;
       const v = score(list, e, cfg);
       if (v.n < L.minBook || base.n < L.minBook) continue;
       const [v1, v2] = halves(list).map((h) => score(h, e, cfg));
@@ -240,7 +302,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   const lastEnd = {}; // pair|chart -> end of the last candle evaluated
   const triedAt = {};
 
-  const fresh = () => ({ v: 1, rulesV: 2, running: true, startedAt: Date.now(), signals: [], thoughts: [], news: { at: 0, events: [], error: '' }, proposals: [], seenProposals: {} });
+  const fresh = () => ({ v: 1, rulesV: 3, running: true, startedAt: Date.now(), signals: [], thoughts: [], news: { at: 0, events: [], error: '' }, proposals: [], seenProposals: {} });
   let dirty = false;
   const save = () => {
     dirty = false;
@@ -253,6 +315,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   };
   const nice = (p) => p.replace('_', '/');
   const pxFmt = (pair, x) => Number(x).toFixed(pair.includes('JPY') ? 3 : 5);
+  const etClock = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
   async function api(path) {
     const r = await doFetch(C.base + path, { headers: { authorization: `Bearer ${C.token}`, 'accept-datetime-format': 'RFC3339' }, signal: AbortSignal.timeout(20000) });
@@ -343,11 +406,16 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       let htf; // the bigger chart's trend, fetched only when something fires
       const made = {};
       for (const [id, book] of Object.entries(BOOKS)) {
+        if (book.idea) continue;
         let sig;
         if (book.check) {
           // D/E/F: your rules' signal, only when its extra check passed
           if (!made.mine || !made.mine.checks || !made.mine.checks[book.check]) continue;
           sig = made.mine;
+        } else if (book.same) {
+          // G: your rules' signal, entered at once
+          if (!made[book.same]) continue;
+          sig = made[book.same];
         } else {
           sig = srSignal(bars, ind, i, book.rules, null);
           if (sig.none) continue;
@@ -358,11 +426,14 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         if (s.signals.some((x) => x.book === id && x.pair === pair && x.chart === ch.id && x.barT === last.end)) continue;
         const p = px[pair];
         if (!p || !p.tradeable) continue;
-        const near = newsNear(s.news.events, pair, now, cfg);
-        const medium = newsNear(s.news.events, pair, now, cfg, 'Medium');
+        // Everything but G waits for the next 5-minute candle to close, then enters (owner, Dec 10).
+        const enterAt = book.now ? now : last.end + WAIT_MIN * 60000;
+        const near = newsNear(s.news.events, pair, enterAt, cfg);
+        const medium = newsNear(s.news.events, pair, enterAt, cfg, 'Medium');
         const rec = {
-          id: `${id}-${pair}-${ch.id}-${last.end}`, book: id, pair, chart: ch.id, side: sig.side, barT: last.end, t: now, entry: p.mid,
-          why: sig.why, features: sig.features, checks: sig.checks, level: sig.level,
+          id: `${id}-${pair}-${ch.id}-${last.end}`, book: id, pair, chart: ch.id, side: sig.side, barT: last.end, t: enterAt,
+          entry: book.now ? p.mid : null, signalPx: p.mid,
+          why: sig.why, features: { ...sig.features }, checks: sig.checks, level: sig.level,
           news: near.length ? near.map((e) => `${e.cur} ${e.title} at ${new Date(e.t).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })}`) : null,
           newsUnknown: !s.news.events.length || undefined,
           mediumNews: medium.length > 0 || undefined,
@@ -372,16 +443,79 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         dirty = true;
         if (id === 'mine') {
           think(rec.skip
-            ? `Skipped a ${rec.side.toUpperCase()} on ${nice(pair)} (${ch.id} chart): ${rec.news.join('; ')}. Scoring it on the side anyway.`
-            : `${rec.side.toUpperCase()} ${nice(pair)} at ${pxFmt(pair, p.mid)} (${ch.id} chart): ${sig.why}.${rec.newsUnknown ? ' News calendar not loaded.' : ''}`);
+            ? `Skipped a ${rec.side.toUpperCase()} setup on ${nice(pair)} (${ch.id} chart): ${rec.news.join('; ')}. Scoring it on the side anyway.`
+            : `${rec.side.toUpperCase()} setup on ${nice(pair)} (${ch.id} chart, bounce candle closed at ${pxFmt(pair, p.mid)}): ${sig.why}. Waiting for the next 5-minute candle; enters at ${etClock(enterAt)}.${rec.newsUnknown ? ' News calendar not loaded.' : ''}`);
         }
       }
+    }
+  }
+
+  /** Signals waiting for their 5-minute candle: enter at its close. */
+  async function enterPending(now, px) {
+    let lookups = 0;
+    for (const sg of s.signals) {
+      if (sg.entry != null || sg.missed || now < sg.t) continue;
+      let x = null;
+      if (now - sg.t <= 60000 && px[sg.pair]) x = px[sg.pair].mid;
+      else if (now - sg.t < 3 * 864e5 && lookups < 30) {
+        lookups++;
+        x = await priceAt(sg.pair, sg.t).catch(() => null);
+      }
+      if (x == null) {
+        if (now - sg.t > 864e5) {
+          sg.missed = true;
+          for (const e of EXPIRIES) sg.res[e] = { px: null, r: null, missed: true };
+          dirty = true;
+        }
+        continue;
+      }
+      sg.entry = x;
+      const w = x === sg.signalPx ? 0 : (x > sg.signalPx) === (sg.side === 'call') ? 1 : -1;
+      sg.features = { ...(sg.features || {}), wait: w };
+      dirty = true;
+      if (sg.book === 'mine' && !sg.skip) {
+        think(`${sg.side.toUpperCase()} ${nice(sg.pair)} at ${pxFmt(sg.pair, x)} (${sg.chart} chart), entered after the wait candle, which went ${w > 0 ? 'your way' : w < 0 ? 'against you' : 'nowhere'} (${pxFmt(sg.pair, sg.signalPx)} at the bounce).`);
+      }
+    }
+  }
+
+  /** "Bet against big jumps": 1-minute candles, every pair, once a minute. */
+  async function scanJumps(now) {
+    const due = Math.floor(now / 60000) * 60000;
+    for (const pair of C.pairs) {
+      const key = `${pair}|jump`;
+      if ((lastEnd[key] || 0) >= due) continue;
+      if (triedAt[key] && now - triedAt[key] < 15000) continue;
+      triedAt[key] = now;
+      const bars = await candles(pair, 'M1', 1, JUMP_RULES.lookback + 40);
+      const last = bars[bars.length - 1];
+      if (!last) continue;
+      if (last.end < due && now - due < 60000) continue; // not finished yet; try again shortly
+      lastEnd[key] = Math.max(last.end, due);
+      if (now - last.end > 2 * 60000) continue; // stale (market quiet or closed)
+      const prev = bars[bars.length - 2];
+      if (!prev || last.t !== prev.end || !inWindow(last.end)) continue;
+      const j = findJumps(bars).find((x) => x.i === bars.length - 2);
+      if (!j) continue;
+      if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && x.barT === prev.end)) continue;
+      const near = newsNear(s.news.events, pair, last.end, cfg);
+      const rec = {
+        id: `jumpFade-${pair}-1m-${prev.end}`, book: 'jumpFade', pair, chart: '1m', side: j.side, barT: prev.end, t: last.end, entry: last.c,
+        why: `1-minute candle ${j.x}x the usual size ${j.side === 'put' ? 'up' : 'down'} at ${etClock(prev.t)}; betting it comes back`,
+        features: { jumpX: j.x, jumpFrom: prev.o, jumpTo: prev.c },
+        news: near.length ? near.map((e) => `${e.cur} ${e.title} at ${etClock(e.t)}`) : null,
+        skip: null, res: {},
+      };
+      s.signals.push(rec);
+      dirty = true;
+      think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later.${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
   }
 
   async function settle(now, px) {
     let lookups = 0;
     for (const sg of s.signals) {
+      if (sg.entry == null) continue; // still waiting for its 5-minute candle
       for (const e of EXPIRIES) {
         if (sg.res[e]) continue;
         const at = sg.t + e * 60000;
@@ -433,7 +567,11 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (nearWindow || !s.news.events.length) await refreshNews(now);
       if (open || pending) {
         const px = await prices();
-        if (open && s.running) for (const ch of CHARTS) await scanChart(ch, now, px);
+        if (open && s.running) {
+          for (const ch of CHARTS) await scanChart(ch, now, px);
+          await scanJumps(now);
+        }
+        await enterPending(now, px);
         await settle(now, px);
         learn();
       }
@@ -470,6 +608,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       };
     });
     const learnList = [...seed.filter((x) => x.book === 'mine'), ...taken];
+    const jumps = s.signals.filter((x) => x.book === 'jumpFade');
+    const jumpHist = seed.filter((x) => x.book === 'jumpFade');
     const z = zoned(now, TZ);
     const today = s.news.events.filter((e) => e.impact === 'High' && C.pairs.some((p) => currencies(p).includes(e.cur)) && e.t > now - 3600e3 && e.t < now + 36 * 3600e3);
     return {
@@ -482,9 +622,14 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       proposals: s.proposals,
       news: { at: s.news.at, error: s.news.error, upcoming: today.slice(0, 20) },
       recent: mine.slice(-40).reverse(),
+      jumps: {
+        n: jumps.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps, e, cfg)])), hist: jumpHist.length,
+        histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist, e, cfg)])),
+        recent: jumps.slice(-20).reverse(), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
+      },
       variants: s.signals.filter((x) => x.book !== 'mine').slice(-30).reverse(),
       thoughts: s.thoughts.slice(-40),
-      rules: { pairs: C.pairs, charts: CHARTS.map((c) => c.id), expiries: EXPIRIES, session: BINARY_RULES.session, rolloverFrom: BINARY_RULES.rolloverFrom, rolloverTo: BINARY_RULES.rolloverTo, fridayEnd: BINARY_RULES.fridayEnd, newsBeforeMin: cfg.newsBeforeMin, newsAfterMin: cfg.newsAfterMin },
+      rules: { pairs: C.pairs, charts: CHARTS.map((c) => c.id), expiries: EXPIRIES, waitMin: WAIT_MIN, session: BINARY_RULES.session, rolloverFrom: BINARY_RULES.rolloverFrom, rolloverTo: BINARY_RULES.rolloverTo, fridayEnd: BINARY_RULES.fridayEnd, newsBeforeMin: cfg.newsBeforeMin, newsAfterMin: cfg.newsAfterMin },
     };
   }
 
@@ -500,9 +645,19 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         if (had) think('Rules changed (your call): MACD dropped. Your rules are now 200 EMA trend + support/resistance + stochastic. The old rules (with MACD) keep running as rule test B. Earlier signals were moved to match.');
         dirty = true;
       }
+      if (s.rulesV < 3) {
+        // Owner (Dec 10): wait for the next 5-minute candle after the bounce, then enter.
+        const had = s.signals.filter((x) => x.book === 'mine').length;
+        s.signals = remapV2(s.signals);
+        s.rulesV = 3;
+        think(`Rules changed (your call): your rules now wait for the next 5-minute candle to close after the bounce and enter then, on every chart. Rule test G keeps entering right on the bounce, the old way, so the two can be compared.${had ? ` Your ${had} earlier signals entered on the bounce, so they moved to G; the other tests start fresh.` : ''} Also new: a test that bets against big 1-minute jumps.`);
+        dirty = true;
+      }
       const sd = await readJSON('fxseed.json', null);
-      if (sd && Array.isArray(sd.signals)) {
-        const list = (sd.rulesV || 1) < 2 ? remapV1(sd.signals) : sd.signals;
+      if (sd && (Array.isArray(sd.signals) || Array.isArray(sd.rows))) {
+        let list = unpackSeed(sd);
+        if ((sd.rulesV || 1) < 2) list = remapV1(list);
+        if ((sd.rulesV || 1) < 3) list = remapV2(list);
         seed = list.filter((x) => BOOKS[x.book] && x.res).map((x) => ({ ...x, seed: true }));
         seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
       }
