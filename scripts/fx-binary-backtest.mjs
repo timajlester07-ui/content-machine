@@ -148,6 +148,25 @@ for (const [id, name] of BOOKS) {
   console.log(`  ${'1st half'.padEnd(10)}${EXP.map((e) => cell(tally(h1, e))).join('')}`);
   console.log(`  ${'2nd half'.padEnd(10)}${EXP.map((e) => cell(tally(h2, e))).join('')}`);
 }
+// Your rules by New York hour, by pair and by chart (owner, Dec 10: the bot now runs around the clock)
+{
+  const L = signals.filter((x) => x.book === 'mine');
+  const hr = (t) => Math.floor(zoned(t, R.tz).minutes / 60);
+  const label = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  console.log('\nYOUR RULES BY HOUR (New York time, hour the signal came in)');
+  console.log(head);
+  for (let h = 0; h < 24; h++) {
+    const l = L.filter((x) => hr(x.t) === h);
+    if (l.length) console.log(`  ${label(h).padEnd(10)}${EXP.map((e) => cell(tally(l, e))).join('')}`);
+  }
+  console.log('\nYOUR RULES BY PAIR');
+  console.log(head);
+  for (const pair of C.pairs) console.log(`  ${pair.replace('_', '/').padEnd(10)}${EXP.map((e) => cell(tally(L.filter((x) => x.pair === pair), e))).join('')}`);
+  const sess = [['Asia 7 PM-3 AM', (h) => h >= 19 || h < 3], ['London 3-8 AM', (h) => h >= 3 && h < 8], ['Overlap 8 AM-12', (h) => h >= 8 && h < 12], ['NY 12-5 PM', (h) => h >= 12 && h < 17], ['Evening 5-7 PM', (h) => h >= 17 && h < 19]];
+  console.log('\nYOUR RULES BY SESSION (New York time)');
+  console.log(`  ${'session'.padEnd(17)}${EXP.map((e) => `${e} min`.padEnd(14)).join('')}`);
+  for (const [name, f] of sess) console.log(`  ${name.padEnd(17)}${EXP.map((e) => cell(tally(L.filter((x) => f(hr(x.t))), e))).join('')}`);
+}
 console.log('\nBASELINE (every candle, follow the 200 EMA)');
 console.log(head);
 for (const [ch] of CHARTS) console.log(`  ${ch.padEnd(10)}${EXP.map((e) => `${pc({ rate: base[ch][e][0] / (base[ch][e][0] + base[ch][e][1]) })}        `).join('')}`);
