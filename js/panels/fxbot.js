@@ -1,5 +1,5 @@
 /*
- * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 6 AM-4 PM New York, scored at
+ * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs whenever the currency market is open, scored at
  * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
@@ -76,7 +76,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const hm = (m) => `${m % 720 === 0 ? 12 : Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'PM' : 'AM'}`;
     const rows = [
       ['Pairs', r.pairs.map(nice).join(', ')],
-      ['Hours', `${hm(r.startMin)} to ${hm(r.endMin)} New York time, Monday to Friday`],
+      ['Hours', `around the clock while the currency market is open: Sunday ${hm(r.rolloverTo)} to Friday ${hm(r.fridayEnd)} New York time. No new signals ${hm(r.rolloverFrom)}–${hm(r.rolloverTo)} each day, when the market rolls over and spreads widen`],
       ['Charts', '5, 15, 30 and 60-minute, each scored on its own'],
       ['Trend', 'calls only above the 200 EMA, puts only below it'],
       ['Levels', 'support and resistance from zigzag swings; price must be at support (calls) or resistance (puts)'],
@@ -134,7 +134,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     src.className = 'pill ' + (st.lastError ? 'is-warn' : 'is-on');
     const c = st.clock;
     const nowEt = `${Math.floor(c.minutes / 60) % 12 || 12}:${String(c.minutes % 60).padStart(2, '0')} ${c.minutes >= 720 ? 'PM' : 'AM'}`;
-    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? `taking signals until ${clock(st.rules.endMin)}` : `outside ${clock(st.rules.startMin)}–${clock(st.rules.endMin)}: no new signals`}. No real money.`;
+    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? 'market open: taking signals' : c.weekday === 'Sat' || (c.weekday === 'Sun' && c.minutes < st.rules.rolloverTo) || (c.weekday === 'Fri' && c.minutes >= st.rules.fridayEnd) ? 'market closed for the weekend: no new signals' : '5 PM rollover: no new signals for a few minutes'}. No real money.`;
 
     $('fxState').textContent = st.running ? (c.open ? 'Watching' : 'Waiting') : 'Paused';
     $('fxState').className = 'pill ' + (st.running ? 'is-on' : '');
@@ -172,7 +172,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         .map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <span class="tag">${x.chart}</span>${x.skip ? ` <span class="tag down" title="${esc((x.news || []).join('; '))}">skipped: news</span>` : ''}${x.newsUnknown ? ' <span class="tag">news unknown</span>' : ''}
           <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
           <td class="r num">${px(x.pair, x.entry)}</td></tr>`)
-        .join('') || `<tr><td colspan="3" class="empty">Signals land here between ${clock(st.rules.startMin)} and ${clock(st.rules.endMin)} New York time, about 10 a day across all pairs and charts.</td></tr>`
+        .join('') || `<tr><td colspan="3" class="empty">Signals land here whenever the currency market is open (Sunday evening to Friday afternoon, New York time).</td></tr>`
     }</tbody>`;
 
     // Live win rate, with last year's (backtest) underneath in grey.
@@ -249,13 +249,13 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels['fx-bot'] = {
     eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
-    sub: 'Calls and puts on the 7 major currency pairs, 6 AM–4 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
+    sub: 'Calls and puts on the 7 major currency pairs whenever the market is open: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';
       if (!st.configured) return 'not connected';
       const a = st.grid && st.grid.all[60];
-      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : `waiting for ${clock(st.rules.startMin)}`;
+      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : 'market closed';
     },
     summary: () => {
       if (!SERVER || !st) return 'The PO Bot runs on the Jarvis server.';

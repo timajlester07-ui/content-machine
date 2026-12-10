@@ -3,8 +3,8 @@
 // it reads OANDA practice prices, records each signal and checks the price at each expiry.
 //
 //   Rules:    server/fxsr.mjs PO_RULES (200 EMA trend, price at zigzag support/resistance, stochastic
-//             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals 6 AM - 4 PM
-//             New York, Monday-Friday, on the 5, 15, 30 and 60-minute charts.
+//             turning from oversold/overbought; MACD dropped by the owner on Dec 8). Signals whenever the currency
+//             market is open (Sunday 5 PM - Friday 5 PM New York, see inSession), on the 5, 15, 30 and 60-minute charts.
 //   Paper:    $100 a call or put at an 85% payout (FX_PAYOUT): a win pays $85, a loss costs $100,
 //             a tie returns the stake. Break-even is 54.1% wins.
 //   News:     the week's economic calendar (high impact). A signal is skipped if high-impact news for
@@ -16,7 +16,7 @@
 //             rules by itself.
 
 import { fxConfig } from './fxbot.mjs';
-import { BINARY_RULES, PO_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
+import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -307,10 +307,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     }
   }
 
-  const inWindow = (ms) => {
-    const z = zoned(ms, TZ);
-    return z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= BINARY_RULES.startMin && z.minutes < BINARY_RULES.endMin;
-  };
+  const inWindow = (ms) => inSession(ms, BINARY_RULES);
 
   const htfCache = {};
   async function htfTrend(pair, gran, T) {
@@ -340,7 +337,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       lastEnd[key] = Math.max(last.end, due);
       if (firstLook && now - last.end > ms) continue; // after a restart, don't act on an old candle
       if (now - last.end > 5 * 60000) continue; // stale: no fresh candle (market quiet or closed)
-      if (!inWindow(last.end)) continue; // the signal window (6:00 AM to 3:59 PM New York)
+      if (!inWindow(last.end)) continue; // the signal window (market open, not at the 5 PM rollover)
       const i = bars.length - 1;
       const ind = indicators(bars, BINARY_RULES); // the variations share the indicators
       let htf; // the bigger chart's trend, fetched only when something fires
@@ -432,7 +429,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       const pending = s.signals.some((x) => EXPIRIES.some((e) => !x.res[e]));
       const open = inWindow(now);
       const z = zoned(now, TZ);
-      const nearWindow = z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= BINARY_RULES.startMin - 90 && z.minutes < BINARY_RULES.endMin + 5;
+      const nearWindow = z.weekday !== 'Sat'; // the market runs Sunday evening to Friday evening
       if (nearWindow || !s.news.events.length) await refreshNews(now);
       if (open || pending) {
         const px = await prices();
@@ -487,7 +484,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       recent: mine.slice(-40).reverse(),
       variants: s.signals.filter((x) => x.book !== 'mine').slice(-30).reverse(),
       thoughts: s.thoughts.slice(-40),
-      rules: { pairs: C.pairs, charts: CHARTS.map((c) => c.id), expiries: EXPIRIES, startMin: BINARY_RULES.startMin, endMin: BINARY_RULES.endMin, newsBeforeMin: cfg.newsBeforeMin, newsAfterMin: cfg.newsAfterMin },
+      rules: { pairs: C.pairs, charts: CHARTS.map((c) => c.id), expiries: EXPIRIES, session: BINARY_RULES.session, rolloverFrom: BINARY_RULES.rolloverFrom, rolloverTo: BINARY_RULES.rolloverTo, fridayEnd: BINARY_RULES.fridayEnd, newsBeforeMin: cfg.newsBeforeMin, newsAfterMin: cfg.newsAfterMin },
     };
   }
 
@@ -510,7 +507,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
       }
       if (configured && practiceOnly) {
-        if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, 6 AM-4 PM New York, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
+        if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, whenever the currency market is open, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
         timer = setInterval(tick, 20_000);
         tick();
       }

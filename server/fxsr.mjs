@@ -25,8 +25,9 @@ export const SR_RULES = {
 };
 // Calls and puts with a fixed expiry (owner, Dec 8): a call wins if price is higher at expiry, a put if
 // lower. No stop or target, so the stop-distance and room-to-target checks don't apply.
-// Hours: 6 AM - 4 PM New York (owner: end moved from 2 PM to 4 PM on Dec 8, start from 8 AM to 6 AM on Dec 10).
-export const BINARY_RULES = { ...SR_RULES, startMin: 6 * 60, endMin: 16 * 60, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
+// Hours (owner, Dec 10): whenever the currency market is open, see inSession(). Earlier windows were
+// 8 AM - 2 PM (backtests), then 8 AM - 4 PM and 6 AM - 4 PM New York.
+export const BINARY_RULES = { ...SR_RULES, session: 'fx24', rolloverFrom: 16 * 60 + 45, rolloverTo: 17 * 60 + 15, fridayEnd: 16 * 60, binary: true, expiries: [2, 5, 15, 30, 60], volLow: 0.75, volHigh: 1.75, volLookback: 500 };
 // The PO Bot's live rules (owner, Dec 8, after the backtests): MACD dropped. Trend (200 EMA) + price at
 // zigzag support/resistance + stochastic turning from oversold/overbought. BINARY_RULES (with MACD)
 // stays as a rule test.
@@ -96,6 +97,23 @@ export function trendAt(bars, e200, T) {
 
 /* ---------- clock ---------- */
 const fmtCache = new Map();
+/**
+ * Is the PO Bot taking new signals at time ms? With session 'fx24': whenever the currency market is
+ * open, Sunday 5 PM to Friday 5 PM New York, except around the daily 5 PM rollover (rolloverFrom to
+ * rolloverTo: spreads widen and prices jump; this also skips the first 15 minutes after the Sunday open)
+ * and after fridayEnd on Friday, so every expiry is scored before the weekend close.
+ * Otherwise: Monday-Friday, startMin to endMin.
+ */
+export function inSession(ms, R = BINARY_RULES) {
+  const z = zoned(ms, R.tz);
+  const m = z.minutes;
+  if (R.session !== 'fx24') return z.weekday !== 'Sat' && z.weekday !== 'Sun' && m >= R.startMin && m < R.endMin;
+  if (z.weekday === 'Sat') return false;
+  if (z.weekday === 'Sun') return m >= R.rolloverTo;
+  if (z.weekday === 'Fri') return m < R.fridayEnd;
+  return m < R.rolloverFrom || m >= R.rolloverTo;
+}
+
 export function zoned(ms, tz) {
   const key = tz + Math.floor(ms / 60000);
   const hit = fmtCache.get(key);

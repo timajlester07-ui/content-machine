@@ -1,6 +1,6 @@
 // Backtest the PO Bot's call/put signals (owner's rules, Dec 8) and every rule test on OANDA's past prices.
 //
-// Rules: server/fxsr.mjs. Signals 6 AM - 4 PM New York (BINARY_RULES hours), Monday-Friday, on the 5, 15, 30 and 60-minute
+// Rules: server/fxsr.mjs. Signals whenever the market is open (New York time) (BINARY_RULES hours), Monday-Friday, on the 5, 15, 30 and 60-minute
 // charts. A call wins if the price is higher at expiry than at the signal, a put if lower; equal is a
 // tie. Signal price = close of the candle that triggered it; expiry price = close of the 1-minute
 // candle ending at expiry (2, 5, 15, 30 and 60 minutes).
@@ -17,7 +17,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
-import { BINARY_RULES as R, PO_RULES, indicators, srSignal, zoned, enrich, trendAt, ema } from '../server/fxsr.mjs';
+import { BINARY_RULES as R, PO_RULES, indicators, srSignal, zoned, inSession, enrich, trendAt, ema } from '../server/fxsr.mjs';
 
 const C = fxConfig();
 if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
@@ -59,13 +59,10 @@ async function candles(pair, gran, mins, fromMs) {
 const now = Date.now();
 const from = now - DAYS * 864e5;
 const mid = from + (now - from) / 2;
-const inWindow = (T) => {
-  const z = zoned(T, R.tz);
-  return z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= R.startMin && z.minutes < R.endMin;
-};
+const inWindow = (T) => inSession(T, R);
 const history = (mins) => from - mins * 300 * 60000 * 1.6 - 5 * 864e5;
 
-console.log(`PO Bot backtest: ${C.pairs.join(', ')}, last ${DAYS} days, 6 AM-4 PM New York, OANDA practice prices...`);
+console.log(`PO Bot backtest: ${C.pairs.join(', ')}, last ${DAYS} days, whenever the market is open (New York time), OANDA practice prices...`);
 const signals = [];
 const base = {}; // chart -> exp -> [w, l]
 for (const [ch] of CHARTS) base[ch] = Object.fromEntries(EXP.map((e) => [e, [0, 0]]));
