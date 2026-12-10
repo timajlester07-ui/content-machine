@@ -1,5 +1,5 @@
 /*
- * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 8 AM-4 PM New York, scored at
+ * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs, 6 AM-4 PM New York, scored at
  * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
@@ -249,13 +249,13 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels['fx-bot'] = {
     eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
-    sub: 'Calls and puts on the 7 major currency pairs, 8 AM–4 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
+    sub: 'Calls and puts on the 7 major currency pairs, 6 AM–4 PM New York: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
       if (!SERVER) return 'needs server';
       if (!st) return 'connecting';
       if (!st.configured) return 'not connected';
       const a = st.grid && st.grid.all[60];
-      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : 'waiting for 8 AM';
+      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : `waiting for ${clock(st.rules.startMin)}`;
     },
     summary: () => {
       if (!SERVER || !st) return 'The PO Bot runs on the Jarvis server.';
