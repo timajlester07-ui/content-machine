@@ -21,7 +21,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
 import { BINARY_RULES as R, PO_RULES, indicators, srSignal, zoned, inSession, enrich, trendAt, ema } from '../server/fxsr.mjs';
-import { findJumps } from '../server/fxjump.mjs';
+import { findJumps, pullbackOf, jumpGroups, JUMP_GROUPS } from '../server/fxjump.mjs';
 import { packSeed, WAIT_MIN } from '../server/fxcalls.mjs';
 
 const C = fxConfig();
@@ -90,7 +90,7 @@ for (const pair of C.pairs) {
     const b = m1[j.i];
     const nx = m1[j.i + 1];
     if (!nx || nx.t !== b.end || nx.end < from || !inWindow(nx.end)) continue;
-    signals.push({ book: 'jumpFade', pair, chart: '1m', side: j.side, t: nx.end, barT: b.end, entry: nx.c, features: { jumpX: j.x }, res: outcome(j.side, nx.end, nx.c), seed: true });
+    signals.push({ book: 'jumpFade', pair, chart: '1m', side: j.side, t: nx.end, barT: b.end, entry: nx.c, features: { jumpX: j.x, pull: pullbackOf(b, nx) }, res: outcome(j.side, nx.end, nx.c), seed: true });
   }
   m1.length = 0;
   const htfBars = {};
@@ -209,6 +209,11 @@ for (const [id, name] of BOOKS) {
   }
   console.log('  by pair:');
   for (const pair of C.pairs) console.log(`  ${pair.replace('_', '/').padEnd(10)}${EXP.map((e) => cell(tally(L.filter((x) => x.pair === pair), e))).join('')}`);
+  console.log('  pickier versions (the live jump card):');
+  for (const g of JUMP_GROUPS) {
+    const l = L.filter((x) => jumpGroups(x).includes(g.id));
+    console.log(`  ${g.id.padEnd(10)}${EXP.map((e) => cell(tally(l, e))).join('')}  ${g.name}, ${l.length} (halves at 15m ${pc(tally(l.filter((x) => x.t < mid), 15))} / ${pc(tally(l.filter((x) => x.t >= mid), 15))})`);
+  }
   console.log('  by jump size:');
   for (const [name, f] of [['8-10x', (x) => x < 10], ['10-15x', (x) => x >= 10 && x < 15], ['15x+', (x) => x >= 15]]) console.log(`  ${name.padEnd(10)}${EXP.map((e) => cell(tally(L.filter((x) => f(x.features.jumpX)), e))).join('')}`);
 }

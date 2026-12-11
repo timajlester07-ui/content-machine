@@ -20,7 +20,7 @@
 
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
-import { JUMP_RULES, findJumps } from './fxjump.mjs';
+import { JUMP_RULES, JUMP_GROUPS, findJumps, pullbackOf, jumpGroups } from './fxjump.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -108,7 +108,7 @@ export function packSeed(list, exp) {
       const r = x.res && x.res[e];
       return !r || r.r == null ? '.' : r.r > 0 ? '+' : r.r < 0 ? '-' : '0';
     }).join('');
-    const feats = x.book === 'jumpFade' ? [f.jumpX ?? null] : [f.stochExtreme ?? null, f.emaDistAtr ?? null, tri(f.htf), f.rejection ? REJ.indexOf(f.rejection) : f.rejection === null ? -1 : null, f.volRatio ?? null, f.wait ?? null];
+    const feats = x.book === 'jumpFade' ? [f.jumpX ?? null, f.pull ?? null] : [f.stochExtreme ?? null, f.emaDistAtr ?? null, tri(f.htf), f.rejection ? REJ.indexOf(f.rejection) : f.rejection === null ? -1 : null, f.volRatio ?? null, f.wait ?? null];
     return [x.book, x.pair, x.chart, x.side === 'call' ? 'c' : 'p', x.barT, Math.round((x.t - x.barT) / 60000), res, feats];
   });
 }
@@ -123,7 +123,7 @@ export function unpackSeed(sd, R = BINARY_RULES) {
     });
     let features;
     let checks;
-    if (book === 'jumpFade') features = { jumpX: ft[0] };
+    if (book === 'jumpFade') features = { jumpX: ft[0], pull: ft[1] ?? null };
     else {
       const [stochExtreme, emaDistAtr, htf, rej, volRatio, w] = ft;
       features = { stochExtreme, emaDistAtr, htf: htf == null ? null : !!htf, rejection: rej == null ? undefined : rej < 0 ? null : REJ[rej], volRatio, wait: w };
@@ -499,16 +499,20 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (!j) continue;
       if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && x.barT === prev.end)) continue;
       const near = newsNear(s.news.events, pair, last.end, cfg);
+      const pull = pullbackOf(prev, last);
       const rec = {
         id: `jumpFade-${pair}-1m-${prev.end}`, book: 'jumpFade', pair, chart: '1m', side: j.side, barT: prev.end, t: last.end, entry: last.c,
         why: `1-minute candle ${j.x}x the usual size ${j.side === 'put' ? 'up' : 'down'} at ${etClock(prev.t)}; betting it comes back`,
-        features: { jumpX: j.x, jumpFrom: prev.o, jumpTo: prev.c },
+        features: { jumpX: j.x, jumpFrom: prev.o, jumpTo: prev.c, pull },
         news: near.length ? near.map((e) => `${e.cur} ${e.title} at ${etClock(e.t)}`) : null,
         skip: null, res: {},
       };
+      rec.groups = jumpGroups(rec);
       s.signals.push(rec);
       dirty = true;
-      think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later.${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
+      const how = pull < 0 ? 'price kept going the jump\'s way' : `price already gave back ${Math.round(pull * 100)}%`;
+      const grade = rec.groups.includes('best') ? 'Passes the pickiest version (still going, good hours).' : rec.groups.includes('still') ? 'Passes the "still going" version (outside the best hours).' : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
+      think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
   }
 
@@ -625,7 +629,13 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       jumps: {
         n: jumps.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps, e, cfg)])), hist: jumpHist.length,
         histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist, e, cfg)])),
-        recent: jumps.slice(-20).reverse(), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
+        // The pickier versions, side by side (live, and last year where the history has the pullback)
+        groups: JUMP_GROUPS.map((g) => {
+          const l = jumps.filter((x) => jumpGroups(x).includes(g.id));
+          const h = jumpHist.filter((x) => (g.id === 'all' || (x.features && x.features.pull != null)) && jumpGroups(x).includes(g.id));
+          return { id: g.id, name: g.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
+        }),
+        recent: jumps.slice(-20).reverse().map((x) => ({ ...x, groups: jumpGroups(x) })), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
       },
       variants: s.signals.filter((x) => x.book !== 'mine').slice(-30).reverse(),
       thoughts: s.thoughts.slice(-40),

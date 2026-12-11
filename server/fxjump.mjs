@@ -13,6 +13,33 @@ import { zoned } from './fxsr.mjs';
 
 export const JUMP_RULES = { mult: 8, lookback: 240, gapMin: 15, skipScheduled: true, tz: 'America/New_York' };
 
+/** Share of the jump given back by the entry candle's close: < 0 = kept going, 0.5 = gave back half. */
+export function pullbackOf(jump, entry) {
+  const jb = jump.c - jump.o;
+  return jb ? Math.round(((jump.c - entry.c) / jb) * 100) / 100 : 0;
+}
+
+/*
+ * Pickier versions (owner's 62-70% goal, Dec 11; scripts/fx-jump-research.mjs, 2,547 jumps):
+ *   still: price has not already come back: the entry minute kept going or gave back under 25% of the
+ *          jump. 15-minute wins 60.1% / 59.9% for the two parts, about 60% in both halves of the year,
+ *          vs 42.6% when it had already given back half. Known at entry, so it can be used live.
+ *   best:  still + the hours that did best in both halves (3-8 AM and 12-7 PM New York: London,
+ *          New York afternoon, evening). Asia evening and the 8 AM-noon overlap were weaker in both.
+ * All three are tested live side by side.
+ */
+export const JUMP_GROUPS = [
+  { id: 'all', name: 'Every 8x jump', test: () => true },
+  { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f) => f.pull != null && f.pull < 0.25 },
+  { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h) => f.pull != null && f.pull < 0.25 && ((h >= 3 && h < 8) || (h >= 12 && h < 19)) },
+];
+/** Which groups a jump record belongs to. */
+export function jumpGroups(rec, R = JUMP_RULES) {
+  const h = Math.floor(zoned(rec.t, R.tz).minutes / 60);
+  const f = rec.features || {};
+  return JUMP_GROUPS.filter((g) => g.test(f, h)).map((g) => g.id);
+}
+
 /**
  * Jumps in finished 1-minute candles (oldest first, { t, end, o, h, l, c }). Returns
  * [{ i, side, x }]: i = the jump candle, side = the FADED side (the bet), x = body / average body.
