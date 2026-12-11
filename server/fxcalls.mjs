@@ -20,7 +20,7 @@
 
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
-import { JUMP_RULES, JUMP_GROUPS, findJumps, pullbackOf, jumpGroups } from './fxjump.mjs';
+import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -108,7 +108,7 @@ export function packSeed(list, exp) {
       const r = x.res && x.res[e];
       return !r || r.r == null ? '.' : r.r > 0 ? '+' : r.r < 0 ? '-' : '0';
     }).join('');
-    const feats = x.book === 'jumpFade' ? [f.jumpX ?? null, f.pull ?? null] : [f.stochExtreme ?? null, f.emaDistAtr ?? null, tri(f.htf), f.rejection ? REJ.indexOf(f.rejection) : f.rejection === null ? -1 : null, f.volRatio ?? null, f.wait ?? null];
+    const feats = x.book === 'jumpFade' ? [f.jumpX ?? null, f.pull ?? null, f.driver ? DRIVERS.indexOf(f.driver) : null] : [f.stochExtreme ?? null, f.emaDistAtr ?? null, tri(f.htf), f.rejection ? REJ.indexOf(f.rejection) : f.rejection === null ? -1 : null, f.volRatio ?? null, f.wait ?? null];
     return [x.book, x.pair, x.chart, x.side === 'call' ? 'c' : 'p', x.barT, Math.round((x.t - x.barT) / 60000), res, feats];
   });
 }
@@ -123,7 +123,7 @@ export function unpackSeed(sd, R = BINARY_RULES) {
     });
     let features;
     let checks;
-    if (book === 'jumpFade') features = { jumpX: ft[0], pull: ft[1] ?? null };
+    if (book === 'jumpFade') features = { jumpX: ft[0], pull: ft[1] ?? null, driver: ft[2] == null ? null : DRIVERS[ft[2]] };
     else {
       const [stochExtreme, emaDistAtr, htf, rej, volRatio, w] = ft;
       features = { stochExtreme, emaDistAtr, htf: htf == null ? null : !!htf, rejection: rej == null ? undefined : rej < 0 ? null : REJ[rej], volRatio, wait: w };
@@ -300,6 +300,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   let lastError = '';
   let timer = null;
   const lastEnd = {}; // pair|chart -> end of the last candle evaluated
+  const jumpBars = {}; // pair -> latest 1-minute candles (jump test + currency strength)
+  let strength = null; // { at, list } currency strength meter, last hour
   const triedAt = {};
 
   const fresh = () => ({ v: 1, rulesV: 3, running: true, startedAt: Date.now(), signals: [], thoughts: [], news: { at: 0, events: [], error: '' }, proposals: [], seenProposals: {} });
@@ -339,7 +341,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       });
   }
   async function prices() {
-    const j = await api(`/v3/accounts/${C.account}/pricing?instruments=${C.pairs.join(',')}`);
+    // Your rules' pairs plus every pair the jump test watches (the 21 crosses, Dec 11)
+    const all = [...new Set([...C.pairs, ...JUMP_PAIRS])];
+    const j = await api(`/v3/accounts/${C.account}/pricing?instruments=${all.join(',')}`);
     const out = {};
     for (const p of j.prices || []) out[p.instrument] = { mid: (Number(p.bids[0].price) + Number(p.asks[0].price)) / 2, tradeable: p.tradeable !== false };
     return out;
@@ -482,17 +486,35 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   /** "Bet against big jumps": 1-minute candles, every pair, once a minute. */
   async function scanJumps(now) {
     const due = Math.floor(now / 60000) * 60000;
-    for (const pair of C.pairs) {
+    // 1. This minute's 1-minute candles for all 28 pairs (7 dollar pairs + 21 crosses)
+    const fresh = [];
+    let fetched = 0;
+    for (const pair of JUMP_PAIRS) {
       const key = `${pair}|jump`;
       if ((lastEnd[key] || 0) >= due) continue;
       if (triedAt[key] && now - triedAt[key] < 15000) continue;
       triedAt[key] = now;
-      const bars = await candles(pair, 'M1', 1, JUMP_RULES.lookback + 40);
+      let bars;
+      try {
+        bars = await candles(pair, 'M1', 1, JUMP_RULES.lookback + 70);
+      } catch (e) {
+        if (C.pairs.includes(pair)) throw e; // a dollar pair failing is an OANDA problem; a cross is skipped this minute
+        continue;
+      }
+      fetched++;
       const last = bars[bars.length - 1];
       if (!last) continue;
       if (last.end < due && now - due < 60000) continue; // not finished yet; try again shortly
       lastEnd[key] = Math.max(last.end, due);
+      jumpBars[pair] = bars;
       if (now - last.end > 2 * 60000) continue; // stale (market quiet or closed)
+      fresh.push(pair);
+    }
+    if (fetched) strength = { at: now, list: strengthMeter(jumpBars, 60) };
+    // 2. A jump in the candle before the last one, on any pair
+    for (const pair of fresh) {
+      const bars = jumpBars[pair];
+      const last = bars[bars.length - 1];
       const prev = bars[bars.length - 2];
       if (!prev || last.t !== prev.end || !inWindow(last.end)) continue;
       const j = findJumps(bars).find((x) => x.i === bars.length - 2);
@@ -500,10 +522,18 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && x.barT === prev.end)) continue;
       const near = newsNear(s.news.events, pair, last.end, cfg);
       const pull = pullbackOf(prev, last);
+      // Currency strength in the jump minute: one pair, one currency, or the whole market?
+      const zOf = (p) => {
+        const b = jumpBars[p];
+        if (!b) return null;
+        const i = b.findIndex((x) => x.t === prev.t);
+        return i < 0 ? null : moveZ(b, i);
+      };
+      const st = jumpDriver(pair, prev.c > prev.o, zOf);
       const rec = {
         id: `jumpFade-${pair}-1m-${prev.end}`, book: 'jumpFade', pair, chart: '1m', side: j.side, barT: prev.end, t: last.end, entry: last.c,
         why: `1-minute candle ${j.x}x the usual size ${j.side === 'put' ? 'up' : 'down'} at ${etClock(prev.t)}; betting it comes back`,
-        features: { jumpX: j.x, jumpFrom: prev.o, jumpTo: prev.c, pull },
+        features: { jumpX: j.x, jumpFrom: prev.o, jumpTo: prev.c, pull, driver: st.driver, aShare: st.a, bShare: st.b },
         news: near.length ? near.map((e) => `${e.cur} ${e.title} at ${etClock(e.t)}`) : null,
         skip: null, res: {},
       };
@@ -512,7 +542,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       dirty = true;
       const how = pull < 0 ? 'price kept going the jump\'s way' : `price already gave back ${Math.round(pull * 100)}%`;
       const grade = rec.groups.includes('best') ? 'Passes the pickiest version (still going, good hours).' : rec.groups.includes('still') ? 'Passes the "still going" version (outside the best hours).' : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
-      think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
+      think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. Strength: ${driverText(pair, st.driver)}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
   }
 
@@ -626,7 +656,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       proposals: s.proposals,
       news: { at: s.news.at, error: s.news.error, upcoming: today.slice(0, 20) },
       recent: mine.slice(-40).reverse(),
+      strength,
       jumps: {
+        pairs: JUMP_PAIRS,
         n: jumps.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps, e, cfg)])), hist: jumpHist.length,
         histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist, e, cfg)])),
         // The pickier versions, side by side (live, and last year where the history has the pullback)
@@ -670,6 +702,14 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         if ((sd.rulesV || 1) < 3) list = remapV2(list);
         seed = list.filter((x) => BOOKS[x.book] && x.res).map((x) => ({ ...x, seed: true }));
         seedInfo = { n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, days: sd.days, from: sd.from, createdAt: sd.createdAt };
+      }
+      // Jump test history for all 28 pairs with currency strength (scripts/fx-jump-research2.mjs --seed):
+      // replaces the dollar-pair-only jump history in fxseed.json.
+      const js = await readJSON('fxjumpseed.json', null);
+      if (js && Array.isArray(js.rows)) {
+        const jl = unpackSeed(js).filter((x) => x.book === 'jumpFade' && x.res).map((x) => ({ ...x, seed: true }));
+        seed = [...seed.filter((x) => x.book !== 'jumpFade'), ...jl];
+        seedInfo = { ...(seedInfo || {}), n: seed.length, mine: seed.filter((x) => x.book === 'mine').length, jumpPairs: new Set(jl.map((x) => x.pair)).size };
       }
       if (configured && practiceOnly) {
         if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, whenever the currency market is open, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);

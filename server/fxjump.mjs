@@ -32,7 +32,88 @@ export const JUMP_GROUPS = [
   { id: 'all', name: 'Every 8x jump', test: () => true },
   { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f) => f.pull != null && f.pull < 0.25 },
   { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h) => f.pull != null && f.pull < 0.25 && ((h >= 3 && h < 8) || (h >= 12 && h < 19)) },
+  // Currency strength (Dec 11, scripts/fx-jump-research2.mjs): still-going jumps where BOTH currencies
+  // were moving against everything (a market-wide move) won 58.3%; one currency driving it, 60.4-62%.
+  { id: 'oneCur', name: 'Still going + one currency driving it (not market-wide)', test: (f) => f.pull != null && f.pull < 0.25 && f.driver != null && f.driver !== 'both' },
 ];
+
+/* ---------- more pairs and currency strength (Dec 11) ---------- */
+// The 8 major currencies in OANDA's order; every pair of them is an OANDA instrument (7 dollar pairs
+// + 21 crosses). In the backtest the crosses won as often as the dollar pairs.
+export const CURRENCIES = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
+export const JUMP_PAIRS = [];
+for (let a = 0; a < CURRENCIES.length; a++) for (let b = a + 1; b < CURRENCIES.length; b++) JUMP_PAIRS.push(`${CURRENCIES[a]}_${CURRENCIES[b]}`);
+
+/** Signed size of bars[i] in units of the average body of the `n` candles before it (null if too few). */
+export function moveZ(bars, i, n = JUMP_RULES.lookback) {
+  if (i < n || !bars[i]) return null;
+  let sum = 0;
+  for (let j = i - n; j < i; j++) sum += Math.abs(bars[j].c - bars[j].o);
+  return sum > 0 ? (bars[i].c - bars[i].o) / (sum / n) : null;
+}
+
+/**
+ * Currency strength in the jump minute: who moved? For a jump on A/B, every other pair containing A
+ * (or B) "agrees" if it moved at least 2x its usual size the way that means A got stronger (B weaker)
+ * for a jump up, the reverse for a jump down. `zOf(pair)` gives that pair's moveZ in the jump minute
+ * (or null). Returns { driver, a, b }: a/b = share of A's / B's other pairs that agreed, and driver:
+ *   'alone'  no other pair agreed      'mostly' under a third on both sides
+ *   'first'  A moved against everything      'second'  B moved against everything
+ *   'both'   both sides moved: a market-wide move
+ */
+export function jumpDriver(pair, up, zOf, pairs = JUMP_PAIRS) {
+  const [A, B] = pair.split('_');
+  const share = (cur, stronger) => {
+    let n = 0;
+    let yes = 0;
+    for (const p of pairs) {
+      if (p === pair || !p.split('_').includes(cur)) continue;
+      const v = zOf(p);
+      if (v == null || !Number.isFinite(v)) continue;
+      n++;
+      const sign = (p.split('_')[0] === cur) === stronger ? 1 : -1;
+      if (v * sign >= 2) yes++;
+    }
+    return n ? Math.round((yes / n) * 100) / 100 : null;
+  };
+  const a = share(A, up);
+  const b = share(B, !up);
+  if (a == null || b == null) return { driver: null, a, b };
+  const driver = a < 0.34 && b < 0.34 ? (a === 0 && b === 0 ? 'alone' : 'mostly') : a >= 0.34 && b >= 0.34 ? 'both' : a >= 0.34 ? 'first' : 'second';
+  return { driver, a, b };
+}
+export const DRIVERS = ['alone', 'mostly', 'first', 'second', 'both'];
+/** Plain-English strength note for a jump on `pair`. */
+export function driverText(pair, driver) {
+  const [A, B] = pair.split('_');
+  return {
+    alone: 'only this pair moved (a one-pair blip)',
+    mostly: 'mostly this pair on its own',
+    first: `${A} was moving against everything (a ${A} move)`,
+    second: `${B} was moving against everything (a ${B} move)`,
+    both: `both ${A} and ${B} were moving against everything (market-wide)`,
+  }[driver] || 'currency strength unknown';
+}
+
+/**
+ * Currency strength meter: each currency's average % move against the other 7 over the last
+ * `mins` minutes, from 1-minute candles of all 28 pairs (barsByPair). Positive = getting stronger.
+ */
+export function strengthMeter(barsByPair, mins = 60) {
+  const sum = Object.fromEntries(CURRENCIES.map((c) => [c, 0]));
+  const cnt = Object.fromEntries(CURRENCIES.map((c) => [c, 0]));
+  for (const [pair, bars] of Object.entries(barsByPair)) {
+    if (!bars || bars.length < mins + 1) continue;
+    const a = bars[bars.length - 1 - mins].c;
+    const pct = ((bars[bars.length - 1].c - a) / a) * 100;
+    const [A, B] = pair.split('_');
+    sum[A] += pct;
+    cnt[A]++;
+    sum[B] -= pct;
+    cnt[B]++;
+  }
+  return CURRENCIES.map((c) => ({ cur: c, pct: cnt[c] ? Math.round((sum[c] / cnt[c]) * 1000) / 1000 : null, pairs: cnt[c] })).sort((x, y) => (y.pct ?? -1e9) - (x.pct ?? -1e9));
+}
 /** Which groups a jump record belongs to. */
 export function jumpGroups(rec, R = JUMP_RULES) {
   const h = Math.floor(zoned(rec.t, R.tz).minutes / 60);

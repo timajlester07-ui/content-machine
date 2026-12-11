@@ -18,11 +18,15 @@
 // under 25% of the jump. "Best hours" = 3-8 AM and 12-7 PM New York. Each result is shown for the
 // two halves of the year separately; break-even at a 92% payout is 52.1%, at 85% 54.1%.
 //
-// Run: node --env-file=.env scripts/fx-jump-research2.mjs [days=365]
+// Run: node --env-file=.env scripts/fx-jump-research2.mjs [days=365] [--seed]
+// --seed also writes every 8x jump to data/review/po-jump-seed.json (upload as fxjumpseed.json) so the
+// live jump card has last year's history for all 28 pairs, with currency strength.
 
 import { fxConfig, fromOanda } from '../server/fxbot.mjs';
 import { BINARY_RULES as R, zoned, inSession } from '../server/fxsr.mjs';
-import { findJumps, pullbackOf, JUMP_RULES } from '../server/fxjump.mjs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { findJumps, pullbackOf, JUMP_RULES, JUMP_PAIRS, jumpDriver } from '../server/fxjump.mjs';
+import { packSeed } from '../server/fxcalls.mjs';
 
 const C = fxConfig();
 if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
@@ -30,10 +34,9 @@ if (!C.token || !/fxpractice\.oanda\.com/.test(C.base)) {
   process.exit(1);
 }
 const DAYS = Number(process.argv[2]) || 365;
-const EXP = [2, 5, 15, 30];
-const CUR = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY']; // OANDA's base-currency order
-const PAIRS = [];
-for (let a = 0; a < CUR.length; a++) for (let b = a + 1; b < CUR.length; b++) PAIRS.push(`${CUR[a]}_${CUR[b]}`);
+const EXP = [2, 5, 15, 30, 60];
+const SEED = process.argv.includes('--seed');
+const PAIRS = JUMP_PAIRS; // the 8 major currencies, every pair (server/fxjump.mjs)
 const MAJORS = new Set(C.pairs);
 
 async function candles(pair, gran, mins, fromMs) {
@@ -107,36 +110,17 @@ process.stderr.write('\n');
 
 // Score, and the strength features
 const closeAt = (pair, T) => close[pair][(T - 60000 - base) / 60000];
-const strong = (pair, cur, up) => {
-  // +1 if `pair` moved the way that means `cur` got stronger (up = true) / weaker (up = false)
-  const [a] = pair.split('_');
-  return (a === cur) === up ? 1 : -1;
-};
+const LABEL = { alone: 'alone', mostly: 'mostly alone', first: 'first currency (e.g. EUR in EUR/USD)', second: 'second currency (e.g. USD in EUR/USD)', both: 'both currencies' };
 for (const s of jumps) {
   s.res = {};
   for (const e of EXP) {
     const x = closeAt(s.pair, s.t + e * 60000);
     if (Number.isFinite(x)) s.res[e] = x === s.entry ? 0 : (x > s.entry) === (s.side === 'call') ? 1 : -1;
   }
-  const [A, B] = s.pair.split('_');
-  const agree = (cur, upward) => {
-    let n = 0;
-    let yes = 0;
-    for (const p of PAIRS) {
-      if (p === s.pair || !z[p] || !p.includes(cur)) continue;
-      const v = z[p][s.k];
-      if (!Number.isFinite(v)) continue;
-      n++;
-      if (v * strong(p, cur, upward) >= 2) yes++;
-    }
-    return n ? yes / n : null;
-  };
-  // jump up on A/B = A stronger, B weaker
-  const a = agree(A, s.up);
-  const b = agree(B, !s.up);
-  s.aShare = a;
-  s.bShare = b;
-  s.driver = a == null || b == null ? null : a < 0.34 && b < 0.34 ? (a === 0 && b === 0 ? 'alone' : 'mostly alone') : a >= 0.34 && b >= 0.34 ? 'both currencies' : a >= 0.34 ? 'first currency (e.g. EUR in EUR/USD)' : 'second currency (e.g. USD in EUR/USD)';
+  // Currency strength in the jump minute, the same code as the live bot
+  const st = jumpDriver(s.pair, s.up, (p) => (z[p] ? z[p][s.k] : null), PAIRS);
+  s.code = st.driver;
+  s.driver = st.driver ? LABEL[st.driver] : null;
   const h = Math.floor(zoned(s.t, R.tz).minutes / 60);
   s.still = s.pull < 0.25;
   s.best = s.still && ((h >= 3 && h < 8) || (h >= 12 && h < 19));
@@ -192,3 +176,13 @@ for (const [name, L0] of [['8x', J8], ['5-8x', small]]) {
   }
 }
 console.log('\nA result counts only if it is above break-even in BOTH halves and has a few hundred jumps.');
+
+if (SEED) {
+  const recs = J8.map((s) => ({
+    book: 'jumpFade', pair: s.pair, chart: '1m', side: s.side, barT: base + (s.k + 1) * 60000, t: s.t,
+    features: { jumpX: s.x, pull: s.pull, driver: s.code }, res: Object.fromEntries(Object.entries(s.res).map(([e, r]) => [e, { r }])),
+  }));
+  mkdirSync('data/review', { recursive: true });
+  writeFileSync('data/review/po-jump-seed.json', JSON.stringify({ v: 2, rulesV: 3, kind: 'jumps', createdAt: now, days: DAYS, from, exp: EXP, rows: packSeed(recs, EXP) }));
+  console.log(`Saved ${recs.length} jumps to data/review/po-jump-seed.json (upload as fxjumpseed.json).`);
+}

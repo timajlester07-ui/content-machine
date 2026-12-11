@@ -86,7 +86,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
       ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
       ['Rule tests', 'A: no S/R needed · B: MACD added back (the old rules) · C: MACD instead of stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size) · G: your rules, entered on the bounce candle (the way it worked before Dec 10). A–F wait for the 5-minute candle like your rules'],
-      ['Jump test', `separate from your rules: when a 1-minute candle is ${st.jumps.mult}x the average of the last ${st.jumps.lookback}, bet it comes back (a jump up is a put), entered a minute later. Not on the :00/:15/:30/:45 (scheduled news), one per pair per 15 minutes, never skipped for news`],
+      ['Jump test', `separate from your rules: when a 1-minute candle is ${st.jumps.mult}x the average of the last ${st.jumps.lookback}, bet it comes back (a jump up is a put), entered a minute later. Watches all 28 pairs of the 8 major currencies (${(st.jumps.pairs || []).length || 28}), including crosses like EUR/JPY. Not on the :00/:15/:30/:45 (scheduled news), one per pair per 15 minutes, never skipped for news`],
       ['Learning', st.history ? `starts from last year's backtest (${st.history.mine} of your signals); proposes a change only when it holds up in last year's history and in live signals` : 'proposes changes only when they hold up in both halves of the record'],
     ];
     return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
@@ -179,12 +179,29 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
     const J = st.jumps;
     const groups = J.groups || [{ id: 'all', name: 'Every 8x jump', n: J.n, byExp: J.byExp, hist: J.hist, histByExp: J.histByExp }];
-    $('fxJumps').innerHTML = `<table class="tbl"><thead><tr><th>Version</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>
+    const S = st.strength;
+    const DRV = { alone: 'one pair only', mostly: 'mostly one pair', both: 'market-wide' };
+    const drvTag = (x) => {
+      const d = x.features && x.features.driver;
+      if (!d) return '';
+      const [A, B] = x.pair.split('_');
+      const label = DRV[d] || `${d === 'first' ? A : B} move`;
+      return ` <span class="tag${d === 'both' ? ' down' : ''}" title="Currency strength in the jump minute">${esc(label)}</span>`;
+    };
+    const meter = S && S.list && S.list.some((c) => c.pct != null)
+      ? (() => {
+          const max = Math.max(0.01, ...S.list.map((c) => Math.abs(c.pct || 0)));
+          return `<div style="margin:0 0 .8em"><span class="eyebrow">Currency strength, last hour</span> <small class="fine">${etTime(S.at)} New York · each currency's average move against the other 7, from all 28 pairs</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.3em 1.2em;margin-top:.4em">${S.list
+            .map((c) => { const up = (c.pct || 0) >= 0; return `<span class="fine num" style="display:flex;align-items:center;gap:.45em"><b style="width:2.4em">${c.cur}</b><span style="flex:1;height:.45em;background:rgba(127,127,127,.15);border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(3, Math.round((Math.abs(c.pct || 0) / max) * 100))}%;background:${up ? 'var(--up, #2e9e5b)' : 'var(--down, #d0453a)'}"></span></span><span class="${up ? 'up' : 'down'}" style="width:4.3em;text-align:right">${c.pct == null ? '—' : (up ? '+' : '') + c.pct.toFixed(2) + '%'}</span></span>`; })
+            .join('')}</div></div>`;
+        })()
+      : '';
+    $('fxJumps').innerHTML = `${meter}<table class="tbl"><thead><tr><th>Version</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>
       ${groups.map((g) => `<tr><td>${g.id === 'best' ? '<b>' + esc(g.name) + '</b>' : esc(g.name)}<br><small class="fine">${g.n} live${g.hist ? ` · ${g.hist} last year` : ''}</small></td>${st.rules.expiries.map((e) => `<td class="r num"><span class="${cls(g.byExp[e])}">${rate(g.byExp[e])}</span> <small class="fine">${g.byExp[e].n}</small>${g.hist ? `<br><small class="fine ${cls(g.histByExp[e])}">${rate(g.histByExp[e])}</small>` : ''}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}${x.features && x.features.pull != null ? ` · ${x.features.pull < 0 ? 'kept going' : 'gave back ' + Math.round(x.features.pull * 100) + '%'}` : ''}</small>${(x.groups || []).includes('best') ? ' <span class="tag up">best</span>' : (x.groups || []).includes('still') ? ' <span class="tag">still going</span>' : x.features && x.features.pull != null ? ' <span class="tag down">came back: skip</span>' : ''}${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
-        <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td><td class="r num">${px(x.pair, x.entry)}</td></tr>`).join('') || '<tr><td class="empty">No big jumps yet. Expect around 10 a weekday across the 7 pairs, many of them overnight.</td></tr>'}</tbody></table>
-      <p class="fine">Last year in grey. Every jump: 55.7% at 15 minutes. Still going at entry: about 60% in both halves of the year; skipping jumps that already came back is the biggest improvement found. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
+      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}${x.features && x.features.pull != null ? ` · ${x.features.pull < 0 ? 'kept going' : 'gave back ' + Math.round(x.features.pull * 100) + '%'}` : ''}</small>${(x.groups || []).includes('best') ? ' <span class="tag up">best</span>' : (x.groups || []).includes('still') ? ' <span class="tag">still going</span>' : x.features && x.features.pull != null ? ' <span class="tag down">came back: skip</span>' : ''}${drvTag(x)}${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
+        <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td><td class="r num">${px(x.pair, x.entry)}</td></tr>`).join('') || '<tr><td class="empty">No big jumps yet. Expect around 35 a weekday across the 28 pairs, many of them overnight.</td></tr>'}</tbody></table>
+      <p class="fine">Last year in grey. Every jump: about 56–58% at 15 minutes. Still going at entry: about 60% in both halves of the year; skipping jumps that already came back is the biggest improvement found. Crosses (like EUR/JPY) did as well as the dollar pairs. Jumps where both currencies were moving against everything (market-wide) did worst (58%); a one-currency or one-pair move did better (60–65%). Check Pocket Option's payout on a cross before trading it: it can be lower than on EUR/USD. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
 
     // Live win rate, with last year's (backtest) underneath in grey.
     $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>${st.books
