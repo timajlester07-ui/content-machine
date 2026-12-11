@@ -541,7 +541,12 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       s.signals.push(rec);
       dirty = true;
       const how = pull < 0 ? 'price kept going the jump\'s way' : `price already gave back ${Math.round(pull * 100)}%`;
-      const grade = rec.groups.includes('best') ? 'Passes the pickiest version (still going, good hours).' : rec.groups.includes('still') ? 'Passes the "still going" version (outside the best hours).' : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
+      const grade = JUMP_RULES.skipPairs.includes(pair)
+        ? `${nice(pair)} is one of the 3 skipped pairs: recorded for comparison only.`
+        : rec.groups.includes('bestOne') ? 'Passes the pickiest version (still going, good hours, one currency driving it).'
+        : rec.groups.includes('best') ? 'Passes "still going + best hours", but both currencies were moving (market-wide), so not the pickiest version.'
+        : rec.groups.includes('still') ? 'Passes the "still going" version (outside the best hours).'
+        : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
       think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. Strength: ${driverText(pair, st.driver)}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
   }
@@ -644,6 +649,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     const learnList = [...seed.filter((x) => x.book === 'mine'), ...taken];
     const jumps = s.signals.filter((x) => x.book === 'jumpFade');
     const jumpHist = seed.filter((x) => x.book === 'jumpFade');
+    const kept = (x) => !JUMP_RULES.skipPairs.includes(x.pair); // headline numbers leave the 3 skipped pairs out
     const z = zoned(now, TZ);
     const today = s.news.events.filter((e) => e.impact === 'High' && C.pairs.some((p) => currencies(p).includes(e.cur)) && e.t > now - 3600e3 && e.t < now + 36 * 3600e3);
     return {
@@ -659,8 +665,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       strength,
       jumps: {
         pairs: JUMP_PAIRS,
-        n: jumps.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps, e, cfg)])), hist: jumpHist.length,
-        histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist, e, cfg)])),
+        skipPairs: JUMP_RULES.skipPairs,
+        n: jumps.filter(kept).length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps.filter(kept), e, cfg)])), hist: jumpHist.filter(kept).length,
+        histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist.filter(kept), e, cfg)])),
         // The pickier versions, side by side (live, and last year where the history has the pullback)
         groups: JUMP_GROUPS.map((g) => {
           const l = jumps.filter((x) => jumpGroups(x).includes(g.id));

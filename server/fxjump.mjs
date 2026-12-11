@@ -11,7 +11,12 @@
 
 import { zoned } from './fxsr.mjs';
 
-export const JUMP_RULES = { mult: 8, lookback: 240, gapMin: 15, skipScheduled: true, tz: 'America/New_York' };
+// skipPairs (owner, Dec 11): the 3 weakest crosses last year (still going, 15m: CAD/CHF 53.7%, GBP/JPY
+// 54.4%, EUR/CHF 54.7%). Their jumps are still recorded, in a comparison row of their own, because the
+// fair check (scripts/fx-jump-combos.mjs: worst 3 picked on one half, tested on the other) found picking
+// pairs by their past results helped only 0.1-0.2 points; live results decide.
+export const JUMP_RULES = { mult: 8, lookback: 240, gapMin: 15, skipScheduled: true, tz: 'America/New_York', skipPairs: ['CAD_CHF', 'GBP_JPY', 'EUR_CHF'] };
+const skipped = (pair) => JUMP_RULES.skipPairs.includes(pair);
 
 /** Share of the jump given back by the entry candle's close: < 0 = kept going, 0.5 = gave back half. */
 export function pullbackOf(jump, entry) {
@@ -28,13 +33,21 @@ export function pullbackOf(jump, entry) {
  *          New York afternoon, evening). Asia evening and the 8 AM-noon overlap were weaker in both.
  * All three are tested live side by side.
  */
+const still = (f) => f.pull != null && f.pull < 0.25;
+const goodHours = (h) => (h >= 3 && h < 8) || (h >= 12 && h < 19);
+const oneCur = (f) => f.driver != null && f.driver !== 'both';
 export const JUMP_GROUPS = [
-  { id: 'all', name: 'Every 8x jump', test: () => true },
-  { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f) => f.pull != null && f.pull < 0.25 },
-  { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h) => f.pull != null && f.pull < 0.25 && ((h >= 3 && h < 8) || (h >= 12 && h < 19)) },
+  { id: 'all', name: 'Every 8x jump', test: (f, h, pair) => !skipped(pair) },
+  { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f, h, pair) => !skipped(pair) && still(f) },
+  { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h, pair) => !skipped(pair) && still(f) && goodHours(h) },
   // Currency strength (Dec 11, scripts/fx-jump-research2.mjs): still-going jumps where BOTH currencies
   // were moving against everything (a market-wide move) won 58.3%; one currency driving it, 60.4-62%.
-  { id: 'oneCur', name: 'Still going + one currency driving it (not market-wide)', test: (f) => f.pull != null && f.pull < 0.25 && f.driver != null && f.driver !== 'both' },
+  { id: 'oneCur', name: 'Still going + one currency driving it (not market-wide)', test: (f, h, pair) => !skipped(pair) && still(f) && oneCur(f) },
+  // Both together (owner, Dec 11; scripts/fx-jump-combos.mjs, data/review/po-jump-combos-365.txt):
+  // 64.0% at 15 minutes on all 28 pairs (63.1% / 64.8% halves, 2,460 jumps, about 9 a weekday);
+  // 65.5% without the 3 skipped pairs, but most of that extra is hindsight.
+  { id: 'bestOne', name: 'Still going + best hours + one currency driving it', test: (f, h, pair) => !skipped(pair) && still(f) && goodHours(h) && oneCur(f) },
+  { id: 'skipped', name: 'Skipped pairs, still going (CAD/CHF, GBP/JPY, EUR/CHF): for comparison', test: (f, h, pair) => skipped(pair) && still(f) },
 ];
 
 /* ---------- more pairs and currency strength (Dec 11) ---------- */
@@ -118,7 +131,7 @@ export function strengthMeter(barsByPair, mins = 60) {
 export function jumpGroups(rec, R = JUMP_RULES) {
   const h = Math.floor(zoned(rec.t, R.tz).minutes / 60);
   const f = rec.features || {};
-  return JUMP_GROUPS.filter((g) => g.test(f, h)).map((g) => g.id);
+  return JUMP_GROUPS.filter((g) => g.test(f, h, rec.pair)).map((g) => g.id);
 }
 
 /**
