@@ -2,6 +2,7 @@
  * Deals: sponsorships. A media kit built from your real TikTok numbers, your rate, and every brand
  * from first idea to paid. Pitch emails are drafted for you to copy; nothing is sent.
  * Pay marked paid goes to Money. Sponsored posts with a due date show up in Planner.
+ * Brand emails the daily email check found wait at the top until you tap Add.
  * Saved in the store under 'deals'.
  */
 (function () {
@@ -22,6 +23,9 @@
     if (root) render();
   };
 
+  /** Brand emails the daily check found (see CM.inbox in wallet.js). */
+  const mail = () => (CM.inbox ? CM.inbox.items('deals') : []);
+  let unwatch = null;
   const STAGES = { lead: 'Idea', pitched: 'Pitched', talking: 'Talking', signed: 'Signed', posted: 'Posted', paid: 'Paid', no: 'Said no' };
   const ACTIVE = ['signed', 'posted'];
   const OPEN = ['lead', 'pitched', 'talking'];
@@ -97,7 +101,14 @@
       const d = st.deals.find((x) => x.id === id);
       if (kind === 'posted' && d) X.setStage(id, d.stage === 'posted' ? 'signed' : 'posted');
     },
+    mail,
     status() {
+      const n = mail().length;
+      const fromMail = n ? `${n} brand email${n > 1 ? 's' : ''} to review` : '';
+      const s = X.dealStatus();
+      return fromMail ? (st.deals.length ? `${fromMail} · ${s}` : fromMail) : s;
+    },
+    dealStatus() {
       const a = X.active();
       const p = X.pipeline();
       if (!st.deals.length) return 'No deals yet';
@@ -118,9 +129,22 @@
         <label class="field" style="flex:0 1 150px">Post due<input data-f="due" data-id="${d.id}" type="date" value="${esc(d.due || '')}"></label></div></li>`;
   }
 
+  const known = (name) => st.deals.find((d) => d.brand.toLowerCase() === String(name || '').toLowerCase());
+  function mailRow(it) {
+    const have = known(it.name);
+    const src = CM.inbox.source(it);
+    const facts = [it.note, it.amount ? `offering ${f.usd0(it.amount)}` : '', have ? `already in your list (${STAGES[have.stage].toLowerCase()})` : ''].filter(Boolean).join(' · ');
+    return `<li class="w-mail w-card"><div class="w-head"><b>${esc(it.name)}</b><span class="tag">Brand email</span></div>
+      ${facts ? `<small>${esc(facts)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}
+      <div class="row" style="margin:8px 0 0;gap:6px"><button class="btn small primary" type="button" data-mail-add="${it.id}">${have ? `Add to ${esc(have.brand)}` : 'Add to Deals'}</button><button class="btn small" type="button" data-mail-skip="${it.id}">Dismiss</button></div></li>`;
+  }
+
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
+    const inbox = mail();
+    $('dlMailCard').hidden = !inbox.length;
+    $('dlMail').innerHTML = inbox.map(mailRow).join('');
     $('dlKit').textContent = kit();
     $('dlRate').value = st.rate != null ? st.rate : '';
     const list = X.deals();
@@ -131,6 +155,26 @@
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mailAdd || b.dataset.mailSkip) {
+      const id = b.dataset.mailAdd || b.dataset.mailSkip;
+      const it = mail().find((x) => x.id === id);
+      if (!it) return;
+      if (b.dataset.mailAdd) {
+        const have = known(it.name);
+        const what = String(it.note || it.title || '').slice(0, 160);
+        if (have) {
+          if (have.pay == null && it.amount) have.pay = it.amount;
+          have.note = [have.note, what].filter(Boolean).join(' / ').slice(0, 300);
+          save();
+          msg = `Added the email to ${have.brand}.`;
+        } else {
+          const d = X.add(it.name, what, it.amount, 'talking');
+          if (!d) return;
+          msg = `Added ${d.brand} as Talking. Reply from your own email.`;
+        }
+      }
+      return CM.inbox.resolve(id, b.dataset.mailAdd ? 'done' : 'dismissed');
+    }
     if (b.dataset.del) {
       st.deals = st.deals.filter((d) => d.id !== b.dataset.del);
       return changed();
@@ -180,13 +224,17 @@
     status: () => X.status(),
     summary: () => {
       const a = X.active().map((d) => `${d.brand} (${STAGES[d.stage].toLowerCase()}${d.due ? `, post due ${D.rel(d.due)}` : ''})`);
-      return `Deals: ${X.status()}.${a.length ? ` Active: ${a.join('; ')}.` : ''}`;
+      const m = mail();
+      return `Deals: ${X.status()}.${m.length ? ` Brand emails waiting for review: ${m.slice(0, 3).map((i) => i.name).join('; ')}.` : ''}${a.length ? ` Active: ${a.join('; ')}.` : ''}`;
     },
     mount(el) {
       root = el;
       msg = '';
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="dlMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine">Nothing is added until you tap</span></header>
+          <ul class="pr-list" id="dlMail"></ul>
+        </article>
         <article class="card s5"><header class="card-h"><h3>Media kit</h3><button class="btn small" type="button" id="dlCopyKit">Copy</button></header>
           <p class="dr-draft" id="dlKit"></p>
           <form class="row mt" id="dlRateForm"><label class="field" style="flex-basis:140px">Your rate per video<input id="dlRate" inputmode="decimal" placeholder="$" autocomplete="off"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
@@ -204,6 +252,10 @@
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
       render();
+      if (CM.inbox) {
+        unwatch = CM.inbox.watch(render);
+        CM.inbox.refresh();
+      }
     },
     unmount() {
       if (root) {
@@ -211,6 +263,8 @@
         root.removeEventListener('change', onChange);
         root.removeEventListener('submit', onSubmit);
       }
+      if (unwatch) unwatch();
+      unwatch = null;
       root = null;
     },
   };

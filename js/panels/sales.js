@@ -2,6 +2,7 @@
  * Sales & Support: the store, orders and customer questions.
  * It never sells, refunds or emails anyone. You log each sale and each question, and copy the
  * drafted answer into your own email. Money reads the sales from here.
+ * Sales and customer emails the daily email check found wait at the top until you tap Log or Add.
  * Saved in the store under 'sales'.
  */
 (function () {
@@ -23,6 +24,9 @@
   };
 
   const products = () => (CM.maker ? CM.maker.products() : []);
+  /** Store and customer emails the daily check found (see CM.inbox in wallet.js). */
+  const mail = () => (CM.inbox ? CM.inbox.items('sales') : []);
+  let unwatch = null;
   const KINDS = { download: 'Can’t find the download', refund: 'Wants a refund', howto: 'How do I use it', other: 'Something else' };
 
   /** A first guess at what a customer is asking; you can change it. */
@@ -70,10 +74,10 @@
       changed();
       return o;
     },
-    addQuestion(who, text, kind, product) {
+    addQuestion(who, text, kind, product, date) {
       text = String(text || '').trim().slice(0, 600);
       if (!text) return null;
-      const q = { id: CM.uid(), date: D.today(), who: String(who || '').trim().slice(0, 60), text, kind: KINDS[kind] ? kind : guess(text), product: String(product || '').slice(0, 80), status: 'open', doneOn: '' };
+      const q = { id: CM.uid(), date: D.valid(date) ? date : D.today(), who: String(who || '').trim().slice(0, 60), text, kind: KINDS[kind] ? kind : guess(text), product: String(product || '').slice(0, 80), status: 'open', doneOn: '' };
       st.questions.push(q);
       changed();
       return q;
@@ -90,12 +94,14 @@
     tick(kind, id) {
       if (kind === 'answered') S.answer(id);
     },
+    mail,
     status() {
       const open = S.open().length;
-      const ask = open ? `${open} question${open > 1 ? 's' : ''} to answer · ` : '';
+      const n = mail().length;
+      const ask = (n ? `${n} from email to review · ` : '') + (open ? `${open} question${open > 1 ? 's' : ''} to answer · ` : '');
       const m = D.today().slice(0, 7) + '-01';
-      const n = S.count(m);
-      if (st.orders.length) return `${ask}${n} sale${n === 1 ? '' : 's'} this month · ${f.usd0(S.gross(m))}`;
+      const c = S.count(m);
+      if (st.orders.length) return `${ask}${c} sale${c === 1 ? '' : 's'} this month · ${f.usd0(S.gross(m))}`;
       if (S.live().length) return `${ask}Live, no sales yet`;
       return `${ask}Not selling yet`;
     },
@@ -103,9 +109,24 @@
 
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
 
+  const mailDate = (it) => (D.valid(it.date) ? it.date : it.email && D.valid(it.email.date) ? it.email.date : D.today());
+  function mailRow(it) {
+    const sale = it.kind === 'sale';
+    const facts = sale
+      ? [f.usd(it.amount), it.fee ? `${f.usd(it.fee)} fees` : '', D.label(mailDate(it))]
+      : [KINDS[it.topic] || KINDS.other, D.label(mailDate(it))];
+    const src = CM.inbox.source(it);
+    return `<li class="w-mail w-card"><div class="w-head"><b>${esc(sale ? `${it.name || 'Sale'}` : `${it.name || 'A customer'}: “${it.note || it.title}”`)}</b><span class="tag">${sale ? 'Sale' : 'Question'}</span></div>
+      <small>${esc(facts.filter(Boolean).join(' · '))}</small>${sale && it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}
+      <div class="row" style="margin:8px 0 0;gap:6px"><button class="btn small primary" type="button" data-mail-add="${it.id}">${sale ? 'Log the sale' : 'Add the question'}</button><button class="btn small" type="button" data-mail-skip="${it.id}">Dismiss</button></div></li>`;
+  }
+
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
+    const inbox = mail();
+    $('slMailCard').hidden = !inbox.length;
+    $('slMail').innerHTML = inbox.map(mailRow).join('');
     const m = D.today().slice(0, 7) + '-01';
     const y = D.today().slice(0, 4) + '-01-01';
     const sellable = S.sellable();
@@ -150,6 +171,17 @@
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mailAdd || b.dataset.mailSkip) {
+      const id = b.dataset.mailAdd || b.dataset.mailSkip;
+      const it = mail().find((x) => x.id === id);
+      if (!it) return;
+      if (b.dataset.mailAdd) {
+        const done = it.kind === 'sale' ? S.addOrder(it.name || 'Sale', it.amount, it.fee || 0, mailDate(it)) : S.addQuestion(it.name, it.note || it.title, it.topic, '', mailDate(it));
+        if (!done) return;
+        msg = it.kind === 'sale' ? `Logged ${f.usd(it.amount)} for ${it.name || 'a sale'}.` : 'Added. The drafted answer is below.';
+      }
+      return CM.inbox.resolve(id, b.dataset.mailAdd ? 'done' : 'dismissed');
+    }
     if (b.dataset.quick) {
       const p = products().find((x) => x.id === b.dataset.quick);
       if (p && S.addOrder(p.name, p.price, 0, D.today())) msg = `Logged a ${f.usd0(p.price)} sale of ${p.name}.`;
@@ -211,13 +243,17 @@
     status: () => S.status(),
     summary: () => {
       const open = S.open();
-      return `Sales: ${S.status()}.${open.length ? ` Waiting: ${open.slice(0, 3).map((q) => `${q.who || 'a customer'} (${KINDS[q.kind].toLowerCase()})`).join('; ')}.` : ''}`;
+      const m = mail();
+      return `Sales: ${S.status()}.${m.length ? ` From email, waiting for review: ${m.slice(0, 3).map((i) => i.title).join('; ')}.` : ''}${open.length ? ` Waiting: ${open.slice(0, 3).map((q) => `${q.who || 'a customer'} (${KINDS[q.kind].toLowerCase()})`).join('; ')}.` : ''}`;
     },
     mount(el) {
       root = el;
       msg = '';
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="slMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine">Nothing is logged until you tap</span></header>
+          <ul class="pr-list" id="slMail"></ul>
+        </article>
         <article class="card s8"><header class="card-h"><h3>Sales</h3></header>
           <dl class="kv" id="slSum"></dl>
           <div class="row mt" id="slQuick"></div>
@@ -249,12 +285,18 @@
       el.addEventListener('click', onClick);
       el.addEventListener('submit', onSubmit);
       render();
+      if (CM.inbox) {
+        unwatch = CM.inbox.watch(render);
+        CM.inbox.refresh();
+      }
     },
     unmount() {
       if (root) {
         root.removeEventListener('click', onClick);
         root.removeEventListener('submit', onSubmit);
       }
+      if (unwatch) unwatch();
+      unwatch = null;
       root = null;
     },
   };

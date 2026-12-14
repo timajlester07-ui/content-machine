@@ -12,6 +12,7 @@
   const SERVER = window.__JARVIS_SERVER__ || null;
   CM.server = SERVER;
   const pushTimers = {};
+  const edits = {}; // bumped on every set, so a read that raced a local change is thrown away
   CM.store = {
     get(key, fallback) {
       if (SERVER && SERVER.data && Object.prototype.hasOwnProperty.call(SERVER.data, key)) return SERVER.data[key];
@@ -23,6 +24,7 @@
       }
     },
     set(key, value) {
+      edits[key] = (edits[key] || 0) + 1;
       try {
         localStorage.setItem('cm:' + key, JSON.stringify(value));
       } catch (e) {
@@ -33,12 +35,36 @@
       SERVER.data[key] = value;
       clearTimeout(pushTimers[key]);
       pushTimers[key] = setTimeout(() => {
+        delete pushTimers[key];
         fetch('/api/kv/' + encodeURIComponent(key), {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(value),
         }).catch(() => {});
       }, 800);
+    },
+    /**
+     * Fetch the server's current copy of one key, for records a scheduled job can add to while a
+     * page is open. Resolves to null (keep what you have) without a server, while a local change is
+     * still waiting to be sent, or if one is made before the answer comes back.
+     */
+    pull(key) {
+      if (!SERVER || pushTimers[key]) return Promise.resolve(null);
+      const at = edits[key] || 0;
+      return fetch('/api/kv/' + encodeURIComponent(key))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v) => {
+          if (v == null || pushTimers[key] || (edits[key] || 0) !== at) return null;
+          SERVER.data = SERVER.data || {};
+          SERVER.data[key] = v;
+          try {
+            localStorage.setItem('cm:' + key, JSON.stringify(v));
+          } catch (e) {
+            /* storage unavailable */
+          }
+          return v;
+        })
+        .catch(() => null);
     },
   };
 

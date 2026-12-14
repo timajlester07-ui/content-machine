@@ -1,7 +1,9 @@
 /*
  * Scout: ranked video ideas from research, each with a hook and why it should work, plus research notes.
- * One tap sends an idea to Writer (the TikTok pipeline). New research arrives when you ask Claude for it:
- * it is written to this desk's record, and nothing posts or changes anywhere else until you tap.
+ * One tap sends an idea to Writer (the TikTok pipeline). New research arrives every Sunday from the
+ * scheduled content run (POST /api/scout), or when you ask Claude for it: it is written to this desk's
+ * record, and nothing posts or changes anywhere else until you tap. An open page re-reads the record
+ * when you come back to it, so it never saves over ideas that arrived while it was open.
  * Saved in the store under 'scout' (shared by every device through the server).
  */
 (function () {
@@ -21,6 +23,28 @@
     if (root) render();
   };
 
+  /** Pick up ideas a scheduled run added while this page was open. */
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!v || v.v !== 1 || !Array.isArray(v.ideas)) return;
+      st = v;
+      st.notes = Array.isArray(st.notes) ? st.notes : [];
+      if (root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  /** Research notes can carry a link (the Sunday run links its scripts doc). */
+  const linked = (text) =>
+    esc(text).replace(/https:\/\/[^\s<>"']+/g, (u) => {
+      const tail = (u.match(/[.,;:)]+$/) || [''])[0];
+      const url = tail ? u.slice(0, -tail.length) : u;
+      const label = /^https:\/\/docs\.google\.com\//.test(url) ? 'Open the doc' : 'Open link';
+      return `<a href="${url}" target="_blank" rel="noopener">${label}</a>${tail}`;
+    });
   const tk = () => CM.tiktok || null;
   const byRank = (a, b) => (a.rank || 99) - (b.rank || 99) || (a.added < b.added ? 1 : -1);
   /** An idea counts as sent while it is still in Writer's pipeline (or posted from it). */
@@ -85,7 +109,7 @@
     $('sxWhen').textContent = st.updated ? `Research from ${D.label(st.updated)}` : '';
     $('sxAll').hidden = !S.unsent().length;
     const notes = S.notes();
-    $('sxNotes').innerHTML = notes.length ? notes.map((n) => `<li class="w-mail"><div><b>${esc(n.text)}</b>${n.date ? `<small class="w-src">${esc(D.label(n.date))}</small>` : ''}</div></li>`).join('') : '<li class="empty">Nothing yet.</li>';
+    $('sxNotes').innerHTML = notes.length ? notes.map((n) => `<li class="w-mail"><div><b>${linked(n.text)}</b>${n.date ? `<small class="w-src">${esc(D.label(n.date))}</small>` : ''}</div></li>`).join('') : '<li class="empty">Nothing yet.</li>';
     $('sxMsg').textContent = msg;
   }
 
@@ -137,7 +161,7 @@
           <div class="row"><button class="btn primary" type="button" id="sxAll">Send all to Writer</button><span class="fine" id="sxMsg" aria-live="polite" style="margin:0"></span></div>
         </article>
         <article class="card s4"><header class="card-h"><h3>Research notes</h3></header><ul class="pr-list" id="sxNotes"></ul>
-          <p class="fine mt">New research comes in when you ask Claude to run Scout. It lands here first; nothing goes to Writer until you tap.</p></article>
+          <p class="fine mt">New research comes in every Sunday morning, or when you ask Claude to run Scout. It lands here first; nothing goes to Writer until you tap.</p></article>
         <article class="card s12"><header class="card-h"><h3>Add an idea</h3></header>
           <form class="row" id="sxAdd">
             <label class="field" style="flex-basis:260px">Idea<input id="sxTitle" maxlength="140" placeholder="What a meet actually looks like" autocomplete="off"></label>
@@ -149,6 +173,7 @@
       el.addEventListener('click', onClick);
       el.addEventListener('submit', onSubmit);
       render();
+      pull();
     },
     unmount() {
       if (root) {

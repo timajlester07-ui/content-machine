@@ -69,12 +69,16 @@ function saveFile(name, value) {
 }
 let store = await readJSON('store.json', {});
 
-// ---- Email inbox: what the daily email check found, waiting for you in Wallet ----
+// ---- Email inbox: what the daily email check found, waiting for you in Wallet, Sales or Deals ----
 // A scheduled job reads your email (read-only) and posts new bills, cancellations, payments and
 // due dates here. Nothing changes your bills or Planner until you tap Add in Wallet.
-// The job uses its own token (INBOX_TOKEN), which opens GET and POST /api/inbox and nothing else.
+// The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
+// (a read-only summary for writing next week's scripts) and POST /api/scout (adds ideas and notes to
+// Scout, never removes anything), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
-const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note'];
+// sale, question and brand show up in Sales and Deals instead of Wallet.
+const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand'];
+const TOPICS = ['download', 'refund', 'howto', 'other'];
 let inbox = await readJSON('inbox.json', { v: 1, items: [], keys: [], lastRun: null });
 
 function inboxAuthed(req) {
@@ -105,13 +109,18 @@ function cleanInboxItem(x) {
   if (note) it.note = note;
   const email = { from: clip(x.from, 80), subject: clip(x.subject, 140), date: isDate(x.emailDate) ? x.emailDate : '' };
   if (email.from || email.subject) it.email = email;
+  const fee = Number(x.fee);
+  if (it.kind === 'sale' && isFinite(fee) && fee > 0 && fee < 10000) it.fee = Math.round(fee * 100) / 100;
+  if (it.kind === 'question') it.topic = TOPICS.includes(x.topic) ? x.topic : 'other';
+  if (it.kind === 'sale' && !it.amount) return null;
+  if (it.kind === 'brand' && !it.name) return null;
   if ((it.kind === 'bill' || it.kind === 'sub') && !(it.name && it.amount)) return null;
   if (['cancel', 'paid', 'change'].includes(it.kind) && !(it.name || it.billId)) return null;
   if (it.kind === 'change' && !it.amount) return null;
   return it;
 }
 
-/** What the email job needs to avoid repeats: waiting items, your bills and open to-dos. */
+/** What the email job needs to avoid repeats: waiting items, your bills, open to-dos and the brands already in Deals. */
 function inboxView() {
   const w = store.wallet && Array.isArray(store.wallet.bills) ? store.wallet.bills : [];
   const pl = store.planner && Array.isArray(store.planner.todos) ? store.planner.todos : [];
@@ -120,6 +129,7 @@ function inboxView() {
     lastRun: inbox.lastRun,
     bills: w.map((b) => ({ id: b.id, name: b.name, amount: b.amount, day: b.day, kind: b.kind, paid: Object.keys(b.paid || {}).sort().slice(-3) })),
     todos: pl.filter((t) => !t.done).map((t) => ({ title: t.title, date: t.date || '' })),
+    brands: (store.deals && Array.isArray(store.deals.deals) ? store.deals.deals : []).map((d) => ({ brand: d.brand, stage: d.stage })),
   };
 }
 
@@ -133,7 +143,9 @@ async function inboxAdd(body, by) {
   for (const x of list) {
     const it = cleanInboxItem(x);
     const key = clip(x && x.key, 120);
-    if (!it || (key && keys.has(key)) || waiting.some((w) => same(w, it)) || waiting.length >= 100) {
+    // Two sales or two questions on the same day are usually different emails, so those match by email key only.
+    const loose = !key || !['sale', 'question'].includes(it && it.kind);
+    if (!it || (key && keys.has(key)) || (loose && waiting.some((w) => same(w, it))) || waiting.length >= 100) {
       skipped++;
       continue;
     }
@@ -149,6 +161,67 @@ async function inboxAdd(body, by) {
   inbox.lastRun = { at: new Date().toISOString(), added, by, summary: clip(body.summary, 300) };
   await writeJSON('inbox.json', inbox);
   return { ok: true, added, skipped };
+}
+
+// ---- Weekly content run: what it reads, and how it hands ideas to Scout ----
+const nyDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d);
+const arr = (x) => (Array.isArray(x) ? x : []);
+
+/** A read-only summary of what the weekly run needs to write next week's scripts. No money, school or bot data. */
+async function brief() {
+  const s = store;
+  const today = nyDay();
+  const lib = s.library || {};
+  const t = tiktokCache.body || (await readJSON('tiktok.json', { history: SEED_HISTORY, videos: [] }));
+  const hist = arr(t.history);
+  const prof = t.profile || hist[hist.length - 1] || {}; // the last saved numbers if TikTok can't be reached
+  const top = arr(t.videos).slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
+  const pr = s.producer || {};
+  const since = nyDay(new Date(Date.now() - 14 * 864e5)); // the last two weeks and anything planned ahead
+  return {
+    today,
+    voice: lib.voice || {},
+    remembered: arr(lib.notes).slice(-40).map((n) => ({ kind: n.kind, text: n.text, date: n.date })),
+    numbers: (s.reviewer && s.reviewer.nums) || {},
+    tiktok: { followers: prof.followers ?? null, likes: prof.likes ?? null, asOf: prof.date || (prof.fetchedAt || '').slice(0, 10) || null, topVideos: top.map((v) => ({ title: v.title, views: v.views })) },
+    postingTarget: pr.target || null,
+    posts: arr(pr.posts).filter((p) => String(p.date) >= since).map((p) => ({ date: p.date, title: p.title, posted: !!p.posted })),
+    writerIdeas: arr(s.content && s.content.items).slice(-60).map((i) => ({ title: i.title, stage: ['idea', 'filming', 'edited', 'posted'][i.stage] || 'idea' })),
+    scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ title: i.title, added: i.added, inWriter: !!i.sent })),
+    products: arr(s.maker && s.maker.products).map((p) => ({ name: p.name, status: p.status, price: p.price })),
+    sponsors: arr(s.deals && s.deals.deals).filter((d) => ['signed', 'posted', 'paid'].includes(d.stage)).map((d) => ({ brand: d.brand, what: d.what, stage: d.stage, due: d.due, code: d.code })),
+  };
+}
+
+/** New research goes on top of Scout's list. Repeats (same title) are skipped; nothing is removed but the oldest extras. */
+async function scoutAdd(body) {
+  const sc = store.scout && store.scout.v === 1 ? store.scout : { v: 1, updated: '', ideas: [], notes: [] };
+  sc.ideas = arr(sc.ideas);
+  sc.notes = arr(sc.notes);
+  const today = nyDay();
+  const rid = () => crypto.randomBytes(6).toString('base64url').slice(0, 7);
+  const have = new Set(sc.ideas.map((i) => String(i.title).toLowerCase()));
+  const fresh = [];
+  for (const x of arr(body.ideas).slice(0, 12)) {
+    const title = clip(x && x.title, 140);
+    if (!title || have.has(title.toLowerCase())) continue;
+    have.add(title.toLowerCase());
+    fresh.push({ id: rid(), title, hook: clip(x.hook, 200), why: clip(x.why, 300), rank: fresh.length + 1, added: today, sent: '' });
+  }
+  for (const i of sc.ideas) i.rank = (i.rank || 0) + fresh.length;
+  sc.ideas = [...fresh, ...sc.ideas];
+  // Keep 40 at most: drop the oldest ideas already sent to Writer first, then the oldest of the rest.
+  while (sc.ideas.length > 40) {
+    const sent = sc.ideas.map((i, n) => [i, n]).filter(([i]) => i.sent);
+    const [, n] = sent.length ? sent[sent.length - 1] : [null, sc.ideas.length - 1];
+    sc.ideas.splice(n, 1);
+  }
+  const notes = arr(body.notes).slice(0, 6).map((n) => clip(n && (n.text || n), 400)).filter(Boolean);
+  sc.notes = [...sc.notes, ...notes.map((text) => ({ id: rid(), date: today, text }))].slice(-30);
+  if (fresh.length || notes.length) sc.updated = today;
+  store.scout = sc;
+  await writeJSON('store.json', store);
+  return { ok: true, added: fresh.length, skipped: arr(body.ideas).length - fresh.length, notes: notes.length };
 }
 
 // ---- Paper trader on real prices (runs as long as the server runs) ----
@@ -372,12 +445,21 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { 'set-cookie': `jarvis=${encodeURIComponent(PASSCODE)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: '/' });
       return res.end();
     }
-    // The email job's token opens only GET/POST /api/inbox; everything else needs the passcode cookie.
-    const emailJob = p === '/api/inbox' && inboxAuthed(req);
-    if (!emailJob && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
+    // The scheduled jobs' token opens only /api/inbox, GET /api/brief and POST /api/scout; everything else needs the passcode cookie.
+    const job = (p === '/api/inbox' || (p === '/api/brief' && req.method === 'GET') || (p === '/api/scout' && req.method === 'POST')) && inboxAuthed(req);
+    if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
+
+    if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());
+    if (p === '/api/scout' && req.method === 'POST') return send(res, 200, await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}')));
+    // Read one store key (so an open page can pick up what a scheduled job wrote).
+    if (p.startsWith('/api/kv/') && req.method === 'GET') {
+      const key = decodeURIComponent(p.slice(8));
+      if (!/^[a-z0-9_-]{1,40}$/i.test(key)) return send(res, 400, { error: 'Bad key' });
+      return send(res, 200, Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null);
+    }
 
     if (p === '/api/inbox' && req.method === 'GET') return send(res, 200, inboxView());
-    if (p === '/api/inbox' && req.method === 'POST') return send(res, 200, await inboxAdd(JSON.parse((await readBody(req, 100_000)) || '{}'), emailJob ? 'email job' : 'you'));
+    if (p === '/api/inbox' && req.method === 'POST') return send(res, 200, await inboxAdd(JSON.parse((await readBody(req, 100_000)) || '{}'), job ? 'email job' : 'you'));
     if (p === '/api/inbox/resolve' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req, 2000)) || '{}');
       const it = inbox.items.find((i) => i.id === b.id);

@@ -42,14 +42,30 @@
 
   // What the daily email check found (see /api/inbox in server.mjs). The server owns this list;
   // the page only reads it and marks items handled, so it is never saved under a store key.
+  // Wallet keeps the list for every desk: sales and customer emails show in Sales, brand emails in Deals
+  // (through CM.inbox below), and everything else here.
   let inbox = (CM.server && CM.server.inbox) || { items: [], lastRun: null };
+  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals' };
+  const deskOf = (it) => DESK_OF[it.kind] || 'wallet';
+  const mine = () => inbox.items.filter((i) => deskOf(i) === 'wallet');
+  const watchers = new Set();
+  const told = () => {
+    if (root) render();
+    for (const fn of watchers) {
+      try {
+        fn();
+      } catch (e) {
+        /* one desk's redraw shouldn't stop the others */
+      }
+    }
+  };
   const refreshInbox = () =>
     CM.server &&
     fetch('/api/inbox')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && Array.isArray(d.items)) inbox = { items: d.items, lastRun: d.lastRun };
-        if (root) render();
+        told();
       })
       .catch(() => {});
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -121,10 +137,10 @@
       st.tx.push(t);
       return t;
     },
-    inbox: () => inbox.items.slice(),
+    inbox: () => mine(),
     inboxRun: () => inbox.lastRun,
     status() {
-      const n = inbox.items.length;
+      const n = mine().length;
       const mail = n ? `${n} from email to review` : '';
       if (st.budget == null && !st.tx.length && !st.bills.length) return mail || 'Set a budget';
       const left = W.left();
@@ -259,17 +275,34 @@
   function resolveMail(id, status) {
     inbox.items = inbox.items.filter((i) => i.id !== id);
     if (CM.server) fetch('/api/inbox/resolve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status }) }).catch(() => {});
-    if (root) render();
+    told();
   }
+  /** Email items for another desk. `done` means you added it there; `dismissed` means you skipped it. */
+  CM.inbox = {
+    items: (desk) => inbox.items.filter((i) => deskOf(i) === desk),
+    lastRun: () => inbox.lastRun,
+    resolve: (id, status) => resolveMail(id, status === 'done' ? 'done' : 'dismissed'),
+    refresh: () => refreshInbox(),
+    /** Call fn whenever the list changes. Returns a function that stops it. */
+    watch(fn) {
+      watchers.add(fn);
+      return () => watchers.delete(fn);
+    },
+    /** The "From <who> · “subject” · date" line under an item. */
+    source(it) {
+      const e = it.email;
+      return e ? [e.from, e.subject && `“${e.subject}”`, e.date && D.label(e.date)].filter(Boolean).join(' · ') : '';
+    },
+  };
   const KIND_LABEL = { bill: 'New bill', sub: 'New subscription', cancel: 'Canceled', paid: 'Payment', change: 'Price change', todo: 'Due date', note: 'Note' };
   function mailHTML() {
     const run = inbox.lastRun;
     const when = run ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.added ? `, ${run.added} new` : ', nothing new'}` : '';
-    const rows = inbox.items
+    const rows = mine()
       .map((it) => {
         const a = mailAction(it);
         const facts = [KIND_LABEL[it.kind], it.amount ? f.usd(it.amount) + (it.kind === 'bill' || it.kind === 'sub' ? ' a month' : '') : '', it.day ? `day ${it.day}` : '', it.date ? D.label(it.date) : ''].filter(Boolean).join(' · ');
-        const src = it.email ? [it.email.from, it.email.subject && `“${it.email.subject}”`, it.email.date && D.label(it.email.date)].filter(Boolean).join(' · ') : '';
+        const src = CM.inbox.source(it);
         return `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc(facts)}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${a ? `<button class="btn small" type="button" data-mail-do="${it.id}">${esc(a.label)}</button>` : ''}<button class="btn small" type="button" data-mail-skip="${it.id}">${a ? 'Dismiss' : 'Got it'}</button></div></li>`;
       })
       .join('');
@@ -281,7 +314,7 @@
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
     const mail = mailHTML();
-    $('wMailCard').hidden = !inbox.items.length && !inbox.lastRun;
+    $('wMailCard').hidden = !mine().length && !inbox.lastRun;
     $('wMailWhen').textContent = mail.when;
     $('wMail').innerHTML = mail.rows || '<li class="empty">Nothing new from your email.</li>';
     const left = W.left();
@@ -324,7 +357,7 @@
     if (!b) return;
     if (b.dataset.mailDo || b.dataset.mailSkip) {
       const id = b.dataset.mailDo || b.dataset.mailSkip;
-      const it = inbox.items.find((x) => x.id === id);
+      const it = mine().find((x) => x.id === id);
       if (!it) return;
       if (b.dataset.mailDo) applyMail(it);
       return resolveMail(id, b.dataset.mailDo ? 'done' : 'dismissed');
@@ -420,7 +453,7 @@
     status: () => W.status(),
     summary: () => {
       const due = W.billsDue(7);
-      const mail = inbox.items.slice(0, 5).map((i) => i.title);
+      const mail = mine().slice(0, 5).map((i) => i.title);
       return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for review: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
