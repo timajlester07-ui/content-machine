@@ -43,6 +43,8 @@
   let st = CM.store.get(KEY, null);
   if (!st || st.v !== 2) {
     st = { v: 2, items: IDEAS.map(([title, hook, format], i) => ({ id: uid(), title, hook, format, stage: 0, created: Date.now() - (8 - i) * 1000 })) };
+    // Save the starter ideas right away so their ids stay the same on every device (Producer links posts to them).
+    CM.store.set(KEY, st);
   }
   let tk = CM.store.get('tiktok', null) || JSON.parse(JSON.stringify(SNAPSHOT));
   const save = () => CM.store.set(KEY, st);
