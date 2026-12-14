@@ -97,6 +97,8 @@ kbd { font: 10px var(--f-mono); border: 1px solid var(--line-2); border-radius: 
   animation: rise 0.8s 0.2s ease both;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.hud-right { display: flex; align-items: center; gap: 14px; }
+.studio-link { pointer-events: auto; text-transform: none; letter-spacing: 0; font-family: var(--f-ui); color: var(--ink); text-decoration: none; }
 .sheet-open .labels, .sheet-open .dock, .sheet-open .hint, .sheet-open .hud-top { visibility: hidden; }
 .in-world .skip { display: none; }
 .no-gl #gl { display: none; }
@@ -336,6 +338,24 @@ textarea { resize: vertical; }
 .src-row .btn { flex: none; }
 .tbl a { color: var(--ink); text-underline-offset: 3px; }
 .card-h a { color: var(--dim); }
+
+/* Coach */
+.co-seg { margin-bottom: 12px; }
+.co-seg button { padding: 7px 14px; font-size: 12.5px; }
+.co-habits { display: grid; gap: 6px; }
+.co-habit { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
+.co-habit input { width: 18px; height: 18px; margin: 0; accent-color: #ffb03b; }
+.co-habit:has(input:checked) { border-color: rgba(255, 176, 59, 0.45); background: rgba(255, 176, 59, 0.06); }
+.co-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.co-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+.co-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+@media (max-width: 560px) { .co-days { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.co-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 6px; border: 1px solid var(--line); font-size: 10px; line-height: 1.25; color: var(--dim); text-align: center; }
+.co-day b { font: 600 13px var(--f-mono); color: var(--faint); }
+.co-day small { font: 10px var(--f-mono); }
+.co-day.tr { border-color: rgba(255, 176, 59, 0.5); background: rgba(255, 176, 59, 0.08); }
+.co-day.tr b { color: #ffb03b; }
+.co-day.rs b { color: var(--ink); }
 
 /* Lists and idea cards */
 .cardlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: #c4c1b9; }

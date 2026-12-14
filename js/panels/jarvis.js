@@ -172,7 +172,7 @@
 
   CM.panels.jarvis = {
     eyebrow: 'Assistant',
-    sub: 'Talk or type. Jarvis knows your training, your TikTok, your bots and the BTC rounds, and answers out loud.',
+    sub: 'Talk or type. Jarvis knows your TikTok and your bots, and answers out loud.',
     status: () => (CM.voice && CM.voice.enabled ? 'voice on' : 'online'),
     mount(el) {
       root = el;
@@ -186,7 +186,7 @@
           <form class="row" id="jvForm">
             ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}
             <label class="sr" for="jvInput">Message Jarvis</label>
-            <input id="jvInput" class="grow" placeholder="Ask Jarvis… (try “log squat 520 at RPE 8”)" autocomplete="off" maxlength="300">
+            <input id="jvInput" class="grow" placeholder="Ask Jarvis… (try “status”)" autocomplete="off" maxlength="300">
             <button class="btn primary" type="submit">Send</button>
             <button class="btn" type="button" id="jvVoice" aria-pressed="true"></button>
           </form>

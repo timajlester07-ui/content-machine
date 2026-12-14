@@ -1,12 +1,14 @@
-/* Wiring: greeting, intro → world, voice, dashboards over the world, keyboard and #hash routing. */
+/* Wiring: greeting, voice, dashboards over the room, keyboard and #hash routing.
+   index.html is the Studio (js/studio.js); classic.html is the old particle world (js/scene.js). */
 (function () {
   'use strict';
   const CM = window.CM;
 
-  /* Edit these to make the world yours. pos is [x, z] on the ground; the core sits at z = -40. */
+  /* Every page Jarvis can open. pos is [x, z] in the old world (the core sits at z = -40). */
   CM.config = { owner: 'sir' };
   CM.projects = [
     { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
+    { id: 'coach', name: 'Coach', pos: [-3.5, -28], color: '#ffb03b', aliases: ['habits', 'check in', 'check-in', 'training', 'gym'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
@@ -15,6 +17,7 @@
   ];
 
   const $ = (id) => document.getElementById(id);
+  const STUDIO = !!$('st-gl');
   let current = null;
   let glOk = false;
   let greetTimer = 0;
@@ -36,7 +39,8 @@
   function speakWelcome() {
     if (spokeGreeting) return;
     spokeGreeting = true;
-    const line = greeting();
+    const n = STUDIO && CM.studio ? CM.studio.count() : 0;
+    const line = greeting() + (n ? ` ${n} thing${n > 1 ? 's' : ''} need${n > 1 ? '' : 's'} you.` : '');
     CM.voice.speak(line);
     caption(line);
   }
@@ -133,6 +137,7 @@
   }
 
   function refreshMeta() {
+    if (STUDIO) return CM.studio.refresh();
     for (const p of CM.projects) {
       const mod = CM.panels[p.id];
       let meta = '';
@@ -178,7 +183,9 @@
     mod.mount(body);
     document.body.classList.add('sheet-open');
     setTimeout(() => {
-      if (current === id && glOk) CM.scene.setPaused(true);
+      if (current !== id) return;
+      if (STUDIO) CM.studio.setPaused(true);
+      else if (glOk) CM.scene.setPaused(true);
     }, 400);
     setHash(id);
     if (!document.activeElement || document.activeElement === document.body || !sheet.contains(document.activeElement)) {
@@ -201,7 +208,8 @@
       }
     }, 320);
     setHash(null);
-    if (glOk) {
+    if (STUDIO) CM.studio.setPaused(false);
+    else if (glOk) {
       CM.scene.setPaused(false);
       CM.scene.unfocus();
     }
@@ -209,14 +217,31 @@
 
   /* Fly to the figure first when the world is showing, then open its dashboard. */
   function go(id) {
-    if (current) return open(id);
+    if (current || STUDIO) return open(id);
     if (glOk) CM.scene.focus(id);
     else open(id);
   }
 
-  CM.app = { open: go, close, greeting };
+  CM.app = { open: go, close, greeting, talk };
 
-  function boot() {
+  function bootStudio() {
+    inWorld = true;
+    CM.studio.init({ open: go, talk });
+    setInterval(refreshMeta, 1000);
+    setTimeout(() => caption(greeting()), 900);
+    // Browsers only let a page speak after a click or key press: say the welcome on the first one
+    // (not when that first tap is the talk button, so Jarvis doesn't talk over you).
+    const first = (e) => {
+      removeEventListener('pointerdown', first, true);
+      removeEventListener('keydown', first, true);
+      if (e.target && e.target.closest && e.target.closest('#talkBtn')) spokeGreeting = true;
+      else speakWelcome();
+    };
+    addEventListener('pointerdown', first, true);
+    addEventListener('keydown', first, true);
+  }
+
+  function bootWorld() {
     buildDock();
     glOk = CM.scene.init({
       canvas: $('gl'),
@@ -234,27 +259,34 @@
     }
     refreshMeta();
     setInterval(refreshMeta, 1000);
-
     $('enterBtn').addEventListener('click', () => (glOk ? CM.scene.enter() : onWorld()));
     $('skipBtn').addEventListener('click', () => {
       if (glOk) CM.scene.skipIntro();
       else onWorld();
       speakWelcome();
     });
+  }
+
+  function boot() {
+    if (STUDIO) bootStudio();
+    else bootWorld();
     $('backBtn').addEventListener('click', close);
     $('talkBtn').addEventListener('click', talk);
     $('talkBtn').title = CM.voice.canListen ? 'Talk to Jarvis' : 'Open Jarvis (this browser can’t take voice input, so type)';
-    $('voiceBtn').addEventListener('click', () => {
-      CM.voice.setEnabled(!CM.voice.enabled);
+    if ($('voiceBtn')) {
+      $('voiceBtn').addEventListener('click', () => {
+        CM.voice.setEnabled(!CM.voice.enabled);
+        syncVoiceBtn();
+      });
+      $('voiceBtn').hidden = !CM.voice.canSpeak;
       syncVoiceBtn();
-    });
-    $('voiceBtn').hidden = !CM.voice.canSpeak;
-    syncVoiceBtn();
+    }
 
     document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select');
       if (e.key === 'Escape') {
         if (current) close();
+        else if (STUDIO) CM.studio.escape();
         else if (glOk && CM.scene.mode() === 'intro') CM.scene.enter();
         return;
       }
@@ -278,7 +310,7 @@
     const fromHash = () => {
       const h = location.hash.slice(1);
       if (h && CM.panels[h] && h !== current) {
-        if (glOk) CM.scene.skipIntro();
+        if (glOk && !STUDIO) CM.scene.skipIntro();
         open(h);
       } else if (!h && current) close();
     };

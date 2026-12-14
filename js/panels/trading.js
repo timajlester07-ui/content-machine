@@ -368,6 +368,17 @@
     }
   }
 
+  async function decide(id, approve) {
+    try {
+      const r = await fetch('/api/trader/proposal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, approve }) });
+      const j = await r.json();
+      if (j.state) live = j.state;
+    } catch (err) {
+      liveErr = "Can't reach the Jarvis server.";
+    }
+    render();
+  }
+
   CM.panels['trading-bots'] = {
     eyebrow: LIVE ? 'Dashboard · real prices, paper money' : 'Dashboard · simulation',
     sub: 'The coin bot: paper money on fresh Solana coins. It runs a safety check on each and trades by the rules below. Real money stays off until the gate passes.',
@@ -379,6 +390,25 @@
       const v = vm();
       if (!v) return 'The paper trader is starting on the server.';
       return `Paper trader on ${v.mode === 'live' ? 'real Solana prices' : 'a simulated market'} is ${v.running ? 'running' : 'paused'}. Equity ${f.usd(v.equity)} (${f.signed(v.equity - v.start)}) over ${v.stats.n} closed trades, ${v.open.length} open. Live gate: ${gate(v).filter((x) => x.pass).length} of 4 checks met.`;
+    },
+    /** Rule changes the bot is asking the owner to approve (Studio: Waiting on you). */
+    waiting: () => {
+      const L = LIVE && live && !live.error && live.learning;
+      if (!L || !L.proposals) return [];
+      return L.proposals.map((p) => ({
+        key: 'tb' + p.id,
+        title: p.what,
+        sub: p.evidence,
+        acts: [{ label: 'Approve', primary: true, run: () => decide(p.id, true) }, { label: 'Reject', run: () => decide(p.id, false) }],
+      }));
+    },
+    /** For the Studio's Watchdog: ok true/false, or null while still connecting. */
+    health: () => {
+      if (!LIVE) return { ok: false, text: 'Simulation only: the server is not reachable' };
+      const v = vm();
+      if (!v) return liveErr ? { ok: false, text: liveErr } : { ok: null, text: 'Connecting' };
+      if (v.lastError) return { ok: false, text: `Market data problem: ${v.lastError}` };
+      return { ok: true, text: v.running ? 'Running' : 'Paused by you' };
     },
     mount(el) {
       el.innerHTML = `
@@ -443,18 +473,11 @@
         if (LIVE) sellLive(id);
         else sellSim(Number(id.slice(3)));
       });
-      $('tbLearn').addEventListener('click', async (e) => {
+      $('tbLearn').addEventListener('click', (e) => {
         const b = e.target.closest('[data-prop]');
         if (!b) return;
         b.disabled = true;
-        try {
-          const r = await fetch('/api/trader/proposal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.dataset.prop), approve: b.dataset.ok === '1' }) });
-          const j = await r.json();
-          if (j.state) live = j.state;
-        } catch (err) {
-          liveErr = "Can't reach the Jarvis server.";
-        }
-        render();
+        decide(Number(b.dataset.prop), b.dataset.ok === '1');
       });
       $('tbReset').addEventListener('click', () => ($('tbConfirm').hidden = false));
       $('tbNo').addEventListener('click', () => ($('tbConfirm').hidden = true));

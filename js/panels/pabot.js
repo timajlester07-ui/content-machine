@@ -246,6 +246,13 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       const line = (n, s) => `${n}: ${s.n} trades, net ${f.signed(s.net)}${s.n ? `, ${pct(s.winRate)} wins` : ''}`;
       return `Price action bot ${st.running ? 'is running' : 'is paused'} with ${st.open.length} trades open. ${line('Swing', S.swing)}. ${line('Day', S.day)}.${S.orb ? ` ${line('Opening range', S.orb)}.` : ''}`;
     },
+    waiting: () => [],
+    health: () => {
+      if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
+      if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
+      if (!st.configured) return { ok: false, text: st.error || 'Not connected: needs its Alpaca paper keys' };
+      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+    },
     mount(el) {
       root = el;
       el.innerHTML = `<div class="src-row"><span class="pill" id="paSrc"></span><span class="fine" id="paSrcNote"></span></div><div id="paBody"></div>`;

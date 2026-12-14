@@ -1,8 +1,21 @@
 # Jarvis
 
-A personal command center. It opens with a particle vortex that collapses into a glowing orb, and Jarvis greets you out loud ("The weekend, sir. Still building, I see."). Then it drops you into a 3D particle landscape around a glowing core. Each of your systems stands in it as a figure in a beam of light. Click one and the camera flies in and opens its dashboard. **Esc** goes back to the world. Press **J** or **Talk to Jarvis** to talk.
+A personal command center. The home page is **the Studio**: a 3D room of particles where desks stand in a ring of light around Jarvis, with a Life side and a Business side. The camera flies in, Jarvis greets you out loud on your first tap ("Good evening, sir. Still building, I see. 2 things need you."), and the working desks glow. Tap a desk and the camera flies to it and opens its panel; **Esc** closes it. Press **J** or **Talk** to talk.
 
-| Figure | What it does |
+Six desks work today, all on real data:
+
+| Desk | What it does |
+| --- | --- |
+| **Jarvis** | Talk or type (below), and a short list of what needs you. |
+| **Trader** | The four paper bots below in one list with each one's status. Tap a bot to open its full page. |
+| **Coach** | A one-tap daily check-in: trained or rest day, and which habits you hit (editable, saved in `store.json` under `coach`). Its page shows the last 14 days. |
+| **Writer** | The TikTok idea pipeline and hook writer. |
+| **Analyst** | Followers, likes and your biggest video. |
+| **Watchdog** | Health of the four bots and the server, and whether Claude answers are on. |
+
+**Waiting on you** (top right) collects every bot proposal that needs your OK, with Approve and Reject buttons that do the same thing as on the bot's own page, plus anything Watchdog flags. The other desks (Planner, School, Wallet, Scout, Librarian, Reviewer, Community, Producer, Maker, Sales & Support, Money, and four not hired yet) are planned: they show dimmed with what each will do and what it needs, and get built one at a time. **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
+
+| Page | What it does |
 | --- | --- |
 | **Jarvis** | Talk or type. Jarvis answers out loud. It reads you your TikTok numbers and how the bots are doing, and opens any system by name. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
 | **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks for a topic. |
@@ -186,14 +199,16 @@ On Dec 14, 2026 the owner removed the Options Bot, the Lifting planet and the BT
 
 ## Voice
 
-Jarvis speaks with your browser's built-in voice. It picks a British male voice when one is installed, and **Voice on/Muted** toggles it. Talking to Jarvis uses the browser's speech recognition, which Chrome, Edge and Safari have. Where it isn't available, the talk button opens the Jarvis console so you can type. Browsers only let a page speak after you click or press a key, so the spoken welcome plays when you enter the world.
+Jarvis speaks with your browser's built-in voice. It picks a British male voice when one is installed, and **Voice on/Muted** toggles it. Talking to Jarvis uses the browser's speech recognition, which Chrome, Edge and Safari have. Where it isn't available, the talk button opens the Jarvis console so you can type. Browsers only let a page speak after you click or press a key, so the spoken welcome plays on your first tap or key press.
 
 ## Make it yours
 
 Edit the top of `js/app.js`:
 
 - `CM.config.owner` is what Jarvis calls you (`'sir'`).
-- `CM.projects` lists the figures: `id`, `name`, `pos: [x, z]` on the ground (the core sits at `z = -40`), beam `color`, and `aliases` Jarvis recognizes when you say "open …".
+- `CM.projects` lists every page Jarvis can open: `id`, `name`, `pos: [x, z]` in the old world (the core sits at `z = -40`), `color`, and `aliases` Jarvis recognizes when you say "open …".
+
+The Studio's desks are listed at the top of `js/studio.js` (`AG`): a desk with `live: true` reads real data and glows; the rest are shown dimmed with `job` and `needs`. A bot page can offer `waiting()` (items for Waiting on you, each with `acts` buttons) and `health()` (`{ ok, text }` for Watchdog).
 
 To add a system, add an entry there and register a dashboard in `js/panels/<name>.js`:
 
@@ -208,16 +223,19 @@ CM.panels['my-system'] = {
 };
 ```
 
-Then add its `<script>` tag to `index.html`. Deep-link any dashboard with a hash, for example `#fx-bot`.
+Then add its `<script>` tag to `index.html` (and `classic.html`). Deep-link any dashboard with a hash, for example `#fx-bot`.
 
 ## Layout
 
 ```
-index.html          page shell
-css/style.css       all styles
+index.html          the Studio (home page)
+classic.html        the old particle world
+css/style.css       dashboard styles
+css/studio.css      Studio styles
+js/studio.js        the Studio: desks, Waiting on you, Watchdog
 js/core.js          storage (local + server sync), formatting, charts
 js/voice.js         speaking and listening
-js/scene.js         Three.js intro, particle world, figures, camera
+js/scene.js         old world: Three.js intro, particle world, figures, camera
 js/app.js           systems list, greeting, talk button, routing
 js/panels/*.js      one file per dashboard
 server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)

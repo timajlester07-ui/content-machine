@@ -217,6 +217,30 @@ const soloTag = (x) => (x.solo ? ' <span class="tag">1 wallet · half size</span
       const o = st.overall;
       return `Copy bot: ${st.wallets.approved.length} wallets approved out of ${st.wallets.approved.length + st.wallets.rejected} tested, ${st.wallets.candidates} waiting. ${st.open.length} open, ${o.n} closed, net ${f.signed(o.net)} after fees. Paper account ${f.usd(st.account.equity)}.${st.entriesBlocked ? ' New entries are stopped: ' + st.entriesBlocked : ''}`;
     },
+    waiting: () => {
+      if (!SERVER || !st || st.error) return [];
+      const out = [];
+      if (st.entriesBlocked) out.push({ key: 'cb-stop', title: 'New copies are stopped', sub: st.entriesBlocked, acts: [{ label: "I've reviewed it, resume", primary: true, run: () => post('/api/copy/resume') }] });
+      for (const p of st.proposals) {
+        out.push({
+          key: 'cb' + p.id,
+          title: p.what,
+          sub: [p.evidence, p.effect, p.trades ? `(${p.trades} signals)` : ''].filter(Boolean).join(' '),
+          acts: [{ label: 'Approve', primary: true, run: () => post('/api/copy/proposal', { id: p.id, approve: true }) }, { label: 'Reject', run: () => post('/api/copy/proposal', { id: p.id, approve: false }) }],
+        });
+      }
+      for (const w of st.wallets.needsOwner) out.push({ key: 'cbw' + w.addr, title: `Wallet ${w.short} needs your OK`, sub: w.reasons.join('; '), acts: [{ label: 'Approve it', primary: true, run: () => post('/api/copy/approve-wallet', { addr: w.addr }) }] });
+      return out;
+    },
+    health: () => {
+      if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
+      if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
+      if (st.error) return { ok: false, text: st.error };
+      const feeds = Object.keys(st.feedDown || {});
+      if (feeds.length) return { ok: false, text: `Data feed down: ${feeds.join(', ')}` };
+      if (st.entriesBlocked) return { ok: false, text: 'New copies stopped until you review' };
+      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+    },
     mount(el) {
       root = el;
       el.innerHTML = `<div class="src-row"><span class="pill" id="cbSrc"></span><span class="fine" id="cbNote"></span></div><div id="cbBody"></div>`;

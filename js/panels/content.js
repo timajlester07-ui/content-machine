@@ -209,6 +209,11 @@
 
   CM.tiktok = {
     stats: () => tk.profile || {},
+    /** Ideas not yet posted, newest first: the Writer desk reads these. */
+    ideas: () => st.items.filter((i) => i.stage < 3).sort((a, b) => b.created - a.created),
+    stage: (i) => STAGES[i.stage],
+    top: () => (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0))[0] || null,
+    compact,
     describe() {
       const p = tk.profile || {};
       const top = (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0))[0];

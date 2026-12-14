@@ -264,8 +264,8 @@ function authed(req) {
   return crypto.timingSafeEqual(hash(decodeURIComponent(m[1])), hash(PASSCODE));
 }
 
-async function serveIndex(res) {
-  const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
+async function serveIndex(res, page = 'index.html') {
+  const html = await readFile(path.join(ROOT, page), 'utf8');
   const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
@@ -399,6 +399,7 @@ const server = http.createServer(async (req, res) => {
 
     // Static files: index.html, css/, js/ only.
     if (p === '/' || p === '/index.html') return serveIndex(res);
+    if (p === '/classic.html' || p === '/classic') return serveIndex(res, 'classic.html');
     const rel = path.normalize(decodeURIComponent(p)).replace(/^[/\\]+/, '');
     if (!PUBLIC.has(rel.split(/[/\\]/)[0]) || rel.includes('..')) return send(res, 404, 'Not found');
     const file = path.join(ROOT, rel);

@@ -5,36 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. A particle world where your TikTok and paper trading bots each stand in a beam of light.">
+<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: the trading desk with your paper bots, Coach, TikTok and a watchdog, with more desks to come.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
-<canvas id="gl" aria-label="Particle world. Each figure is one of your systems; click one to open it."></canvas>
-<div id="labels" class="labels"></div>
+<canvas id="st-gl" aria-label="The Studio: desks in a ring of light around Jarvis. Drag to look around, tap a desk to open it."></canvas>
+<div class="st-labels" id="st-labels"></div>
 
-<header class="hud-top">
-  <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Jarvis</div>
-  <div class="clock num" id="clock"></div>
-</header>
-
-<section id="intro" class="intro">
-  <p class="greet" id="greet" aria-live="polite"></p>
-  <button class="btn" id="enterBtn" type="button" hidden>Enter the world <kbd>Enter</kbd></button>
-</section>
-<button class="skip" id="skipBtn" type="button">Skip intro</button>
-
-<p class="hint" id="hint" hidden>Drag to look around · click a figure to open it · press J to talk</p>
-<div class="talk" id="talk" hidden>
-  <p class="caption" id="caption" aria-live="polite" hidden></p>
-  <div class="talk-row">
-    <button class="talk-btn" id="talkBtn" type="button" aria-pressed="false"><span class="talk-orb" aria-hidden="true"></span>Talk to Jarvis</button>
-    <button class="voice-btn" id="voiceBtn" type="button" aria-pressed="true"><span>Voice on</span></button>
+<header class="st-hud">
+  <div class="st-brand">
+    <div class="st-brow"><span class="st-dot" aria-hidden="true"></span><span class="st-title">Jarvis</span></div>
+    <span class="st-sub" id="st-counts"></span>
+    <div class="st-tools">
+      <button class="st-btn" id="st-replay" type="button">Replay entry</button>
+      <a class="st-btn" href="classic.html" title="The particle world from before the Studio">Old world</a>
+    </div>
   </div>
-</div>
-<nav class="dock" id="dock" aria-label="Systems" hidden></nav>
+  <div class="st-right">
+    <button class="st-chip" id="talkBtn" type="button" aria-pressed="false"><span class="talk-orb" aria-hidden="true"></span><span class="lg">Talk</span></button>
+    <button class="st-chip st-wait" id="st-waitBtn" type="button" aria-expanded="false"><span class="n" id="st-waitN">0</span><span>Waiting<span class="lg"> on you</span></span></button>
+  </div>
+</header>
+<div class="st-panel" id="st-panel" hidden></div>
+<nav class="st-strip" id="st-strip" aria-label="Desks"></nav>
+<div class="st-cap"><p class="caption" id="caption" aria-live="polite" hidden></p></div>
+<div id="st-nogl" hidden>This browser can’t draw the room (no WebGL). The desk cards below still work.</div>
 
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-scroll">
@@ -45,7 +44,7 @@
           <h1 id="sheetTitle"></h1>
           <p class="sub" id="sheetSub"></p>
         </div>
-        <button class="btn back" id="backBtn" type="button">Back to the world <span class="k">Esc</span></button>
+        <button class="btn back" id="backBtn" type="button">Back to the Studio <span class="k">Esc</span></button>
       </div>
       <div id="sheetBody"></div>
     </div>
@@ -55,13 +54,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/voice.js"></script>
-<script src="js/scene.js"></script>
 <script src="js/panels/trading.js"></script>
 <script src="js/panels/copybot.js"></script>
 <script src="js/panels/pabot.js"></script>
 <script src="js/panels/fxbot.js"></script>
+<script src="js/panels/coach.js"></script>
 <script src="js/panels/content.js"></script>
 <script src="js/panels/jarvis.js"></script>
+<script src="js/studio.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

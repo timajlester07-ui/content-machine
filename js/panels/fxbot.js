@@ -292,6 +292,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const parts = st.rules.expiries.map((e) => `${e} minutes ${rate(st.grid.all[e])} of ${st.grid.all[e].n}`);
       return `PO Bot ${st.running ? 'is running' : 'is paused'}. Win rates by expiry: ${parts.join(', ')}. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%.${st.proposals && st.proposals.length ? ` ${st.proposals.length} proposal${st.proposals.length > 1 ? 's' : ''} waiting.` : ''}`;
     },
+    /** The bot only suggests; the owner adopts a change by telling Jarvis in chat. */
+    waiting: () =>
+      SERVER && st && st.proposals
+        ? st.proposals.map((p) => ({ key: 'fx:' + p.text, title: p.text, sub: p.kind === 'warn' ? 'Warning. Tell Jarvis in chat if you want a change.' : 'Proposal. Tell Jarvis in chat to adopt it.' }))
+        : [],
+    health: () => {
+      if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
+      if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
+      if (!st.configured) return { ok: false, text: 'Not connected: needs its OANDA practice token' };
+      if (!st.running) return { ok: true, text: 'Paused by you' };
+      return { ok: true, text: st.clock && st.clock.open ? 'Running' : 'Running · market closed' };
+    },
     mount(el) {
       root = el;
       el.innerHTML = `<div class="src-row"><span class="pill" id="fxSrc"></span><span class="fine" id="fxSrcNote"></span></div><div id="fxBody"></div>`;
