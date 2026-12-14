@@ -1,0 +1,234 @@
+/*
+ * Producer: keeps posting on your weekly target. Plans which idea goes out which day, gives each
+ * post a shot list to film from, and counts what went out this week.
+ * Ideas come from Writer (the TikTok pipeline). Marking a post as posted moves its idea to Posted there.
+ * Saved in the store under 'producer' (shared by every device through the server).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'producer';
+  const SHOTS = [
+    'Hook: the first 2 seconds, bar loaded or face to camera',
+    'The main set, side angle, whole body in frame',
+    'Close-up of the cue you’re teaching',
+    'On-screen text with the one point',
+    'Ending: the takeaway, or a question for the comments',
+  ];
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, target: 3, posts: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const tk = () => CM.tiktok || null;
+  const week = (k = D.today()) => {
+    const a = D.weekStart(k);
+    return Array.from({ length: 7 }, (_, i) => D.add(a, i));
+  };
+  const inWeek = (k, ref = D.today()) => k >= D.weekStart(ref) && k <= D.add(D.weekStart(ref), 6);
+  const sortPosts = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+  const P = (CM.producer = {
+    target: () => st.target,
+    posts: () => st.posts.slice(),
+    on: (k) => st.posts.filter((p) => p.date === k && !p.posted),
+    /** Posts that went out this week: Producer's own, plus pipeline items moved to Posted and not planned here. */
+    doneThisWeek() {
+      const mine = st.posts.filter((p) => p.posted && inWeek(p.postedOn || p.date));
+      const linked = new Set(st.posts.map((p) => p.idea).filter(Boolean));
+      const t = tk();
+      const other = t ? t.posted().filter((i) => i.posted && !linked.has(i.id) && inWeek(D.key(new Date(i.posted)))) : [];
+      return mine.length + other.length;
+    },
+    plannedThisWeek: () => st.posts.filter((p) => !p.posted && inWeek(p.date) && p.date >= D.today()).length,
+    overdue: () => st.posts.filter((p) => !p.posted && p.date < D.today()).sort(sortPosts),
+    add({ date, title, idea }) {
+      if (!D.valid(date)) return null;
+      const t = tk();
+      const i = idea && t ? t.idea(idea) : null;
+      title = String((i && i.title) || title || '').trim().slice(0, 120);
+      if (!title) return null;
+      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: SHOTS.map((s) => ({ t: s, done: false })), posted: false };
+      st.posts.push(p);
+      changed();
+      return p;
+    },
+    togglePosted(id) {
+      const p = st.posts.find((x) => x.id === id);
+      if (!p) return;
+      p.posted = !p.posted;
+      p.postedOn = p.posted ? D.today() : '';
+      const t = tk();
+      if (p.idea && t && t.idea(p.idea)) t.setStage(p.idea, p.posted ? 3 : 2);
+      changed();
+    },
+    toggleShot(id, n) {
+      const p = st.posts.find((x) => x.id === id);
+      if (!p || !p.shots[n]) return;
+      p.shots[n].done = !p.shots[n].done;
+      const t = tk();
+      // Every shot filmed: the idea is at least in Filming.
+      if (p.idea && t && t.idea(p.idea) && p.shots.every((s) => s.done) && t.idea(p.idea).stage < 1) t.setStage(p.idea, 1);
+      changed();
+    },
+    /** Studio checkboxes: tick('post', id). */
+    tick(kind, id) {
+      if (kind === 'post') P.togglePosted(id);
+    },
+    /** Fill this week up to the target with Writer's oldest ideas, spread across the week. Returns how many it planned. */
+    planWeek() {
+      const days = week();
+      const have = st.posts.filter((p) => inWeek(p.date)).length;
+      let need = Math.max(0, st.target - have);
+      if (!need) return 0;
+      const taken = new Set(st.posts.filter((p) => inWeek(p.date)).map((p) => p.date));
+      const spread = Array.from({ length: st.target }, (_, i) => days[Math.round((i * 7) / st.target)]);
+      const free = [...spread, ...days].filter((k, i, a) => a.indexOf(k) === i && k >= D.today() && !taken.has(k));
+      const used = new Set(st.posts.filter((p) => !p.posted).map((p) => p.idea));
+      const t = tk();
+      const pool = t ? t.ideas().filter((i) => !used.has(i.id)).sort((a, b) => a.created - b.created) : [];
+      let n = 0;
+      for (const k of free.slice(0, need).sort()) {
+        const idea = pool.shift();
+        P.add({ date: k, idea: idea ? idea.id : '', title: idea ? '' : 'Post: pick an idea from Writer' });
+        n++;
+      }
+      return n;
+    },
+    status() {
+      const done = P.doneThisWeek();
+      const today = P.on(D.today()).length;
+      const late = P.overdue().length;
+      const parts = [`${done} of ${st.target} posts this week`];
+      if (today) parts.push(today > 1 ? `${today} posts planned today` : 'post planned today');
+      else if (late) parts.push(`${late} missed`);
+      return parts.join(' · ');
+    },
+  });
+
+  function postCard(p) {
+    const filmed = p.shots.filter((s) => s.done).length;
+    const late = !p.posted && p.date < D.today();
+    return `<li class="pr-post${p.posted ? ' done' : ''}">
+      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}</small></span></label>
+      <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
+      ${p.posted ? '' : `<details><summary>Shot list</summary><div class="co-habits">${p.shots.map((s, n) => `<label class="co-habit"><input type="checkbox" data-shot="${p.id}|${n}"${s.done ? ' checked' : ''}><span>${esc(s.t)}</span></label>`).join('')}</div></details>`}
+    </li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const done = P.doneThisWeek();
+    $('prBig').textContent = `${done} of ${st.target}`;
+    $('prProg').style.setProperty('--w', Math.min(100, (done / Math.max(1, st.target)) * 100) + '%');
+    $('prTarget').value = st.target;
+    $('prWeek').innerHTML = week()
+      .map((k) => {
+        const ps = st.posts.filter((p) => p.date === k);
+        const cls = ps.some((p) => p.posted) ? 'tr' : ps.length ? 'pl' : '';
+        return `<div class="co-day ${cls}${k === D.today() ? ' now' : ''}"><span>${D.parse(k).toLocaleDateString('en-US', { weekday: 'short' })}<br>${D.parse(k).getDate()}</span><b>${ps.some((p) => p.posted) ? '✓' : ps.length ? '•' : '·'}</b></div>`;
+      })
+      .join('');
+    const upcoming = st.posts.filter((p) => !p.posted).sort(sortPosts);
+    const recent = st.posts.filter((p) => p.posted).sort(sortPosts).reverse().slice(0, 5);
+    $('prList').innerHTML = upcoming.length ? upcoming.map(postCard).join('') : '<li class="empty">Nothing planned. Tap “Plan this week” or add a post below.</li>';
+    $('prDone').innerHTML = recent.length ? recent.map(postCard).join('') : '<li class="empty">Nothing posted from here yet.</li>';
+    const t = tk();
+    const planned = new Set(st.posts.filter((p) => !p.posted).map((p) => p.idea));
+    const ideas = t ? t.ideas().filter((i) => !planned.has(i.id)) : [];
+    const sel = $('prIdea');
+    sel.innerHTML = `${ideas.map((i) => `<option value="${i.id}">${esc(i.title.slice(0, 70))}</option>`).join('')}<option value="">Type a new one…</option>`;
+    $('prTitleWrap').hidden = !!sel.value;
+    $('prMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.del) {
+      st.posts = st.posts.filter((p) => p.id !== b.dataset.del);
+      return changed();
+    }
+    if (b.id === 'prPlan') {
+      const n = P.planWeek();
+      msg = n ? `Planned ${n} post${n > 1 ? 's' : ''} this week.` : st.posts.filter((p) => inWeek(p.date)).length >= st.target ? 'This week already has enough posts planned.' : 'No days left this week.';
+      render();
+    }
+  }
+  function onChange(e) {
+    const p = e.target.closest('[data-posted]');
+    if (p) return P.togglePosted(p.dataset.posted);
+    const s = e.target.closest('[data-shot]');
+    if (s) {
+      const [id, n] = s.dataset.shot.split('|');
+      return P.toggleShot(id, +n);
+    }
+    if (e.target.id === 'prTarget') {
+      st.target = Math.min(14, Math.max(1, parseInt(e.target.value, 10) || 3));
+      return changed();
+    }
+    if (e.target.id === 'prIdea') root.querySelector('#prTitleWrap').hidden = !!e.target.value;
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const p = P.add({ date: $('prDate').value, idea: $('prIdea').value, title: $('prTitle').value });
+    msg = p ? `Planned for ${D.rel(p.date)}.` : 'Pick an idea or type one, and a day.';
+    if (p) $('prTitle').value = '';
+    render();
+  }
+
+  CM.panels.producer = {
+    eyebrow: 'Producer · posting plan',
+    sub: 'Keeps you on your weekly posting target: which idea goes out which day, and a shot list to film from.',
+    status: () => P.status(),
+    summary: () => {
+      const next = st.posts.filter((p) => !p.posted && p.date >= D.today()).sort(sortPosts)[0];
+      return `Producer: ${P.status()}.${next ? ` Next post: ${next.title}, ${D.rel(next.date)}.` : ' Nothing planned yet.'}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s5"><header class="card-h"><h3>This week</h3><label class="fine" style="display:flex;gap:6px;align-items:center;margin:0">Target <input id="prTarget" type="number" min="1" max="14" style="width:64px"> a week</label></header>
+          <p class="big num" id="prBig"></p><p class="fine">posts out this week</p>
+          <div class="w-prog mt"><i id="prProg"></i></div>
+          <div class="co-days pr-week mt" id="prWeek"></div>
+          <div class="row"><button class="btn primary" type="button" id="prPlan">Plan this week</button><span class="fine" id="prMsg" aria-live="polite" style="margin:0"></span></div>
+        </article>
+        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">tick when it’s posted</span></header>
+          <ul class="pr-list" id="prList"></ul>
+          <form class="row" id="prAdd">
+            <label class="field" style="flex-basis:220px">Idea from Writer<select id="prIdea"></select></label>
+            <label class="field" id="prTitleWrap" style="flex-basis:200px">New idea<input id="prTitle" maxlength="120" placeholder="Bench lockout: 3 fixes" autocomplete="off"></label>
+            <label class="field">Day<input id="prDate" type="date" value="${D.today()}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Plan</button>
+          </form>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Posted recently</h3></header><ul class="pr-list" id="prDone"></ul></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();

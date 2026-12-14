@@ -2,18 +2,22 @@
 
 A personal command center. The home page is **the Studio**: a 3D room of particles where desks stand in a ring of light around Jarvis, with a Life side and a Business side. The camera flies in, Jarvis greets you out loud on your first tap ("Good evening, sir. Still building, I see. 2 things need you."), and the working desks glow. Tap a desk and the camera flies to it and opens its panel; **Esc** closes it. Press **J** or **Talk** to talk.
 
-Six desks work today, all on real data:
+Ten desks work today, all on real data:
 
 | Desk | What it does |
 | --- | --- |
 | **Jarvis** | Talk or type (below), and a short list of what needs you. |
+| **Planner** | Today and the next 6 days in one list: work shifts and to-dos you add, plus School due dates and study sessions, the Coach check-in, Producer's posts and Wallet's bills. Ticking an item ticks it on its own desk (`store.json` key `planner`). |
 | **Trader** | The four paper bots below in one list with each one's status. Tap a bot to open its full page. |
 | **Coach** | A one-tap daily check-in: trained or rest day, and which habits you hit (editable, saved in `store.json` under `coach`). Its page shows the last 14 days. |
+| **School** | Classes, assignments, quizzes and exams you type in from the syllabus, with study sessions planned back from each test (5, 3 and 1 days before an exam; the day before a quiz). It helps you study and never writes graded work (`school`). |
+| **Wallet** | Look-only personal money: a monthly budget, bills and subscriptions, a savings goal, and spending typed in or imported from a bank CSV (duplicates skipped, categories guessed from the store name, an undo for each import). It never logs in to a bank and can't move money (`wallet`). |
 | **Writer** | The TikTok idea pipeline and hook writer. |
+| **Producer** | A weekly posting target, a plan of which Writer idea goes out which day ("Plan this week" fills it), and a shot list per post. Ticking a post as posted moves its idea to Posted in the TikTok pipeline (`producer`). |
 | **Analyst** | Followers, likes and your biggest video. |
 | **Watchdog** | Health of the four bots and the server, and whether Claude answers are on. |
 
-**Waiting on you** (top right) collects every bot proposal that needs your OK, with Approve and Reject buttons that do the same thing as on the bot's own page, plus anything Watchdog flags. The other desks (Planner, School, Wallet, Scout, Librarian, Reviewer, Community, Producer, Maker, Sales & Support, Money, and four not hired yet) are planned: they show dimmed with what each will do and what it needs, and get built one at a time. **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
+**Waiting on you** (top right) collects every bot proposal that needs your OK, with Approve and Reject buttons that do the same thing as on the bot's own page, plus anything Watchdog flags. The other desks are planned and show dimmed with what each will do and what it needs. Scout, Librarian and Reviewer need Claude on the server (an `ANTHROPIC_API_KEY`); Community, Maker, Sales & Support and Money wait on the business (a posting habit, a first product, a first sale); Deals, Newsletter, Rules and Ads are "not hired yet". **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
 
 | Page | What it does |
 | --- | --- |
@@ -237,7 +241,7 @@ js/core.js          storage (local + server sync), formatting, charts
 js/voice.js         speaking and listening
 js/scene.js         old world: Three.js intro, particle world, figures, camera
 js/app.js           systems list, greeting, talk button, routing
-js/panels/*.js      one file per dashboard
+js/panels/*.js      one file per dashboard (planner, school, wallet, producer and coach are the life desks)
 server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)
 server/copybot.mjs  copy bot (wallet replay test, copier, learning)
 server/pabot.mjs    price action bot (chart structure, Alpaca paper)

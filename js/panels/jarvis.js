@@ -96,7 +96,7 @@
     };
 
     if (/^(help|\?|commands|what can you do)/.test(l)) {
-      return say('Ask me for a status report, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
+      return say('Ask me what’s on today, what’s due for school, your budget, your posting plan, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
     }
     if (l === 'clear') {
       history.length = 0;
@@ -107,10 +107,16 @@
       setTimeout(() => CM.app.close(), 400);
       return say(`Back to the world, ${owner()}.`);
     }
+    // The life desks answer from their own records first.
+    const notOpen = !/^(open|show|go to|launch|take me to)\b/.test(l) && !/\b(bots?|coins?|trading|trader|copy|forex|crypto|price action|po)\b/.test(l);
+    if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
+    if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());
+    if (notOpen && CM.panels.school && /\b(school|class|classes|homework|assignments?|exams?|quiz|quizzes|tests?|study)\b/.test(l)) return say(CM.panels.school.summary());
+    if (notOpen && CM.panels.wallet && /\b(budget|bills?|spent|spending|money|wallet|subscriptions?|savings?)\b/.test(l)) return say(CM.panels.wallet.summary());
     if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
       return say(CM.tiktok.describe());
     }
-    if (/\b(copy|copying|wallets?)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
+    if (/\b(copy|copying|wallets)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
     if (/\b(price action|chart bot|swing trades?|day trades?)\b/.test(l) && !/^open/.test(l) && CM.panels['pa-bot']) return say(CM.panels['pa-bot'].summary());
     if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
       return say(CM.panels['trading-bots'].summary());
@@ -121,6 +127,7 @@
     }
     if (/\b(status|report|everything|how are we|summary|brief me|briefing)\b/.test(l)) {
       const parts = [CM.app.greeting()];
+      if (CM.planner) parts.push(`Today: ${CM.planner.status()}.`);
       if (CM.tiktok) parts.push(CM.tiktok.describe());
       return say(parts.join(' '));
     }
@@ -181,7 +188,7 @@
         <article class="card s12 console">
           <ol class="msgs" id="jvLog" aria-live="polite"></ol>
           <div class="chips" role="group" aria-label="Suggestions">
-            ${['status', 'how many followers', 'copy bot', 'price action', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+            ${['status', 'what\'s today', 'school', 'budget', 'how many followers', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
           </div>
           <form class="row" id="jvForm">
             ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}

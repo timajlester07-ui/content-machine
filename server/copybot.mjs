@@ -300,8 +300,16 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       return run;
     };
   }
-  const rpcGate = gate(num('COPY_RPC_GAP_MS', FAST ? 105 : 160)); // heavy work: wallet tests and mining
-  const pollGate = gate(250); // light work: watching approved wallets, always on the public network
+  // The free public network allows about 40 calls of one kind per 10 seconds, so on it every
+  // Solana call shares one 300 ms line. With your own RPC key, wallet search gets its own faster line.
+  const rpcGate = gate(num('COPY_RPC_GAP_MS', FAST ? 105 : 300)); // heavy work: wallet tests and mining
+  const pollGate = FAST ? gate(250) : rpcGate; // light work: watching approved wallets, always on the public network
+  const SEARCH_FEED = 'Solana RPC (wallet search)'; // wallet search never places copies, so it can't block them
+  const rateLimited = (e) => /rate limited/.test((e && e.message) || '');
+  const unlessLimited = (e) => {
+    if (rateLimited(e)) throw e; // stop the test; it waits for the network instead of failing the wallet
+    return null;
+  };
   const geckoGate = gate(2100);
   const jupGate = gate(250);
   const rcGate = gate(1200);
@@ -343,7 +351,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
 
   const rpc = (method, params, light = false) =>
     (light ? pollGate : rpcGate)(async () => {
-      const j = await getJSON(light ? PUBLIC_RPC : RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, 'Solana RPC');
+      const j = await getJSON(light ? PUBLIC_RPC : RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, light ? 'Solana RPC' : SEARCH_FEED);
       if (j && j.error) throw new Error(`Solana RPC: ${j.error.message}`);
       return j && j.result;
     });
@@ -535,7 +543,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       const early = oldest.filter((x) => !x.err).slice(-150);
       const found = new Set();
       for (const x of early.filter((_, i) => i % 2 === 0)) {
-        const tx = await txFor(x.signature).catch(() => null);
+        const tx = await txFor(x.signature).catch(unlessLimited);
         if (!tx) continue;
         const signer = (tx.transaction.message.accountKeys.find((k) => k.signer) || {}).pubkey;
         if (!signer || s.wallets[signer] || s.candidates.includes(signer)) continue;
@@ -579,7 +587,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     };
     for (let i = 0; i < sigs.length; i++) {
       const x = sigs[i];
-      const tx = await txFor(x.signature).catch(() => null);
+      const tx = await txFor(x.signature).catch(unlessLimited);
       if (!tx) missing++;
       const sw = tx && parseSwap(tx, addr, x.signature);
       if (sw) swaps.push(await usdOf(sw).catch(() => null));
@@ -667,7 +675,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
       return w;
     }
     // Funding source, so wallets that share one count as one.
-    w.fundingSource = await fundingSource(addr).catch(() => null);
+    w.fundingSource = await fundingSource(addr).catch(unlessLimited);
     if (!w.fundingSource) {
       for (const t of ['MID', 'SMALL']) if (w.tiers[t].approved) w.tiers[t].approved = false;
       w.reasons.push("couldn't find its funding source, so it can't count toward MID/SMALL agreement");
@@ -690,7 +698,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     }
     if (!page || page.length >= 1000) return null; // history too long to reach the start
     for (const x of page.slice().reverse().slice(0, 5)) {
-      const tx = await txFor(x.signature).catch(() => null);
+      const tx = await txFor(x.signature).catch(unlessLimited);
       if (!tx) continue;
       const ins = [...tx.transaction.message.instructions, ...(tx.meta.innerInstructions || []).flatMap((i) => i.instructions)];
       const f = ins.find((i) => i.program === 'system' && i.parsed && i.parsed.type === 'transfer' && i.parsed.info.destination === addr);
@@ -1268,9 +1276,13 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
     busyManage = false;
     save();
   }
+  // When the Solana network says "too many requests", wallet search rests (1, 2, 4 ... up to 15 minutes)
+  // instead of retrying every 3 seconds, and the wallet it was testing goes back to the front of the line.
+  const search = { rest: 0, restUntil: 0 };
   async function scoreLoop() {
-    if (busyScore || !s) return;
+    if (busyScore || !s || Date.now() < search.restUntil) return;
     busyScore = true;
+    let testing = null;
     try {
       // Weekly re-check of approved wallets first, then new candidates.
       const stale = Object.values(s.wallets).find((w) => w.status === 'approved' && Date.now() - w.scoredAt > 7 * 864e5);
@@ -1281,9 +1293,18 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
           return 0;
         });
         if (!n && !s.candidates.length) await discover();
-      } else if (s.candidates.length) await scoreWallet(s.candidates.shift());
+      } else if (s.candidates.length) {
+        testing = s.candidates.shift();
+        await scoreWallet(testing);
+      }
+      search.rest = 0;
     } catch (e) {
-      think(`Finding wallets: ${e.message}`);
+      if (rateLimited(e)) {
+        if (testing && !s.candidates.includes(testing)) s.candidates.unshift(testing);
+        search.rest = Math.min(search.rest ? search.rest * 2 : 60000, 15 * 60000);
+        search.restUntil = Date.now() + search.rest;
+        think(`The free Solana network is limiting requests, so wallet search rests for ${Math.round(search.rest / 60000)} min. Watching approved wallets keeps going.`);
+      } else think(`Finding wallets: ${e.message}`);
     }
     busyScore = false;
     save();
@@ -1354,7 +1375,7 @@ export function createCopyBot({ readJSON, writeJSON, log = () => {} }) {
         },
         reviews: s.reviews.slice(-15).reverse(), changes: s.changes.slice(-30).reverse(), proposals: s.proposals.filter((p) => p.status === 'open'),
         alerts: s.alerts.slice(-10).reverse(), weekly: s.weekly[s.weekly.length - 1] || null, thoughts: s.thoughts.slice(-40),
-        equityCurve: s.equity.slice(-1000), feedDown,
+        equityCurve: s.equity.slice(-1000), feedDown, searchRestUntil: search.restUntil > Date.now() ? search.restUntil : 0, ownRpc: FAST,
       };
     },
     setRunning(v) {

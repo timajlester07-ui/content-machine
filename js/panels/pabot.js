@@ -251,7 +251,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (!st.configured) return { ok: false, text: st.error || 'Not connected: needs its Alpaca paper keys' };
-      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+      return { ok: true, running: !!st.running, text: st.running ? 'Running' : 'Paused by you' };
     },
     mount(el) {
       root = el;

@@ -301,8 +301,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (!st.configured) return { ok: false, text: 'Not connected: needs its OANDA practice token' };
-      if (!st.running) return { ok: true, text: 'Paused by you' };
-      return { ok: true, text: st.clock && st.clock.open ? 'Running' : 'Running · market closed' };
+      if (!st.running) return { ok: true, running: false, text: 'Paused by you' };
+      return { ok: true, running: true, text: st.clock && st.clock.open ? 'Running' : 'Running · market closed' };
     },
     mount(el) {
       root = el;

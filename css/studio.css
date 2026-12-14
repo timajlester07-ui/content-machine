@@ -95,6 +95,14 @@
 .st-habit { display: flex; gap: 10px; align-items: center; padding: 9px 12px; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
 .st-habit input { width: 18px; height: 18px; margin: 0; accent-color: #ffb03b; }
 .st-habit:has(input:checked) { border-color: rgba(255, 176, 59, 0.45); background: rgba(255, 176, 59, 0.06); }
+.st-tick input { accent-color: var(--c); flex: none; }
+.st-tick:has(input:checked) { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.st-tick:has(input:checked) span { color: var(--dim); text-decoration: line-through; }
+.st-tick span, .st-go span { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.st-tick small, .st-go small { font-size: 11.5px; color: var(--dim); text-decoration: none; }
+.st-go { width: 100%; justify-content: space-between; background: transparent; color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: default; }
+button.st-go { cursor: pointer; }
+.st-go em { font: normal 11px var(--f-mono); color: var(--dim); }
 .st-ideas { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .st-ideas li { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .st-ideas small { font: 10.5px var(--f-mono); color: var(--dim); white-space: nowrap; }

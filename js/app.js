@@ -9,6 +9,10 @@
   CM.projects = [
     { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
     { id: 'coach', name: 'Coach', pos: [-3.5, -28], color: '#ffb03b', aliases: ['habits', 'check in', 'check-in', 'training', 'gym'] },
+    { id: 'planner', name: 'Planner', pos: [1, -33], color: '#f2d06b', aliases: ['plan', 'today', 'my day', 'schedule', 'to-do', 'todo', 'to do', 'shifts', 'work'] },
+    { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
+    { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
+    { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },

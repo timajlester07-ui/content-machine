@@ -1,8 +1,9 @@
 /*
  * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. Six desks work today and read real data from the existing pages:
- *   Jarvis (talk or type), Trader (the four paper bots), Coach (daily check-in),
- *   Writer and Analyst (TikTok), Watchdog (bot health).
+ * Business side. Ten desks work today and read real data from their own pages:
+ *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
+ *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Producer (posting plan),
+ *   Watchdog (bot health).
  * The other desks are planned and shown dimmed until they are built. Nothing here invents numbers.
  *
  * CM.studio.init({ open, talk }) builds the room; app.js calls refresh() every second.
@@ -19,16 +20,16 @@
   /* ---------- the desks ---------- */
   const AG = [
     { id: 'jarvis', name: 'Jarvis', role: 'Chief of staff', col: '#9fc4ff', live: true, job: 'Talk or type. Jarvis answers out loud, tells you how everything is doing, and opens any page by name.' },
-    { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', job: 'Will turn school, training, work and content into one plan for today and the week.', needs: 'Your calendar, and Claude on the server' },
-    { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', job: 'Will track classes, assignments and exams, plan study time back from each test, and quiz you from your notes. It helps you study; it won’t write graded work.', needs: 'Your class portal, or a photo of each syllabus' },
+    { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', live: true, open: 'planner', job: 'Today and the next 6 days in one list: work shifts, school, the training check-in, posts and bills, plus your own to-dos.' },
+    { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
-    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', job: 'Will track your budget, bills, subscriptions and savings goal. Look-only: it will never move money.', needs: 'A bank CSV you download, or entries you type' },
+    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', job: 'Will read what powerlifting people ask about and what similar accounts post, then rank ideas for Writer.', needs: 'Claude on the server' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', job: 'Will flag comments and DMs from people asking to buy or for coaching, and draft replies for you to approve.', needs: 'Posting 3 or more times a week' },
-    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', job: 'Will make shot lists and keep the posting calendar on your weekly target.', needs: 'A regular posting schedule' },
+    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', job: 'Will build what you sell, like a program spreadsheet or a meet-prep guide, and draft the store listing.', needs: 'Picking your first product' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', job: 'Will watch the store and orders, and draft answers to customer emails.', needs: 'A product that is live' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', job: 'Will track business revenue, costs and what to set aside for taxes, kept separate from Wallet.', needs: 'Your first sale' },
@@ -42,18 +43,18 @@
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'trader', 'coach', 'writer', 'analyst', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'producer', 'analyst', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
   const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
   // Working desks sit at the front of each side, where the camera arrives.
   ['trader', 'coach', 'planner', 'school', 'wallet'].forEach((id, i) => seat(by[id], -42 - i * 27, 14));
-  ['writer', 'analyst', 'scout', 'community', 'producer', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
+  ['writer', 'analyst', 'producer', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
   ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
   seat(by.reviewer, -6, 9.5);
   seat(by.watchdog, -172, 22);
@@ -91,7 +92,7 @@
     items = collect();
     itemMap = Object.fromEntries(items.map((w) => [w.key, w]));
     const hs = BOT_IDS.map(health);
-    const running = hs.filter((h) => h.ok && /^Running/.test(h.text)).length;
+    const running = hs.filter((h) => h.running).length; // a bot with a problem can still be running; Watchdog shows the problem
     const bad = hs.filter((h) => h.ok === false).length;
     const checking = hs.filter((h) => h.ok === null).length;
     const tk = CM.tiktok;
@@ -99,6 +100,10 @@
     by.jarvis.head = items.length ? `${items.length} thing${items.length > 1 ? 's' : ''} need${items.length > 1 ? '' : 's'} you` : 'Talk or type';
     by.trader.head = `${running} of ${BOT_IDS.length} bots running`;
     by.coach.head = CM.coach ? CM.coach.status() : 'Check in today';
+    by.planner.head = safe(() => CM.planner.status(), 'Today');
+    by.school.head = safe(() => CM.school.status(), 'Add your classes');
+    by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
+    by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
     by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -152,8 +157,48 @@
     }).join('')}</div>`;
   }
 
+  // A checkbox row that ticks an item on its own desk (see CM.planner.check).
+  const tick = (check, done, title, sub, col) =>
+    `<label class="st-habit st-tick" style="--c:${col}"><input type="checkbox" data-check="${esc(check)}"${done ? ' checked' : ''}><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
+  const plain = (title, sub, openId) =>
+    openId
+      ? `<button class="st-habit st-go" type="button" data-open="${openId}"><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><em>Open</em></button>`
+      : `<div class="st-habit st-go"><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+
   function deskBody(a) {
     const open = (id, label) => `<button class="st-btn" type="button" data-open="${id}">${esc(label)}</button>`;
+    const D = CM.day;
+    if (a.id === 'planner' && CM.planner) {
+      const list = CM.planner.today();
+      const rows = list.slice(0, 8).map((i) => (i.check ? tick(i.check, i.done, i.title, i.sub, a.col) : plain(i.title, i.sub, i.open))).join('');
+      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">Nothing on today. Add to-dos and work shifts in Planner.</p>'}${list.length > 8 ? `<p class="st-empty">And ${list.length - 8} more in Planner.</p>` : ''}<div class="st-acts">${open('planner', 'Open Planner')}</div>`;
+    }
+    if (a.id === 'school' && CM.school) {
+      const S = CM.school;
+      const due = [...S.overdue(), ...S.upcoming(6)].slice(0, 6);
+      const study = S.studyOn(D.today());
+      const rows = [
+        ...study.map((x) => tick(`school|study|${x.item.id}|${D.today()}`, S.studied(x.item.id, D.today()), `Study: ${x.item.title}`, `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, a.col)),
+        ...due.map((i) => tick(`school|done|${i.id}`, false, i.title, [S.className(i.cls), i.due < D.today() ? `late, was due ${D.rel(i.due)}` : `due ${D.rel(i.due)}`].filter(Boolean).join(' · '), a.col)),
+      ].join('');
+      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
+    }
+    if (a.id === 'wallet' && CM.wallet) {
+      const W = CM.wallet;
+      const f = CM.fmt;
+      const left = W.left();
+      const g = W.goal();
+      const bills = W.billsDue(7);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Spent</dt><dd>${f.usd0(W.spent())} this month</dd>${left != null ? `<dt>${left >= 0 ? 'Left' : 'Over'}</dt><dd>${f.usd0(Math.abs(left))} of a ${f.usd0(W.budget())} budget</dd>` : ''}<dt>Bills</dt><dd>${f.usd0(W.billsMonthly())} a month</dd>${g ? `<dt>Saving</dt><dd>${esc(g.name)}: ${f.usd0(g.saved)} of ${f.usd0(g.target)}</dd>` : ''}</dl>
+        ${bills.length ? `<h3>Bills this week</h3>${bills.map((x) => tick(`wallet|bill|${x.bill.id}|${x.date}`, false, `Pay ${x.bill.name}`, `${f.usd(x.bill.amount)} · ${D.rel(x.date)}`, a.col)).join('')}` : ''}
+        <div class="st-acts">${open('wallet', W.budget() == null && !W.tx().length ? 'Set a budget' : 'Open Wallet')}</div>`;
+    }
+    if (a.id === 'producer' && CM.producer) {
+      const P = CM.producer;
+      const soon = P.posts().filter((p) => !p.posted && p.date >= D.add(D.today(), -2) && p.date <= D.add(D.today(), 6)).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 4);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${P.doneThisWeek()} of ${P.target()} posted · ${P.plannedThisWeek()} more planned</dd></dl>${soon.map((p) => tick(`producer|post|${p.id}`, false, p.title, `${D.label(p.date)}${p.date < D.today() ? ' · missed' : ''} · tick when posted`, a.col)).join('')}
+        <div class="st-acts"><button class="st-btn pri" type="button" data-act="plan-week">Plan this week</button>${open('producer', 'Shot lists')}</div>`;
+    }
     if (a.id === 'jarvis') {
       const voice = CM.voice && CM.voice.canSpeak ? `<button class="st-btn" type="button" data-act="voice">${CM.voice.enabled ? 'Voice on' : 'Voice off'}</button>` : '';
       return `<p>${esc(a.job)}</p><div class="st-acts"><button class="st-btn pri" type="button" data-act="talk">${CM.voice && CM.voice.canListen ? 'Talk' : 'Type to Jarvis'}</button>${open('jarvis', 'Open the console')}${voice}</div>
@@ -273,12 +318,21 @@
       if (act === 'close') select(null);
       else if (act === 'talk') opts.talk();
       else if (act === 'wait') select('wait');
+      else if (act === 'plan-week' && CM.producer) {
+        CM.producer.planWeek();
+        refresh();
+      }
       else if (act === 'voice') {
         CM.voice.setEnabled(!CM.voice.enabled);
         refresh();
       }
     });
     P.addEventListener('change', (e) => {
+      const ck = e.target.closest('[data-check]');
+      if (ck && CM.planner) {
+        CM.planner.check(ck.dataset.check);
+        return refresh();
+      }
       const cb = e.target.closest('[data-habit]');
       if (!cb) return;
       CM.coach.toggleHabit(cb.dataset.habit);

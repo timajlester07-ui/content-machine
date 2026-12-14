@@ -75,6 +75,47 @@
 
   CM.clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+  /* Calendar days as 'YYYY-MM-DD' in local time, for the desks that plan days (School, Planner, Producer, Wallet). */
+  const dkey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dparse = (k) => {
+    const [y, m, d] = String(k).split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  };
+  CM.day = {
+    key: dkey,
+    today: () => dkey(),
+    parse: dparse,
+    add: (k, n) => {
+      const d = dparse(k);
+      d.setDate(d.getDate() + n);
+      return dkey(d);
+    },
+    /** Whole days from a to b (b later is positive). */
+    diff: (a, b) => Math.round((dparse(b) - dparse(a)) / 864e5),
+    valid: (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k)) && !isNaN(dparse(k)),
+    /** 'Today', 'Tomorrow', 'Yesterday', 'Thu', or 'Thu Dec 18' further out. */
+    label(k) {
+      const n = CM.day.diff(dkey(), k);
+      if (n === 0) return 'Today';
+      if (n === 1) return 'Tomorrow';
+      if (n === -1) return 'Yesterday';
+      const d = dparse(k);
+      const wd = d.toLocaleDateString('en-US', { weekday: 'short' });
+      return n > 1 && n < 7 ? wd : `${wd} ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    },
+    /** Like label, but lower case for today/tomorrow/yesterday, for use mid-sentence. */
+    rel(k) {
+      const l = CM.day.label(k);
+      return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l;
+    },
+    /** Monday of the week holding k. */
+    weekStart(k = dkey()) {
+      const d = dparse(k);
+      return CM.day.add(k, -((d.getDay() + 6) % 7));
+    },
+  };
+  CM.uid = () => Math.random().toString(36).slice(2, 9);
+
   CM.gauss = () => {
     let u = 0;
     let v = 0;

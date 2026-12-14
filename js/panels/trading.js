@@ -407,8 +407,8 @@
       if (!LIVE) return { ok: false, text: 'Simulation only: the server is not reachable' };
       const v = vm();
       if (!v) return liveErr ? { ok: false, text: liveErr } : { ok: null, text: 'Connecting' };
-      if (v.lastError) return { ok: false, text: `Market data problem: ${v.lastError}` };
-      return { ok: true, text: v.running ? 'Running' : 'Paused by you' };
+      if (v.lastError) return { ok: false, running: !!v.running, text: `Market data problem: ${v.lastError}` };
+      return { ok: true, running: !!v.running, text: v.running ? 'Running' : 'Paused by you' };
     },
     mount(el) {
       el.innerHTML = `

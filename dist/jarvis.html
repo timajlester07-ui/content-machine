@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: the trading desk with your paper bots, Coach, TikTok and a watchdog, with more desks to come.">
+<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: Planner, School, Wallet, Coach, the trading desk with your paper bots, TikTok and Producer, and a watchdog.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -369,6 +369,57 @@ textarea { resize: vertical; }
 .co-day.tr b { color: #ffb03b; }
 .co-day.rs b { color: var(--ink); }
 
+/* Desks: School, Wallet, Producer, Planner */
+select {
+  min-width: 0; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; outline: none;
+  font: 14px var(--f-ui); color: var(--ink); text-transform: none; letter-spacing: 0;
+}
+select:focus { border-color: var(--accent); }
+input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; outline: none; font: 14px var(--f-mono); color: var(--ink); }
+.sc-list, .pr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-h { margin: 8px 0 0; font: 500 10px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.sc-it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; }
+.sc-it > label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.sc-it input[type='checkbox'] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--c, var(--accent)); }
+.sc-it span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sc-it b { font-weight: 500; overflow-wrap: anywhere; }
+.sc-it small { font-size: 11.5px; color: var(--dim); }
+.sc-it.done b { color: var(--faint); text-decoration: line-through; }
+.sc-due { font: 11px var(--f-mono); color: var(--dim); white-space: nowrap; }
+.sc-due.late { color: var(--down); }
+.pl-it { border-left: 3px solid var(--c); }
+.pl-dot { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--c); opacity: 0.5; transform: scale(0.45); }
+.pl-week { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .pl-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .pl-week { grid-template-columns: minmax(0, 1fr); } }
+.pl-day h4 { margin: 0 0 6px; font-size: 13px; font-weight: 500; }
+.pl-day h4 small { color: var(--dim); font: 11px var(--f-mono); margin-left: 4px; }
+.w-cats { display: grid; gap: 6px; }
+.w-bar { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.w-bar span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-bar i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #43d99a var(--w), rgba(236, 232, 223, 0.06) var(--w)); }
+.w-prog { height: 8px; border-radius: 4px; background: rgba(236, 232, 223, 0.08); overflow: hidden; margin: 8px 0 0; }
+.w-prog i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); border-radius: 4px; }
+.w-goal { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.pr-post { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
+.pr-top { display: flex; align-items: center; gap: 10px; }
+.pr-top > label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.pr-top input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #ff4f7b; }
+.pr-top span { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.pr-top b { font-weight: 500; overflow-wrap: anywhere; }
+.pr-top small { font-size: 11.5px; color: var(--dim); }
+.pr-post.done b { color: var(--faint); }
+.pr-post details { margin-top: 8px; }
+.pr-post summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 6px; }
+.pr-post .co-habit input { accent-color: #ff4f7b; }
+.pr-post .co-habit:has(input:checked) { border-color: rgba(255, 79, 123, 0.45); background: rgba(255, 79, 123, 0.06); }
+.pr-week { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+.co-day.pl { border-color: rgba(255, 79, 123, 0.4); }
+.co-day.pl b { color: #ff4f7b; }
+.pr-week .co-day.tr { border-color: rgba(255, 79, 123, 0.6); background: rgba(255, 79, 123, 0.1); }
+.pr-week .co-day.tr b { color: #ff4f7b; }
+.co-day.now span { color: var(--ink); }
+
 /* Lists and idea cards */
 .cardlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: #c4c1b9; }
 .idea .fine { margin: -4px 0 8px; }
@@ -494,6 +545,14 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .st-habit { display: flex; gap: 10px; align-items: center; padding: 9px 12px; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
 .st-habit input { width: 18px; height: 18px; margin: 0; accent-color: #ffb03b; }
 .st-habit:has(input:checked) { border-color: rgba(255, 176, 59, 0.45); background: rgba(255, 176, 59, 0.06); }
+.st-tick input { accent-color: var(--c); flex: none; }
+.st-tick:has(input:checked) { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.st-tick:has(input:checked) span { color: var(--dim); text-decoration: line-through; }
+.st-tick span, .st-go span { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.st-tick small, .st-go small { font-size: 11.5px; color: var(--dim); text-decoration: none; }
+.st-go { width: 100%; justify-content: space-between; background: transparent; color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: default; }
+button.st-go { cursor: pointer; }
+.st-go em { font: normal 11px var(--f-mono); color: var(--dim); }
 .st-ideas { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .st-ideas li { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .st-ideas small { font: 10.5px var(--f-mono); color: var(--dim); white-space: nowrap; }
@@ -632,6 +691,47 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   CM.clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+  /* Calendar days as 'YYYY-MM-DD' in local time, for the desks that plan days (School, Planner, Producer, Wallet). */
+  const dkey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dparse = (k) => {
+    const [y, m, d] = String(k).split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  };
+  CM.day = {
+    key: dkey,
+    today: () => dkey(),
+    parse: dparse,
+    add: (k, n) => {
+      const d = dparse(k);
+      d.setDate(d.getDate() + n);
+      return dkey(d);
+    },
+    /** Whole days from a to b (b later is positive). */
+    diff: (a, b) => Math.round((dparse(b) - dparse(a)) / 864e5),
+    valid: (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k)) && !isNaN(dparse(k)),
+    /** 'Today', 'Tomorrow', 'Yesterday', 'Thu', or 'Thu Dec 18' further out. */
+    label(k) {
+      const n = CM.day.diff(dkey(), k);
+      if (n === 0) return 'Today';
+      if (n === 1) return 'Tomorrow';
+      if (n === -1) return 'Yesterday';
+      const d = dparse(k);
+      const wd = d.toLocaleDateString('en-US', { weekday: 'short' });
+      return n > 1 && n < 7 ? wd : `${wd} ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    },
+    /** Like label, but lower case for today/tomorrow/yesterday, for use mid-sentence. */
+    rel(k) {
+      const l = CM.day.label(k);
+      return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l;
+    },
+    /** Monday of the week holding k. */
+    weekStart(k = dkey()) {
+      const d = dparse(k);
+      return CM.day.add(k, -((d.getDay() + 6) % 7));
+    },
+  };
+  CM.uid = () => Math.random().toString(36).slice(2, 9);
 
   CM.gauss = () => {
     let u = 0;
@@ -1357,8 +1457,8 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
       if (!LIVE) return { ok: false, text: 'Simulation only: the server is not reachable' };
       const v = vm();
       if (!v) return liveErr ? { ok: false, text: liveErr } : { ok: null, text: 'Connecting' };
-      if (v.lastError) return { ok: false, text: `Market data problem: ${v.lastError}` };
-      return { ok: true, text: v.running ? 'Running' : 'Paused by you' };
+      if (v.lastError) return { ok: false, running: !!v.running, text: `Market data problem: ${v.lastError}` };
+      return { ok: true, running: !!v.running, text: v.running ? 'Running' : 'Paused by you' };
     },
     mount(el) {
       el.innerHTML = `
@@ -1464,6 +1564,17 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
   let st = null;
   let err = '';
 
+  // Wallet search only finds wallets to test, so a slow Solana network there never stops copies.
+  const SEARCH_FEED = 'Solana RPC (wallet search)';
+  const blockingFeeds = (s) => Object.entries((s && s.feedDown) || {}).filter(([k]) => k !== SEARCH_FEED);
+  const searchSlowed = (s) => {
+    if (!s) return '';
+    const tip = s.ownRpc ? '' : ' A free Helius key (SOLANA_RPC_URL) would make it faster.';
+    if (s.searchRestUntil) return `the free Solana network is limiting requests, so it rests until ${new Date(s.searchRestUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.${tip}`;
+    const down = (s.feedDown || {})[SEARCH_FEED];
+    return down ? `Solana network ${down}.${tip}` : '';
+  };
+
   async function pull() {
     try {
       const r = await fetch('/api/copy', { cache: 'no-store' });
@@ -1510,12 +1621,14 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
       return;
     }
     if (!$('cbGrid')) build();
-    const feeds = Object.entries(st.feedDown || {});
+    const feeds = blockingFeeds(st);
+    const slow = searchSlowed(st);
     $('cbSrc').textContent = feeds.length ? 'Data problem' : 'Paper · real data';
     $('cbSrc').className = 'pill ' + (feeds.length ? 'is-warn' : 'is-on');
     $('cbNote').textContent = feeds.length
       ? `Not trading while a data feed is down: ${feeds.map(([k, v]) => `${k} (${v})`).join(', ')}.`
-      : 'Watches wallets that passed the copier replay test, copies only when every check passes, and manages exits itself. Paper money, no real orders.';
+      : 'Watches wallets that passed the copier replay test, copies only when every check passes, and manages exits itself. Paper money, no real orders.' +
+        (slow ? ` Wallet search is slowed: ${slow}` : '');
 
     // Banners: rule break, alerts, proposals.
     const banners = [];
@@ -1688,10 +1801,11 @@ const soloTag = (x) => (x.solo ? ' <span class="tag">1 wallet · half size</span
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (st.error) return { ok: false, text: st.error };
-      const feeds = Object.keys(st.feedDown || {});
-      if (feeds.length) return { ok: false, text: `Data feed down: ${feeds.join(', ')}` };
-      if (st.entriesBlocked) return { ok: false, text: 'New copies stopped until you review' };
-      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+      const feeds = blockingFeeds(st).map(([k]) => k);
+      if (feeds.length) return { ok: false, running: !!st.running, text: `Data feed down: ${feeds.join(', ')}` };
+      if (st.entriesBlocked) return { ok: false, running: !!st.running, text: 'New copies stopped until you review' };
+      if (!st.running) return { ok: true, running: false, text: 'Paused by you' };
+      return { ok: true, running: true, text: searchSlowed(st) ? 'Running · wallet search slowed by the free Solana network' : 'Running' };
     },
     mount(el) {
       root = el;
@@ -1960,7 +2074,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (!st.configured) return { ok: false, text: st.error || 'Not connected: needs its Alpaca paper keys' };
-      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+      return { ok: true, running: !!st.running, text: st.running ? 'Running' : 'Paused by you' };
     },
     mount(el) {
       root = el;
@@ -2279,8 +2393,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (!st.configured) return { ok: false, text: 'Not connected: needs its OANDA practice token' };
-      if (!st.running) return { ok: true, text: 'Paused by you' };
-      return { ok: true, text: st.clock && st.clock.open ? 'Running' : 'Running · market closed' };
+      if (!st.running) return { ok: true, running: false, text: 'Paused by you' };
+      return { ok: true, running: true, text: st.clock && st.clock.open ? 'Running' : 'Running · market closed' };
     },
     mount(el) {
       root = el;
@@ -2455,6 +2569,638 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       root = null;
     },
   };
+})();
+</script>
+<script>
+/*
+ * School: classes, assignments, quizzes and exams, and a study plan worked back from each test.
+ * You type the dates in once (from the syllabus or the class portal). It helps you study and
+ * keep track; it never writes graded work.
+ * Saved in the store under 'school' (shared by every device through the server).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'school';
+  const KINDS = { assignment: 'Assignment', quiz: 'Quiz', exam: 'Exam', project: 'Project' };
+  // Study sessions before a test, in days before it: exams get three, quizzes one, projects two check-ins.
+  const PLAN = { exam: [5, 3, 1], quiz: [1], project: [7, 3] };
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, classes: [], items: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+
+  const cls = (id) => st.classes.find((c) => c.id === id) || { name: '' };
+  const open = () => st.items.filter((i) => !i.done);
+  const byDue = (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  /** Study sessions for one test: [{ item, day, n, of }], only days from the item's creation on. */
+  function sessions(item) {
+    const back = PLAN[item.kind];
+    if (!back || item.done || !D.valid(item.due)) return [];
+    const days = back.map((b) => D.add(item.due, -b)).filter((k) => k >= (item.added || '0000'));
+    return days.map((day, i) => ({ item, day, n: i + 1, of: days.length }));
+  }
+
+  const S = (CM.school = {
+    classes: () => st.classes.slice(),
+    items: () => st.items.slice(),
+    className: (id) => cls(id).name,
+    overdue: () => open().filter((i) => i.due < D.today()).sort(byDue),
+    /** Not done and due from today to `days` ahead, soonest first. */
+    upcoming: (days = 14) => open().filter((i) => i.due >= D.today() && D.diff(D.today(), i.due) <= days).sort(byDue),
+    dueOn: (k) => open().filter((i) => i.due === k),
+    studyOn: (k) => open().flatMap(sessions).filter((s) => s.day === k),
+    studied: (id, k) => !!(st.items.find((i) => i.id === id) || { studied: [] }).studied.includes(k),
+    toggleDone(id) {
+      const it = st.items.find((i) => i.id === id);
+      if (it) it.done = !it.done;
+      changed();
+    },
+    toggleStudied(id, k) {
+      const it = st.items.find((i) => i.id === id);
+      if (!it) return;
+      it.studied = it.studied || [];
+      const at = it.studied.indexOf(k);
+      if (at >= 0) it.studied.splice(at, 1);
+      else it.studied.push(k);
+      changed();
+    },
+    /** Studio checkboxes: tick('done', id) or tick('study', id, day). */
+    tick(kind, id, k) {
+      if (kind === 'done') S.toggleDone(id);
+      if (kind === 'study') S.toggleStudied(id, k);
+    },
+    addClass(name) {
+      name = String(name || '').trim().slice(0, 40);
+      if (!name) return null;
+      const c = { id: CM.uid(), name };
+      st.classes.push(c);
+      changed();
+      return c;
+    },
+    addItem({ cls: c, title, kind, due }) {
+      title = String(title || '').trim().slice(0, 80);
+      if (!title || !D.valid(due) || !KINDS[kind]) return null;
+      const it = { id: CM.uid(), cls: c || '', title, kind, due, done: false, studied: [], added: D.today() };
+      st.items.push(it);
+      changed();
+      return it;
+    },
+    label: (i) => `${cls(i.cls).name ? cls(i.cls).name + ' ' : ''}${i.kind === 'assignment' ? '' : KINDS[i.kind].toLowerCase() + ': '}${i.title}`,
+    status() {
+      if (!st.classes.length && !st.items.length) return 'Add your classes';
+      const late = S.overdue().length;
+      const week = S.upcoming(6);
+      const test = week.find((i) => i.kind === 'exam' || i.kind === 'quiz');
+      const parts = [];
+      if (late) parts.push(`${late} overdue`);
+      if (test) parts.push(`${KINDS[test.kind]} ${D.rel(test.due)}`);
+      if (week.length) parts.push(`${week.length} due this week`);
+      return parts.length ? parts.join(' · ') : 'Nothing due this week';
+    },
+  });
+
+  const row = (i) => {
+    const late = !i.done && i.due < D.today();
+    return `<li class="sc-it${i.done ? ' done' : ''}"><label><input type="checkbox" data-done="${i.id}"${i.done ? ' checked' : ''}><span><b>${esc(i.title)}</b><small>${esc([cls(i.cls).name, KINDS[i.kind]].filter(Boolean).join(' · '))}</small></span></label><span class="sc-due${late ? ' late' : ''}">${esc(D.label(i.due))}</span><button class="icon" type="button" data-del-item="${i.id}" aria-label="Delete ${esc(i.title)}">×</button></li>`;
+  };
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const late = S.overdue();
+    const soon = open().filter((i) => i.due >= D.today()).sort(byDue);
+    const done = st.items.filter((i) => i.done).sort(byDue).reverse().slice(0, 8);
+    $('scList').innerHTML =
+      (late.length ? `<li class="sc-h">Overdue</li>${late.map(row).join('')}` : '') +
+      (soon.length ? `<li class="sc-h">Coming up</li>${soon.map(row).join('')}` : '') +
+      (!late.length && !soon.length ? '<li class="empty">Nothing due. Add assignments and tests below.</li>' : '') +
+      (done.length ? `<li class="sc-h">Done</li>${done.map(row).join('')}` : '');
+    const plan = [];
+    for (let n = 0; n < 7; n++) {
+      const k = D.add(D.today(), n);
+      for (const s of S.studyOn(k)) plan.push(s);
+    }
+    $('scPlan').innerHTML = plan.length
+      ? plan
+          .map((s) => `<li class="sc-it${S.studied(s.item.id, s.day) ? ' done' : ''}"><label><input type="checkbox" data-study="${s.item.id}|${s.day}"${S.studied(s.item.id, s.day) ? ' checked' : ''}><span><b>Study: ${esc(s.item.title)}</b><small>${esc([cls(s.item.cls).name, `session ${s.n} of ${s.of}`, `${KINDS[s.item.kind]} ${D.label(s.item.due)}`].filter(Boolean).join(' · '))}</small></span></label><span class="sc-due">${esc(D.label(s.day))}</span></li>`)
+          .join('')
+      : '<li class="empty">No study sessions this week. Add an exam or quiz and Jarvis plans sessions back from it: 5, 3 and 1 days before an exam, the day before a quiz.</li>';
+    $('scClasses').innerHTML = st.classes.length
+      ? st.classes.map((c) => `<li><span>${esc(c.name)}</span><span class="fine">${open().filter((i) => i.cls === c.id).length} open</span><button class="icon" type="button" data-del-class="${c.id}" aria-label="Remove ${esc(c.name)}">×</button></li>`).join('')
+      : '<li class="empty">No classes yet. Add each class once.</li>';
+    const sel = $('scCls');
+    const keep = sel.value;
+    sel.innerHTML = `<option value="">No class</option>${st.classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`;
+    if (st.classes.some((c) => c.id === keep)) sel.value = keep;
+    $('scSum').textContent = S.status();
+  }
+
+  function onClick(e) {
+    const di = e.target.closest('[data-del-item]');
+    if (di) {
+      st.items = st.items.filter((i) => i.id !== di.dataset.delItem);
+      return changed();
+    }
+    const dc = e.target.closest('[data-del-class]');
+    if (dc) {
+      const id = dc.dataset.delClass;
+      const n = st.items.filter((i) => i.cls === id && !i.done).length;
+      if (n && !confirm(`Remove this class? Its ${n} open item${n > 1 ? 's' : ''} stay, without a class.`)) return;
+      st.classes = st.classes.filter((c) => c.id !== id);
+      st.items.forEach((i) => i.cls === id && (i.cls = ''));
+      changed();
+    }
+  }
+  function onChange(e) {
+    const d = e.target.closest('[data-done]');
+    if (d) return S.toggleDone(d.dataset.done);
+    const s = e.target.closest('[data-study]');
+    if (s) {
+      const [id, k] = s.dataset.study.split('|');
+      S.toggleStudied(id, k);
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'scClassForm') {
+      if (S.addClass($('scClassName').value)) $('scClassName').value = '';
+      return $('scClassName').focus();
+    }
+    if (e.target.id === 'scAdd') {
+      const it = S.addItem({ cls: $('scCls').value, title: $('scTitle').value, kind: $('scKind').value, due: $('scDue').value });
+      const msg = $('scMsg');
+      if (!it) {
+        msg.textContent = 'Needs a name and a due date.';
+        return;
+      }
+      msg.textContent = `Added ${KINDS[it.kind].toLowerCase()} due ${D.label(it.due)}.${PLAN[it.kind] ? ` ${sessions(it).length} study session${sessions(it).length === 1 ? '' : 's'} planned.` : ''}`;
+      $('scTitle').value = '';
+      $('scTitle').focus();
+    }
+  }
+
+  CM.panels.school = {
+    eyebrow: 'School · classes and due dates',
+    sub: 'Every assignment, quiz and exam in one list, with study time planned back from each test. It helps you study; it won’t write graded work.',
+    status: () => S.status(),
+    summary: () => {
+      const late = S.overdue().length;
+      const week = S.upcoming(6);
+      return `School: ${week.length} due in the next 7 days${late ? `, ${late} overdue` : ''}.${week[0] ? ` Next: ${S.label(week[0])}, ${D.rel(week[0].due)}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s7"><header class="card-h"><h3>Due</h3><span class="fine" id="scSum"></span></header>
+          <ul class="sc-list" id="scList"></ul>
+          <form class="row" id="scAdd">
+            <label class="field">Class<select id="scCls"></select></label>
+            <label class="field">Type<select id="scKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+            <label class="field" style="flex-basis:200px">Name<input id="scTitle" maxlength="80" placeholder="Chapter 4 problems" autocomplete="off"></label>
+            <label class="field">Due<input id="scDue" type="date" value="${D.add(D.today(), 7)}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+          <p class="fine" id="scMsg" aria-live="polite"></p>
+        </article>
+        <article class="card s5"><header class="card-h"><h3>Study plan · next 7 days</h3></header>
+          <ul class="sc-list" id="scPlan"></ul>
+        </article>
+        <article class="card s5"><header class="card-h"><h3>Classes</h3></header>
+          <ul class="co-list" id="scClasses"></ul>
+          <form class="row" id="scClassForm"><label class="sr" for="scClassName">New class</label><input id="scClassName" class="grow" maxlength="40" placeholder="Add a class, like Biology 101" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+        </article>
+        <article class="card s7"><header class="card-h"><h3>How it works</h3></header>
+          <ul class="cardlist">
+            <li>Type each class once, then every date from the syllabus or class portal. It takes ten minutes at the start of a term.</li>
+            <li>Exams get study sessions 5, 3 and 1 days before, quizzes the day before, projects a week and 3 days before. They show up in Planner.</li>
+            <li>Tick things off here or from the School desk in the Studio.</li>
+          </ul>
+        </article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Wallet: personal money, look-only. A monthly budget, bills and subscriptions, a savings goal,
+ * and what you spent: typed in, or imported from a CSV file you download from your bank's site.
+ * It never connects to a bank and can't move money.
+ * Saved in the store under 'wallet' (shared by every device through the server).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const f = CM.fmt;
+  const D = CM.day;
+  const KEY = 'wallet';
+  const CATS = ['Food', 'Groceries', 'Gas and transport', 'Shopping', 'Gym and supplements', 'Subscriptions', 'Bills', 'Fun', 'Other', 'Income'];
+  // First match wins. Used for bank CSV rows; you can change any category after.
+  const GUESS = [
+    ['Income', /payroll|direct dep|deposit|salary|vitamin shoppe|zelle from|venmo cashout|refund|interest paid/i],
+    ['Subscriptions', /spotify|netflix|hulu|disney|apple\.com|itunes|google \*|youtube|prime video|amazon prime|capcut|adobe|chatgpt|openai|anthropic|patreon|subscription/i],
+    ['Gym and supplements', /gym|fitness|planet fit|crunch|la fitness|gnc|vitamin|supplement|protein|bodybuilding|myprotein|rogue|sbd|uspa|usapl/i],
+    ['Gas and transport', /shell|exxon|chevron|bp |sunoco|mobil|wawa|gas|fuel|uber|lyft|parking|toll|metro|transit/i],
+    ['Groceries', /walmart|kroger|aldi|publix|trader joe|whole foods|safeway|costco|target|food lion|giant|heb|grocery|market/i],
+    ['Food', /mcdonald|chick-fil|chipotle|starbucks|dunkin|wendy|burger|taco|pizza|subway|doordash|uber eats|grubhub|restaurant|cafe|grill|kitchen/i],
+    ['Bills', /verizon|t-mobile|at&t|comcast|xfinity|spectrum|electric|water|insurance|geico|progressive|state farm|rent|loan|tuition/i],
+    ['Fun', /steam|playstation|xbox|nintendo|ticketmaster|cinema|amc|bar |liquor/i],
+    ['Shopping', /amazon|amzn|ebay|nike|adidas|best buy|shein|temu|etsy/i],
+  ];
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, budget: null, goal: null, bills: [], tx: [] };
+  const save = () => {
+    // Keep about a year of rows so the record every device loads stays small.
+    const cut = D.add(D.today(), -400);
+    if (st.tx.length > 500) st.tx = st.tx.filter((t) => t.date >= cut).slice(-4000);
+    CM.store.set(KEY, st);
+  };
+  let root = null;
+  let lastImport = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const monthOf = (k) => String(k).slice(0, 7);
+  const thisMonth = () => monthOf(D.today());
+  const guess = (desc, amount) => (amount > 0 ? 'Income' : (GUESS.find(([, re]) => re.test(desc)) || ['Other'])[0]);
+  /** The date a monthly bill lands in month 'YYYY-MM' (day 31 becomes the month's last day). */
+  const billDate = (b, ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
+    return `${ym}-${f.pad(Math.min(b.day, last))}`;
+  };
+  const nextMonth = (ym) => D.add(`${ym}-01`, 32).slice(0, 7);
+
+  const W = (CM.wallet = {
+    tx: () => st.tx.slice(),
+    bills: () => st.bills.slice(),
+    budget: () => st.budget,
+    goal: () => st.goal,
+    monthTx: (ym = thisMonth()) => st.tx.filter((t) => monthOf(t.date) === ym),
+    spent: (ym = thisMonth()) => -W.monthTx(ym).filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0),
+    earned: (ym = thisMonth()) => W.monthTx(ym).filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0),
+    left: () => (st.budget == null ? null : st.budget - W.spent()),
+    billsMonthly: () => st.bills.reduce((s, b) => s + b.amount, 0),
+    paid: (b, ym = thisMonth()) => !!(b.paid && b.paid[ym]),
+    /** Bills not yet paid that land on day k. */
+    billsOn: (k) => st.bills.filter((b) => billDate(b, monthOf(k)) === k && !W.paid(b, monthOf(k))),
+    /** Unpaid bills in the next `days` days: [{ bill, date }], soonest first. */
+    billsDue(days = 7) {
+      const out = [];
+      const end = D.add(D.today(), days);
+      for (const ym of [thisMonth(), nextMonth(thisMonth())]) {
+        for (const b of st.bills) {
+          const k = billDate(b, ym);
+          if (k >= D.today() && k <= end && !W.paid(b, ym)) out.push({ bill: b, date: k });
+        }
+      }
+      return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+    },
+    togglePaid(id, ym = thisMonth()) {
+      const b = st.bills.find((x) => x.id === id);
+      if (!b) return;
+      b.paid = b.paid || {};
+      if (b.paid[ym]) delete b.paid[ym];
+      else b.paid[ym] = true;
+      changed();
+    },
+    /** Studio checkboxes: tick('bill', id, day). */
+    tick(kind, id, k) {
+      if (kind === 'bill') W.togglePaid(id, monthOf(k || D.today()));
+    },
+    addTx({ date, amount, desc, cat, src = 'typed', batch = '' }) {
+      amount = Math.round(Number(amount) * 100) / 100;
+      if (!D.valid(date) || !amount || !isFinite(amount)) return null;
+      desc = String(desc || '').trim().slice(0, 80);
+      const t = { id: CM.uid(), date, amount, desc, cat: CATS.includes(cat) ? cat : guess(desc, amount), src, batch };
+      st.tx.push(t);
+      return t;
+    },
+    status() {
+      if (st.budget == null && !st.tx.length && !st.bills.length) return 'Set a budget';
+      const left = W.left();
+      const due = W.billsDue(3);
+      const parts = [left == null ? `${f.usd0(W.spent())} spent this month` : left >= 0 ? `${f.usd0(left)} left this month` : `${f.usd0(-left)} over budget`];
+      if (due.length) parts.push(`${due.length} bill${due.length > 1 ? 's' : ''} due soon`);
+      return parts.join(' · ');
+    },
+  });
+
+  /* ---------- bank CSV ---------- */
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') {
+        row.push(cell);
+        cell = '';
+      } else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell);
+        if (row.some((x) => x.trim())) rows.push(row);
+        row = [];
+        cell = '';
+      } else cell += c;
+    }
+    row.push(cell);
+    if (row.some((x) => x.trim())) rows.push(row);
+    return rows.map((r) => r.map((x) => x.trim()));
+  }
+  function toDate(s) {
+    s = String(s).trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return `${m[1]}-${f.pad(+m[2])}-${f.pad(+m[3])}`;
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); // US banks: month/day/year
+    if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${f.pad(+m[1])}-${f.pad(+m[2])}`;
+    const d = new Date(s);
+    return isNaN(d) ? '' : D.key(d);
+  }
+  const money = (s) => {
+    s = String(s || '').replace(/[$,\s]/g, '');
+    if (!s) return 0;
+    const neg = /^\(.*\)$/.test(s) || /^-/.test(s);
+    const n = parseFloat(s.replace(/[()\-+]/g, ''));
+    return isNaN(n) ? 0 : neg ? -n : n;
+  };
+  /** Returns { added, dupes, bad, spent, earned } or { error }. flip: charges are positive numbers in this file. */
+  function importCSV(text, flip) {
+    const rows = parseCSV(text);
+    const hi = rows.findIndex((r) => r.some((c) => /date/i.test(c)) && r.some((c) => /amount|debit|credit|withdraw|deposit/i.test(c)));
+    if (hi < 0) return { error: 'Couldn’t find the Date and Amount columns. Download the CSV again from your bank, or type the purchases in.' };
+    const h = rows[hi].map((c) => c.toLowerCase());
+    const col = (re, not) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
+    const cDate = col(/transaction date|trans\. date|posted date|posting date|^date/) >= 0 ? col(/transaction date|trans\. date|posted date|posting date|^date/) : col(/date/);
+    const cDesc = [/description/, /payee|merchant/, /^name|name$/, /memo/, /details/, /transaction/].map((re) => col(re, /date|type|id|amount/)).find((i) => i >= 0) ?? -1;
+    const cAmt = col(/^amount|amount$/);
+    const cDebit = col(/debit|withdraw|money out|charge/);
+    const cCredit = col(/credit|deposit|money in|payment/, /card/);
+    if (cDate < 0 || (cAmt < 0 && cDebit < 0)) return { error: 'Couldn’t find the Date and Amount columns in that file.' };
+    const seen = new Set(st.tx.map((t) => `${t.date}|${t.amount}|${t.desc.toLowerCase()}`));
+    const batch = 'csv-' + Date.now();
+    const out = { added: 0, dupes: 0, bad: 0, spent: 0, earned: 0, ins: 0, batch };
+    for (const r of rows.slice(hi + 1)) {
+      const date = toDate(r[cDate] || '');
+      let amount = cAmt >= 0 ? money(r[cAmt]) : money(r[cCredit]) - Math.abs(money(r[cDebit]));
+      if (cAmt >= 0 && flip) amount = -amount;
+      const desc = (cDesc >= 0 ? r[cDesc] : '').slice(0, 80);
+      if (!date || !amount) {
+        out.bad++;
+        continue;
+      }
+      const key = `${date}|${Math.round(amount * 100) / 100}|${desc.toLowerCase()}`;
+      if (seen.has(key)) {
+        out.dupes++;
+        continue;
+      }
+      seen.add(key);
+      W.addTx({ date, amount, desc, src: 'csv', batch });
+      out.added++;
+      if (amount < 0) out.spent -= amount;
+      else {
+        out.earned += amount;
+        out.ins++;
+      }
+    }
+    save();
+    return out;
+  }
+
+  /* ---------- page ---------- */
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const left = W.left();
+    $('wBig').textContent = left == null ? f.usd0(W.spent()) : f.usd0(Math.abs(left));
+    $('wBigL').textContent = left == null ? 'spent this month' : left >= 0 ? 'left this month' : 'over budget this month';
+    $('wBig').className = 'big num' + (left != null && left < 0 ? ' down' : '');
+    $('wMonth').textContent = `${f.usd0(W.spent())} spent · ${f.usd0(W.earned())} in${st.budget != null ? ` · budget ${f.usd0(st.budget)}` : ''}`;
+    if (document.activeElement !== $('wBudget')) $('wBudget').value = st.budget == null ? '' : st.budget;
+    const byCat = {};
+    for (const t of W.monthTx()) if (t.amount < 0) byCat[t.cat] = (byCat[t.cat] || 0) - t.amount;
+    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const top = cats.length ? cats[0][1] : 1;
+    $('wCats').innerHTML = cats.length
+      ? cats.map(([c, v]) => `<div class="w-bar"><span>${esc(c)}</span><i style="--w:${Math.max(3, (v / top) * 100)}%"></i><b class="num">${f.usd0(v)}</b></div>`).join('')
+      : '<p class="empty">Nothing spent this month yet.</p>';
+    const ym = thisMonth();
+    $('wBills').innerHTML = st.bills.length
+      ? st.bills
+          .slice()
+          .sort((a, b) => a.day - b.day)
+          .map((b) => `<li class="sc-it${W.paid(b) ? ' done' : ''}"><label><input type="checkbox" data-paid="${b.id}"${W.paid(b) ? ' checked' : ''}><span><b>${esc(b.name)}</b><small>${b.kind === 'sub' ? 'Subscription' : 'Bill'} · ${esc(D.label(billDate(b, ym)))}${W.paid(b) ? ' · paid' : ''}</small></span></label><span class="num">${f.usd(b.amount)}</span><button class="icon" type="button" data-del-bill="${b.id}" aria-label="Remove ${esc(b.name)}">×</button></li>`)
+          .join('')
+      : '<li class="empty">No bills yet. Add rent, phone, insurance and every subscription.</li>';
+    $('wBillSum').textContent = st.bills.length ? `${f.usd(W.billsMonthly())} a month · subscriptions ${f.usd(st.bills.filter((b) => b.kind === 'sub').reduce((s, b) => s + b.amount, 0))}` : '';
+    const g = st.goal;
+    $('wGoal').innerHTML = g
+      ? `<div class="w-goal"><b>${esc(g.name)}</b><span class="num">${f.usd0(g.saved)} of ${f.usd0(g.target)}</span></div><div class="w-prog"><i style="--w:${Math.min(100, (g.saved / g.target) * 100)}%"></i></div><p class="fine">${g.saved >= g.target ? 'Goal reached.' : `${f.usd0(g.target - g.saved)} to go.`}</p>`
+      : '<p class="empty">No savings goal yet.</p>';
+    $('wGoalForm').hidden = !g;
+    $('wGoalNew').hidden = !!g;
+    const recent = st.tx.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 40);
+    $('wTx').innerHTML = recent.length
+      ? recent.map((t) => `<tr><td class="num">${esc(D.label(t.date))}</td><td>${esc(t.desc || '—')}<br><small>${esc(t.cat)}${t.src === 'csv' ? ' · from CSV' : ''}</small></td><td class="r num ${t.amount > 0 ? 'up' : ''}">${t.amount > 0 ? '+' : ''}${f.usd(Math.abs(t.amount))}</td><td class="r"><button class="icon" type="button" data-del-tx="${t.id}" aria-label="Delete">×</button></td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty">No spending yet. Type a purchase above or import a bank CSV.</td></tr>';
+    $('wImpMsg').innerHTML = lastImport;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.delBill) {
+      st.bills = st.bills.filter((x) => x.id !== b.dataset.delBill);
+      return changed();
+    }
+    if (b.dataset.delTx) {
+      st.tx = st.tx.filter((x) => x.id !== b.dataset.delTx);
+      return changed();
+    }
+    if (b.dataset.undo) {
+      const n = st.tx.filter((t) => t.batch === b.dataset.undo).length;
+      st.tx = st.tx.filter((t) => t.batch !== b.dataset.undo);
+      lastImport = `Removed the ${n} imported rows.`;
+      return changed();
+    }
+    if (b.id === 'wGoalDrop' && confirm('Remove the savings goal?')) {
+      st.goal = null;
+      changed();
+    }
+  }
+  function onChange(e) {
+    const $ = (id) => root.querySelector('#' + id);
+    const p = e.target.closest('[data-paid]');
+    if (p) return W.togglePaid(p.dataset.paid);
+    if (e.target.id === 'wBudget') {
+      const v = parseFloat(e.target.value);
+      st.budget = isFinite(v) && v > 0 ? Math.round(v) : null;
+      return changed();
+    }
+    if (e.target.id === 'wFile') {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 3e6) {
+        lastImport = 'That file is too big. Download one or two months at a time.';
+        return render();
+      }
+      file.text().then((text) => {
+        const r = importCSV(text, $('wFlip').checked);
+        lastImport = r.error
+          ? esc(r.error)
+          : `Imported ${r.added} row${r.added === 1 ? '' : 's'} (${f.usd0(r.spent)} spent, ${f.usd0(r.earned)} in)${r.dupes ? `, skipped ${r.dupes} already here` : ''}${r.bad ? `, ${r.bad} without a date or amount` : ''}. ${r.added ? `<button class="btn small" type="button" data-undo="${r.batch}">Undo import</button>` : ''}${r.added >= 5 && r.ins / r.added > 0.8 ? ' Most rows came in as money in: if they are purchases, undo, tick “Purchases show as positive numbers” and import again.' : ''}`;
+        e.target.value = '';
+        changed();
+      });
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const id = e.target.id;
+    if (id === 'wAddTx') {
+      const amt = Math.abs(parseFloat($('wAmt').value));
+      const dir = $('wDir').value;
+      const t = W.addTx({ date: $('wDate').value, amount: dir === 'in' ? amt : -amt, desc: $('wDesc').value, cat: dir === 'in' ? 'Income' : $('wCat').value });
+      if (!t) return;
+      $('wAmt').value = '';
+      $('wDesc').value = '';
+      $('wAmt').focus();
+      return changed();
+    }
+    if (id === 'wAddBill') {
+      const amount = Math.abs(parseFloat($('wBillAmt').value));
+      const day = Math.min(31, Math.max(1, parseInt($('wBillDay').value, 10) || 1));
+      const name = $('wBillName').value.trim().slice(0, 40);
+      if (!name || !amount) return;
+      st.bills.push({ id: CM.uid(), name, amount, day, kind: $('wBillKind').value, paid: {} });
+      $('wBillName').value = '';
+      $('wBillAmt').value = '';
+      return changed();
+    }
+    if (id === 'wGoalNew') {
+      const target = parseFloat($('wGoalTarget').value);
+      const name = $('wGoalName').value.trim().slice(0, 40) || 'Savings';
+      if (!(target > 0)) return;
+      st.goal = { name, target: Math.round(target), saved: 0 };
+      return changed();
+    }
+    if (id === 'wGoalForm') {
+      const v = parseFloat($('wGoalAdd').value);
+      if (!isFinite(v) || !v) return;
+      st.goal.saved = Math.max(0, Math.round((st.goal.saved + v) * 100) / 100);
+      $('wGoalAdd').value = '';
+      return changed();
+    }
+  }
+
+  CM.panels.wallet = {
+    eyebrow: 'Wallet · look-only',
+    sub: 'Your budget, bills, subscriptions and savings goal. It never connects to your bank and can’t move money: you type purchases in or import a CSV from your bank’s website.',
+    status: () => W.status(),
+    summary: () => {
+      const due = W.billsDue(7);
+      return `Wallet: ${W.status()}.${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s5"><header class="card-h"><h3>This month</h3><span class="fine" id="wMonth"></span></header>
+          <p class="big num" id="wBig"></p><p class="fine" id="wBigL"></p>
+          <label class="field mt" style="max-width:220px">Monthly spending budget<input id="wBudget" type="number" min="0" step="10" placeholder="e.g. 800"></label>
+          <div class="w-cats mt" id="wCats"></div>
+        </article>
+        <article class="card s7"><header class="card-h"><h3>Spending</h3><span class="fine">newest first</span></header>
+          <form class="row tight" id="wAddTx">
+            <label class="field" style="flex-basis:90px">Amount<input id="wAmt" type="number" min="0" step="0.01" placeholder="12.50"></label>
+            <label class="field" style="flex-basis:160px">What<input id="wDesc" maxlength="80" placeholder="Chipotle" autocomplete="off"></label>
+            <label class="field">Category<select id="wCat">${CATS.filter((c) => c !== 'Income').map((c) => `<option>${c}</option>`).join('')}</select></label>
+            <label class="field" style="flex-basis:90px">Money<select id="wDir"><option value="out">Out</option><option value="in">In</option></select></label>
+            <label class="field">Date<input id="wDate" type="date" value="${D.today()}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+          <div class="row">
+            <label class="btn small" for="wFile" style="cursor:pointer">Import bank CSV</label><input id="wFile" type="file" accept=".csv,text/csv" class="sr">
+            <label class="fine" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="wFlip"> Purchases show as positive numbers</label>
+          </div>
+          <p class="fine" id="wImpMsg" aria-live="polite"></p>
+          <div class="tbl-wrap mt"><table class="tbl"><tbody id="wTx"></tbody></table></div>
+        </article>
+        <article class="card s7"><header class="card-h"><h3>Bills and subscriptions</h3><span class="fine" id="wBillSum"></span></header>
+          <ul class="sc-list" id="wBills"></ul>
+          <form class="row" id="wAddBill">
+            <label class="field" style="flex-basis:150px">Name<input id="wBillName" maxlength="40" placeholder="Phone" autocomplete="off"></label>
+            <label class="field" style="flex-basis:90px">Amount<input id="wBillAmt" type="number" min="0" step="0.01" placeholder="45"></label>
+            <label class="field" style="flex-basis:80px">Day of month<input id="wBillDay" type="number" min="1" max="31" value="1"></label>
+            <label class="field">Type<select id="wBillKind"><option value="bill">Bill</option><option value="sub">Subscription</option></select></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+        </article>
+        <article class="card s5"><header class="card-h"><h3>Savings goal</h3><button class="btn small" type="button" id="wGoalDrop">Remove</button></header>
+          <div id="wGoal"></div>
+          <form class="row" id="wGoalForm" hidden><label class="field" style="max-width:160px">Add to it<input id="wGoalAdd" type="number" step="1" placeholder="50 (or -50)"></label><button class="btn" type="submit" style="align-self:flex-end">Add</button></form>
+          <form class="row" id="wGoalNew" hidden><label class="field">Goal<input id="wGoalName" maxlength="40" placeholder="Meet fees and travel" autocomplete="off"></label><label class="field" style="max-width:140px">Target<input id="wGoalTarget" type="number" min="1" step="1" placeholder="1500"></label><button class="btn" type="submit" style="align-self:flex-end">Set</button></form>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Bank CSV</h3></header>
+          <ul class="cardlist">
+            <li>On your bank’s website, open the account, choose Download or Export, and pick CSV for the last month or two. Then tap Import bank CSV here.</li>
+            <li>Rows already imported are skipped, so importing the same month twice is fine. Categories are guessed from the store name.</li>
+            <li>The file is read in your browser and saved only in your Jarvis. Wallet never logs in to your bank and can’t move money.</li>
+          </ul>
+        </article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      lastImport = '';
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+  W._importCSV = importCSV; // for tests
 })();
 </script>
 <script>
@@ -2671,6 +3417,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     stats: () => tk.profile || {},
     /** Ideas not yet posted, newest first: the Writer desk reads these. */
     ideas: () => st.items.filter((i) => i.stage < 3).sort((a, b) => b.created - a.created),
+    /** Posted pipeline items (stage 3), with `posted` as the time they were moved there. */
+    posted: () => st.items.filter((i) => i.stage === 3),
+    idea: (id) => st.items.find((i) => i.id === id) || null,
+    /** Producer moves an idea along when you film or post it. */
+    setStage(id, stage) {
+      const it = st.items.find((i) => i.id === id);
+      if (!it) return;
+      it.stage = Math.max(0, Math.min(3, stage));
+      if (it.stage === 3 && !it.posted) it.posted = Date.now();
+      save();
+      render();
+    },
     stage: (i) => STAGES[i.stage],
     top: () => (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0))[0] || null,
     compact,
@@ -2728,6 +3486,460 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       root = null;
     },
     resize: render,
+  };
+})();
+</script>
+<script>
+/*
+ * Producer: keeps posting on your weekly target. Plans which idea goes out which day, gives each
+ * post a shot list to film from, and counts what went out this week.
+ * Ideas come from Writer (the TikTok pipeline). Marking a post as posted moves its idea to Posted there.
+ * Saved in the store under 'producer' (shared by every device through the server).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'producer';
+  const SHOTS = [
+    'Hook: the first 2 seconds, bar loaded or face to camera',
+    'The main set, side angle, whole body in frame',
+    'Close-up of the cue you’re teaching',
+    'On-screen text with the one point',
+    'Ending: the takeaway, or a question for the comments',
+  ];
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, target: 3, posts: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const tk = () => CM.tiktok || null;
+  const week = (k = D.today()) => {
+    const a = D.weekStart(k);
+    return Array.from({ length: 7 }, (_, i) => D.add(a, i));
+  };
+  const inWeek = (k, ref = D.today()) => k >= D.weekStart(ref) && k <= D.add(D.weekStart(ref), 6);
+  const sortPosts = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+  const P = (CM.producer = {
+    target: () => st.target,
+    posts: () => st.posts.slice(),
+    on: (k) => st.posts.filter((p) => p.date === k && !p.posted),
+    /** Posts that went out this week: Producer's own, plus pipeline items moved to Posted and not planned here. */
+    doneThisWeek() {
+      const mine = st.posts.filter((p) => p.posted && inWeek(p.postedOn || p.date));
+      const linked = new Set(st.posts.map((p) => p.idea).filter(Boolean));
+      const t = tk();
+      const other = t ? t.posted().filter((i) => i.posted && !linked.has(i.id) && inWeek(D.key(new Date(i.posted)))) : [];
+      return mine.length + other.length;
+    },
+    plannedThisWeek: () => st.posts.filter((p) => !p.posted && inWeek(p.date) && p.date >= D.today()).length,
+    overdue: () => st.posts.filter((p) => !p.posted && p.date < D.today()).sort(sortPosts),
+    add({ date, title, idea }) {
+      if (!D.valid(date)) return null;
+      const t = tk();
+      const i = idea && t ? t.idea(idea) : null;
+      title = String((i && i.title) || title || '').trim().slice(0, 120);
+      if (!title) return null;
+      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: SHOTS.map((s) => ({ t: s, done: false })), posted: false };
+      st.posts.push(p);
+      changed();
+      return p;
+    },
+    togglePosted(id) {
+      const p = st.posts.find((x) => x.id === id);
+      if (!p) return;
+      p.posted = !p.posted;
+      p.postedOn = p.posted ? D.today() : '';
+      const t = tk();
+      if (p.idea && t && t.idea(p.idea)) t.setStage(p.idea, p.posted ? 3 : 2);
+      changed();
+    },
+    toggleShot(id, n) {
+      const p = st.posts.find((x) => x.id === id);
+      if (!p || !p.shots[n]) return;
+      p.shots[n].done = !p.shots[n].done;
+      const t = tk();
+      // Every shot filmed: the idea is at least in Filming.
+      if (p.idea && t && t.idea(p.idea) && p.shots.every((s) => s.done) && t.idea(p.idea).stage < 1) t.setStage(p.idea, 1);
+      changed();
+    },
+    /** Studio checkboxes: tick('post', id). */
+    tick(kind, id) {
+      if (kind === 'post') P.togglePosted(id);
+    },
+    /** Fill this week up to the target with Writer's oldest ideas, spread across the week. Returns how many it planned. */
+    planWeek() {
+      const days = week();
+      const have = st.posts.filter((p) => inWeek(p.date)).length;
+      let need = Math.max(0, st.target - have);
+      if (!need) return 0;
+      const taken = new Set(st.posts.filter((p) => inWeek(p.date)).map((p) => p.date));
+      const spread = Array.from({ length: st.target }, (_, i) => days[Math.round((i * 7) / st.target)]);
+      const free = [...spread, ...days].filter((k, i, a) => a.indexOf(k) === i && k >= D.today() && !taken.has(k));
+      const used = new Set(st.posts.filter((p) => !p.posted).map((p) => p.idea));
+      const t = tk();
+      const pool = t ? t.ideas().filter((i) => !used.has(i.id)).sort((a, b) => a.created - b.created) : [];
+      let n = 0;
+      for (const k of free.slice(0, need).sort()) {
+        const idea = pool.shift();
+        P.add({ date: k, idea: idea ? idea.id : '', title: idea ? '' : 'Post: pick an idea from Writer' });
+        n++;
+      }
+      return n;
+    },
+    status() {
+      const done = P.doneThisWeek();
+      const today = P.on(D.today()).length;
+      const late = P.overdue().length;
+      const parts = [`${done} of ${st.target} posts this week`];
+      if (today) parts.push(today > 1 ? `${today} posts planned today` : 'post planned today');
+      else if (late) parts.push(`${late} missed`);
+      return parts.join(' · ');
+    },
+  });
+
+  function postCard(p) {
+    const filmed = p.shots.filter((s) => s.done).length;
+    const late = !p.posted && p.date < D.today();
+    return `<li class="pr-post${p.posted ? ' done' : ''}">
+      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}</small></span></label>
+      <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
+      ${p.posted ? '' : `<details><summary>Shot list</summary><div class="co-habits">${p.shots.map((s, n) => `<label class="co-habit"><input type="checkbox" data-shot="${p.id}|${n}"${s.done ? ' checked' : ''}><span>${esc(s.t)}</span></label>`).join('')}</div></details>`}
+    </li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const done = P.doneThisWeek();
+    $('prBig').textContent = `${done} of ${st.target}`;
+    $('prProg').style.setProperty('--w', Math.min(100, (done / Math.max(1, st.target)) * 100) + '%');
+    $('prTarget').value = st.target;
+    $('prWeek').innerHTML = week()
+      .map((k) => {
+        const ps = st.posts.filter((p) => p.date === k);
+        const cls = ps.some((p) => p.posted) ? 'tr' : ps.length ? 'pl' : '';
+        return `<div class="co-day ${cls}${k === D.today() ? ' now' : ''}"><span>${D.parse(k).toLocaleDateString('en-US', { weekday: 'short' })}<br>${D.parse(k).getDate()}</span><b>${ps.some((p) => p.posted) ? '✓' : ps.length ? '•' : '·'}</b></div>`;
+      })
+      .join('');
+    const upcoming = st.posts.filter((p) => !p.posted).sort(sortPosts);
+    const recent = st.posts.filter((p) => p.posted).sort(sortPosts).reverse().slice(0, 5);
+    $('prList').innerHTML = upcoming.length ? upcoming.map(postCard).join('') : '<li class="empty">Nothing planned. Tap “Plan this week” or add a post below.</li>';
+    $('prDone').innerHTML = recent.length ? recent.map(postCard).join('') : '<li class="empty">Nothing posted from here yet.</li>';
+    const t = tk();
+    const planned = new Set(st.posts.filter((p) => !p.posted).map((p) => p.idea));
+    const ideas = t ? t.ideas().filter((i) => !planned.has(i.id)) : [];
+    const sel = $('prIdea');
+    sel.innerHTML = `${ideas.map((i) => `<option value="${i.id}">${esc(i.title.slice(0, 70))}</option>`).join('')}<option value="">Type a new one…</option>`;
+    $('prTitleWrap').hidden = !!sel.value;
+    $('prMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.del) {
+      st.posts = st.posts.filter((p) => p.id !== b.dataset.del);
+      return changed();
+    }
+    if (b.id === 'prPlan') {
+      const n = P.planWeek();
+      msg = n ? `Planned ${n} post${n > 1 ? 's' : ''} this week.` : st.posts.filter((p) => inWeek(p.date)).length >= st.target ? 'This week already has enough posts planned.' : 'No days left this week.';
+      render();
+    }
+  }
+  function onChange(e) {
+    const p = e.target.closest('[data-posted]');
+    if (p) return P.togglePosted(p.dataset.posted);
+    const s = e.target.closest('[data-shot]');
+    if (s) {
+      const [id, n] = s.dataset.shot.split('|');
+      return P.toggleShot(id, +n);
+    }
+    if (e.target.id === 'prTarget') {
+      st.target = Math.min(14, Math.max(1, parseInt(e.target.value, 10) || 3));
+      return changed();
+    }
+    if (e.target.id === 'prIdea') root.querySelector('#prTitleWrap').hidden = !!e.target.value;
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const p = P.add({ date: $('prDate').value, idea: $('prIdea').value, title: $('prTitle').value });
+    msg = p ? `Planned for ${D.rel(p.date)}.` : 'Pick an idea or type one, and a day.';
+    if (p) $('prTitle').value = '';
+    render();
+  }
+
+  CM.panels.producer = {
+    eyebrow: 'Producer · posting plan',
+    sub: 'Keeps you on your weekly posting target: which idea goes out which day, and a shot list to film from.',
+    status: () => P.status(),
+    summary: () => {
+      const next = st.posts.filter((p) => !p.posted && p.date >= D.today()).sort(sortPosts)[0];
+      return `Producer: ${P.status()}.${next ? ` Next post: ${next.title}, ${D.rel(next.date)}.` : ' Nothing planned yet.'}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s5"><header class="card-h"><h3>This week</h3><label class="fine" style="display:flex;gap:6px;align-items:center;margin:0">Target <input id="prTarget" type="number" min="1" max="14" style="width:64px"> a week</label></header>
+          <p class="big num" id="prBig"></p><p class="fine">posts out this week</p>
+          <div class="w-prog mt"><i id="prProg"></i></div>
+          <div class="co-days pr-week mt" id="prWeek"></div>
+          <div class="row"><button class="btn primary" type="button" id="prPlan">Plan this week</button><span class="fine" id="prMsg" aria-live="polite" style="margin:0"></span></div>
+        </article>
+        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">tick when it’s posted</span></header>
+          <ul class="pr-list" id="prList"></ul>
+          <form class="row" id="prAdd">
+            <label class="field" style="flex-basis:220px">Idea from Writer<select id="prIdea"></select></label>
+            <label class="field" id="prTitleWrap" style="flex-basis:200px">New idea<input id="prTitle" maxlength="120" placeholder="Bench lockout: 3 fixes" autocomplete="off"></label>
+            <label class="field">Day<input id="prDate" type="date" value="${D.today()}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Plan</button>
+          </form>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Posted recently</h3></header><ul class="pr-list" id="prDone"></ul></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Planner: one list for today and the next 7 days, pulled from every desk:
+ * work shifts and to-dos you add here, School due dates and study sessions, the Coach check-in,
+ * Producer's planned posts and Wallet's bills. Ticking an item here ticks it on its own desk.
+ * Saved in the store under 'planner' (shared by every device through the server).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'planner';
+  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a' };
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, todos: [], shifts: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const hm = (t) => {
+    const [h, m] = String(t || '').split(':').map(Number);
+    if (isNaN(h)) return '';
+    const ap = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return m ? `${h12}:${String(m).padStart(2, '0')} ${ap}` : `${h12} ${ap}`;
+  };
+  const span = (s) => [hm(s.start), hm(s.end)].filter(Boolean).join('–');
+  const money = (n) => CM.fmt.usd(n);
+
+  /**
+   * Everything on day k, in the order a day runs: work first, then what's due, then the rest.
+   * Each item: { key, src, title, sub, done, check } where check is 'desk|kind|id|day' for a checkbox,
+   * or open is a page id for items you finish on their own page.
+   */
+  function itemsOn(k) {
+    const out = [];
+    for (const s of st.shifts.filter((x) => x.date === k).sort((a, b) => (a.start < b.start ? -1 : 1))) {
+      out.push({ key: 'w' + s.id, src: 'work', title: s.what || 'Work', sub: span(s), del: 'shift|' + s.id });
+    }
+    const S = CM.school;
+    if (S) {
+      for (const i of S.dueOn(k)) out.push({ key: 's' + i.id, src: 'school', title: `Due: ${i.title}`, sub: [S.className(i.cls), i.kind === 'assignment' ? '' : i.kind].filter(Boolean).join(' · '), done: false, check: `school|done|${i.id}` });
+      for (const x of S.studyOn(k)) out.push({ key: 'st' + x.item.id + k, src: 'school', title: `Study: ${x.item.title}`, sub: `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, done: S.studied(x.item.id, k), check: `school|study|${x.item.id}|${k}` });
+    }
+    const Pr = CM.producer;
+    if (Pr) for (const p of Pr.on(k)) out.push({ key: 'p' + p.id, src: 'producer', title: `Post: ${p.title}`, sub: `${p.shots.filter((s) => s.done).length} of ${p.shots.length} shots filmed`, done: false, check: `producer|post|${p.id}` });
+    const W = CM.wallet;
+    if (W) for (const b of W.billsOn(k)) out.push({ key: 'b' + b.id + k, src: 'wallet', title: `Pay ${b.name}`, sub: `${money(b.amount)} · ${b.kind === 'sub' ? 'subscription' : 'bill'}`, done: false, check: `wallet|bill|${b.id}|${k}` });
+    if (k === D.today() && CM.coach) {
+      const t = CM.coach.today();
+      out.push({ key: 'coach', src: 'coach', title: t.train ? `Checked in: ${t.train === 'trained' ? 'trained' : 'rest day'}` : 'Check in: trained or rest', sub: CM.coach.status(), done: !!t.train, open: 'coach' });
+    }
+    for (const t of st.todos.filter((x) => x.date === k)) out.push({ key: 't' + t.id, src: 'todo', title: t.title, sub: '', done: t.done, check: `planner|todo|${t.id}`, del: 'todo|' + t.id });
+    return out;
+  }
+
+  const P = (CM.planner = {
+    itemsOn,
+    /** Today's list, plus anything late and undated to-dos. */
+    today() {
+      const late = [];
+      const S = CM.school;
+      if (S) for (const i of S.overdue()) late.push({ key: 's' + i.id, src: 'school', title: `Late: ${i.title}`, sub: `${S.className(i.cls) || 'School'} · was due ${D.rel(i.due)}`, done: false, check: `school|done|${i.id}` });
+      for (const t of st.todos.filter((x) => !x.done && x.date && x.date < D.today())) late.push({ key: 't' + t.id, src: 'todo', title: t.title, sub: `from ${D.rel(t.date)}`, done: false, check: `planner|todo|${t.id}`, del: 'todo|' + t.id });
+      const any = st.todos.filter((x) => !x.date && (!x.done || x.doneOn === D.today())).map((t) => ({ key: 't' + t.id, src: 'todo', title: t.title, sub: 'anytime', done: t.done, check: `planner|todo|${t.id}`, del: 'todo|' + t.id }));
+      return [...itemsOn(D.today()), ...late, ...any];
+    },
+    addTodo(title, date = '') {
+      title = String(title || '').trim().slice(0, 100);
+      if (!title || (date && !D.valid(date))) return null;
+      const t = { id: CM.uid(), title, date: date || '', done: false };
+      st.todos.push(t);
+      changed();
+      return t;
+    },
+    addShift({ date, start, end, what }) {
+      if (!D.valid(date) || !start) return null;
+      const s = { id: CM.uid(), date, start, end: end || '', what: String(what || 'Work').trim().slice(0, 40) || 'Work' };
+      st.shifts.push(s);
+      changed();
+      return s;
+    },
+    shiftsOn: (k) => st.shifts.filter((s) => s.date === k),
+    toggleTodo(id) {
+      const t = st.todos.find((x) => x.id === id);
+      if (!t) return;
+      t.done = !t.done;
+      t.doneOn = t.done ? D.today() : '';
+      changed();
+    },
+    /** Tick an item by its check string, on whichever desk owns it. */
+    check(spec) {
+      const [desk, kind, id, k] = String(spec).split('|');
+      if (desk === 'planner') return P.toggleTodo(id);
+      const mod = CM[desk];
+      if (mod && mod.tick) mod.tick(kind, id, k);
+      if (root) render();
+    },
+    tick(kind, id) {
+      if (kind === 'todo') P.toggleTodo(id);
+    },
+    status() {
+      const items = P.today();
+      const left = items.filter((i) => !i.done).length;
+      const work = P.shiftsOn(D.today())[0];
+      const parts = [];
+      if (work) parts.push(`${work.what} ${span(work)}`);
+      parts.push(left ? `${left} thing${left > 1 ? 's' : ''} today` : items.length ? 'All done today' : 'Clear day');
+      return parts.join(' · ');
+    },
+  });
+
+  // Drop finished to-dos and old shifts after 30 days so the record stays small.
+  const cutoff = D.add(D.today(), -30);
+  const before = st.todos.length + st.shifts.length;
+  st.todos = st.todos.filter((t) => !(t.done && (t.doneOn || t.date || '9') < cutoff));
+  st.shifts = st.shifts.filter((s) => s.date >= cutoff);
+  if (st.todos.length + st.shifts.length !== before) save();
+
+  function itemHTML(i) {
+    const box = i.check ? `<input type="checkbox" data-check="${esc(i.check)}"${i.done ? ' checked' : ''}>` : `<i class="pl-dot"></i>`;
+    const tail = i.open ? `<button class="btn small" type="button" data-open="${i.open}">Open</button>` : i.del ? `<button class="icon" type="button" data-del="${esc(i.del)}" aria-label="Remove">×</button>` : '';
+    return `<li class="sc-it pl-it${i.done ? ' done' : ''}" style="--c:${COL[i.src]}"><label>${box}<span><b>${esc(i.title)}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></label>${tail}</li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const today = P.today();
+    $('plToday').innerHTML = today.length ? today.map(itemHTML).join('') : '<li class="empty">Nothing on today. Add a to-do or a shift.</li>';
+    $('plSum').textContent = P.status();
+    $('plWeek').innerHTML = Array.from({ length: 6 }, (_, n) => D.add(D.today(), n + 1))
+      .map((k) => {
+        const its = itemsOn(k);
+        return `<div class="pl-day"><h4>${esc(D.label(k))} <small>${D.parse(k).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small></h4>${its.length ? `<ul class="sc-list">${its.map(itemHTML).join('')}</ul>` : '<p class="empty">Nothing yet.</p>'}</div>`;
+      })
+      .join('');
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.open && CM.app) return CM.app.open(b.dataset.open);
+    if (b.dataset.del) {
+      const [kind, id] = b.dataset.del.split('|');
+      if (kind === 'todo') st.todos = st.todos.filter((t) => t.id !== id);
+      if (kind === 'shift') st.shifts = st.shifts.filter((s) => s.id !== id);
+      changed();
+    }
+  }
+  function onChange(e) {
+    const c = e.target.closest('[data-check]');
+    if (c) P.check(c.dataset.check);
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'plAddTodo') {
+      if (P.addTodo($('plTodo').value, $('plTodoDate').value)) $('plTodo').value = '';
+      return $('plTodo').focus();
+    }
+    if (e.target.id === 'plAddShift') {
+      const s = P.addShift({ date: $('plShiftDate').value, start: $('plStart').value, end: $('plEnd').value, what: $('plWhat').value });
+      $('plShiftMsg').textContent = s ? `Added ${s.what.toLowerCase()} ${D.rel(s.date)}, ${span(s)}.` : 'Needs a day and a start time.';
+      if (s) $('plShiftDate').value = D.add(s.date, 1);
+    }
+  }
+
+  CM.panels.planner = {
+    eyebrow: 'Planner · today and this week',
+    sub: 'One list from every desk: work shifts, school, training check-in, posts and bills, plus your own to-dos. Tick things off here or on their own desk.',
+    status: () => P.status(),
+    summary: () => {
+      const items = P.today().filter((i) => !i.done);
+      return `Planner: ${P.status()}.${items.length ? ` Today: ${items.slice(0, 5).map((i) => i.title).join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s6"><header class="card-h"><h3>Today</h3><span class="fine" id="plSum"></span></header>
+          <ul class="sc-list" id="plToday"></ul>
+          <form class="row" id="plAddTodo"><label class="field" style="flex-basis:200px">To-do<input id="plTodo" maxlength="100" placeholder="Email coach about meet entry" autocomplete="off"></label><label class="field">Day (blank = anytime)<input id="plTodoDate" type="date"></label><button class="btn" type="submit" style="align-self:flex-end">Add</button></form>
+        </article>
+        <article class="card s6"><header class="card-h"><h3>Work shifts</h3><span class="fine">type them in from your schedule</span></header>
+          <form class="row tight" id="plAddShift">
+            <label class="field">Day<input id="plShiftDate" type="date" value="${D.today()}"></label>
+            <label class="field" style="flex-basis:90px">Start<input id="plStart" type="time" value="16:00"></label>
+            <label class="field" style="flex-basis:90px">End<input id="plEnd" type="time" value="21:00"></label>
+            <label class="field" style="flex-basis:110px">What<input id="plWhat" maxlength="40" value="Work" autocomplete="off"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+          <p class="fine" id="plShiftMsg" aria-live="polite"></p>
+          <p class="fine">Shifts show up in Today and the week below. After adding one, the day moves forward so a whole week goes in fast.</p>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Next 6 days</h3></header><div class="pl-week" id="plWeek"></div></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
   };
 })();
 </script>
@@ -2830,7 +4042,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     };
 
     if (/^(help|\?|commands|what can you do)/.test(l)) {
-      return say('Ask me for a status report, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
+      return say('Ask me what’s on today, what’s due for school, your budget, your posting plan, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
     }
     if (l === 'clear') {
       history.length = 0;
@@ -2841,10 +4053,16 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       setTimeout(() => CM.app.close(), 400);
       return say(`Back to the world, ${owner()}.`);
     }
+    // The life desks answer from their own records first.
+    const notOpen = !/^(open|show|go to|launch|take me to)\b/.test(l) && !/\b(bots?|coins?|trading|trader|copy|forex|crypto|price action|po)\b/.test(l);
+    if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
+    if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());
+    if (notOpen && CM.panels.school && /\b(school|class|classes|homework|assignments?|exams?|quiz|quizzes|tests?|study)\b/.test(l)) return say(CM.panels.school.summary());
+    if (notOpen && CM.panels.wallet && /\b(budget|bills?|spent|spending|money|wallet|subscriptions?|savings?)\b/.test(l)) return say(CM.panels.wallet.summary());
     if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
       return say(CM.tiktok.describe());
     }
-    if (/\b(copy|copying|wallets?)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
+    if (/\b(copy|copying|wallets)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
     if (/\b(price action|chart bot|swing trades?|day trades?)\b/.test(l) && !/^open/.test(l) && CM.panels['pa-bot']) return say(CM.panels['pa-bot'].summary());
     if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
       return say(CM.panels['trading-bots'].summary());
@@ -2855,6 +4073,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     if (/\b(status|report|everything|how are we|summary|brief me|briefing)\b/.test(l)) {
       const parts = [CM.app.greeting()];
+      if (CM.planner) parts.push(`Today: ${CM.planner.status()}.`);
       if (CM.tiktok) parts.push(CM.tiktok.describe());
       return say(parts.join(' '));
     }
@@ -2915,7 +4134,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s12 console">
           <ol class="msgs" id="jvLog" aria-live="polite"></ol>
           <div class="chips" role="group" aria-label="Suggestions">
-            ${['status', 'how many followers', 'copy bot', 'price action', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+            ${['status', 'what\'s today', 'school', 'budget', 'how many followers', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
           </div>
           <form class="row" id="jvForm">
             ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}
@@ -2969,9 +4188,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 <script>
 /*
  * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. Six desks work today and read real data from the existing pages:
- *   Jarvis (talk or type), Trader (the four paper bots), Coach (daily check-in),
- *   Writer and Analyst (TikTok), Watchdog (bot health).
+ * Business side. Ten desks work today and read real data from their own pages:
+ *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
+ *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Producer (posting plan),
+ *   Watchdog (bot health).
  * The other desks are planned and shown dimmed until they are built. Nothing here invents numbers.
  *
  * CM.studio.init({ open, talk }) builds the room; app.js calls refresh() every second.
@@ -2988,16 +4208,16 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   /* ---------- the desks ---------- */
   const AG = [
     { id: 'jarvis', name: 'Jarvis', role: 'Chief of staff', col: '#9fc4ff', live: true, job: 'Talk or type. Jarvis answers out loud, tells you how everything is doing, and opens any page by name.' },
-    { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', job: 'Will turn school, training, work and content into one plan for today and the week.', needs: 'Your calendar, and Claude on the server' },
-    { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', job: 'Will track classes, assignments and exams, plan study time back from each test, and quiz you from your notes. It helps you study; it won’t write graded work.', needs: 'Your class portal, or a photo of each syllabus' },
+    { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', live: true, open: 'planner', job: 'Today and the next 6 days in one list: work shifts, school, the training check-in, posts and bills, plus your own to-dos.' },
+    { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
-    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', job: 'Will track your budget, bills, subscriptions and savings goal. Look-only: it will never move money.', needs: 'A bank CSV you download, or entries you type' },
+    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', job: 'Will read what powerlifting people ask about and what similar accounts post, then rank ideas for Writer.', needs: 'Claude on the server' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', job: 'Will flag comments and DMs from people asking to buy or for coaching, and draft replies for you to approve.', needs: 'Posting 3 or more times a week' },
-    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', job: 'Will make shot lists and keep the posting calendar on your weekly target.', needs: 'A regular posting schedule' },
+    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', job: 'Will build what you sell, like a program spreadsheet or a meet-prep guide, and draft the store listing.', needs: 'Picking your first product' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', job: 'Will watch the store and orders, and draft answers to customer emails.', needs: 'A product that is live' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', job: 'Will track business revenue, costs and what to set aside for taxes, kept separate from Wallet.', needs: 'Your first sale' },
@@ -3011,18 +4231,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'trader', 'coach', 'writer', 'analyst', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'producer', 'analyst', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
   const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
   // Working desks sit at the front of each side, where the camera arrives.
   ['trader', 'coach', 'planner', 'school', 'wallet'].forEach((id, i) => seat(by[id], -42 - i * 27, 14));
-  ['writer', 'analyst', 'scout', 'community', 'producer', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
+  ['writer', 'analyst', 'producer', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
   ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
   seat(by.reviewer, -6, 9.5);
   seat(by.watchdog, -172, 22);
@@ -3060,7 +4280,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     items = collect();
     itemMap = Object.fromEntries(items.map((w) => [w.key, w]));
     const hs = BOT_IDS.map(health);
-    const running = hs.filter((h) => h.ok && /^Running/.test(h.text)).length;
+    const running = hs.filter((h) => h.running).length; // a bot with a problem can still be running; Watchdog shows the problem
     const bad = hs.filter((h) => h.ok === false).length;
     const checking = hs.filter((h) => h.ok === null).length;
     const tk = CM.tiktok;
@@ -3068,6 +4288,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.jarvis.head = items.length ? `${items.length} thing${items.length > 1 ? 's' : ''} need${items.length > 1 ? '' : 's'} you` : 'Talk or type';
     by.trader.head = `${running} of ${BOT_IDS.length} bots running`;
     by.coach.head = CM.coach ? CM.coach.status() : 'Check in today';
+    by.planner.head = safe(() => CM.planner.status(), 'Today');
+    by.school.head = safe(() => CM.school.status(), 'Add your classes');
+    by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
+    by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
     by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -3121,8 +4345,48 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }).join('')}</div>`;
   }
 
+  // A checkbox row that ticks an item on its own desk (see CM.planner.check).
+  const tick = (check, done, title, sub, col) =>
+    `<label class="st-habit st-tick" style="--c:${col}"><input type="checkbox" data-check="${esc(check)}"${done ? ' checked' : ''}><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
+  const plain = (title, sub, openId) =>
+    openId
+      ? `<button class="st-habit st-go" type="button" data-open="${openId}"><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><em>Open</em></button>`
+      : `<div class="st-habit st-go"><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+
   function deskBody(a) {
     const open = (id, label) => `<button class="st-btn" type="button" data-open="${id}">${esc(label)}</button>`;
+    const D = CM.day;
+    if (a.id === 'planner' && CM.planner) {
+      const list = CM.planner.today();
+      const rows = list.slice(0, 8).map((i) => (i.check ? tick(i.check, i.done, i.title, i.sub, a.col) : plain(i.title, i.sub, i.open))).join('');
+      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">Nothing on today. Add to-dos and work shifts in Planner.</p>'}${list.length > 8 ? `<p class="st-empty">And ${list.length - 8} more in Planner.</p>` : ''}<div class="st-acts">${open('planner', 'Open Planner')}</div>`;
+    }
+    if (a.id === 'school' && CM.school) {
+      const S = CM.school;
+      const due = [...S.overdue(), ...S.upcoming(6)].slice(0, 6);
+      const study = S.studyOn(D.today());
+      const rows = [
+        ...study.map((x) => tick(`school|study|${x.item.id}|${D.today()}`, S.studied(x.item.id, D.today()), `Study: ${x.item.title}`, `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, a.col)),
+        ...due.map((i) => tick(`school|done|${i.id}`, false, i.title, [S.className(i.cls), i.due < D.today() ? `late, was due ${D.rel(i.due)}` : `due ${D.rel(i.due)}`].filter(Boolean).join(' · '), a.col)),
+      ].join('');
+      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
+    }
+    if (a.id === 'wallet' && CM.wallet) {
+      const W = CM.wallet;
+      const f = CM.fmt;
+      const left = W.left();
+      const g = W.goal();
+      const bills = W.billsDue(7);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Spent</dt><dd>${f.usd0(W.spent())} this month</dd>${left != null ? `<dt>${left >= 0 ? 'Left' : 'Over'}</dt><dd>${f.usd0(Math.abs(left))} of a ${f.usd0(W.budget())} budget</dd>` : ''}<dt>Bills</dt><dd>${f.usd0(W.billsMonthly())} a month</dd>${g ? `<dt>Saving</dt><dd>${esc(g.name)}: ${f.usd0(g.saved)} of ${f.usd0(g.target)}</dd>` : ''}</dl>
+        ${bills.length ? `<h3>Bills this week</h3>${bills.map((x) => tick(`wallet|bill|${x.bill.id}|${x.date}`, false, `Pay ${x.bill.name}`, `${f.usd(x.bill.amount)} · ${D.rel(x.date)}`, a.col)).join('')}` : ''}
+        <div class="st-acts">${open('wallet', W.budget() == null && !W.tx().length ? 'Set a budget' : 'Open Wallet')}</div>`;
+    }
+    if (a.id === 'producer' && CM.producer) {
+      const P = CM.producer;
+      const soon = P.posts().filter((p) => !p.posted && p.date >= D.add(D.today(), -2) && p.date <= D.add(D.today(), 6)).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 4);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${P.doneThisWeek()} of ${P.target()} posted · ${P.plannedThisWeek()} more planned</dd></dl>${soon.map((p) => tick(`producer|post|${p.id}`, false, p.title, `${D.label(p.date)}${p.date < D.today() ? ' · missed' : ''} · tick when posted`, a.col)).join('')}
+        <div class="st-acts"><button class="st-btn pri" type="button" data-act="plan-week">Plan this week</button>${open('producer', 'Shot lists')}</div>`;
+    }
     if (a.id === 'jarvis') {
       const voice = CM.voice && CM.voice.canSpeak ? `<button class="st-btn" type="button" data-act="voice">${CM.voice.enabled ? 'Voice on' : 'Voice off'}</button>` : '';
       return `<p>${esc(a.job)}</p><div class="st-acts"><button class="st-btn pri" type="button" data-act="talk">${CM.voice && CM.voice.canListen ? 'Talk' : 'Type to Jarvis'}</button>${open('jarvis', 'Open the console')}${voice}</div>
@@ -3242,12 +4506,21 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (act === 'close') select(null);
       else if (act === 'talk') opts.talk();
       else if (act === 'wait') select('wait');
+      else if (act === 'plan-week' && CM.producer) {
+        CM.producer.planWeek();
+        refresh();
+      }
       else if (act === 'voice') {
         CM.voice.setEnabled(!CM.voice.enabled);
         refresh();
       }
     });
     P.addEventListener('change', (e) => {
+      const ck = e.target.closest('[data-check]');
+      if (ck && CM.planner) {
+        CM.planner.check(ck.dataset.check);
+        return refresh();
+      }
       const cb = e.target.closest('[data-habit]');
       if (!cb) return;
       CM.coach.toggleHabit(cb.dataset.habit);
@@ -3843,6 +5116,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   CM.projects = [
     { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
     { id: 'coach', name: 'Coach', pos: [-3.5, -28], color: '#ffb03b', aliases: ['habits', 'check in', 'check-in', 'training', 'gym'] },
+    { id: 'planner', name: 'Planner', pos: [1, -33], color: '#f2d06b', aliases: ['plan', 'today', 'my day', 'schedule', 'to-do', 'todo', 'to do', 'shifts', 'work'] },
+    { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
+    { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
+    { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },

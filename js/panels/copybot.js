@@ -12,6 +12,17 @@
   let st = null;
   let err = '';
 
+  // Wallet search only finds wallets to test, so a slow Solana network there never stops copies.
+  const SEARCH_FEED = 'Solana RPC (wallet search)';
+  const blockingFeeds = (s) => Object.entries((s && s.feedDown) || {}).filter(([k]) => k !== SEARCH_FEED);
+  const searchSlowed = (s) => {
+    if (!s) return '';
+    const tip = s.ownRpc ? '' : ' A free Helius key (SOLANA_RPC_URL) would make it faster.';
+    if (s.searchRestUntil) return `the free Solana network is limiting requests, so it rests until ${new Date(s.searchRestUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.${tip}`;
+    const down = (s.feedDown || {})[SEARCH_FEED];
+    return down ? `Solana network ${down}.${tip}` : '';
+  };
+
   async function pull() {
     try {
       const r = await fetch('/api/copy', { cache: 'no-store' });
@@ -58,12 +69,14 @@
       return;
     }
     if (!$('cbGrid')) build();
-    const feeds = Object.entries(st.feedDown || {});
+    const feeds = blockingFeeds(st);
+    const slow = searchSlowed(st);
     $('cbSrc').textContent = feeds.length ? 'Data problem' : 'Paper · real data';
     $('cbSrc').className = 'pill ' + (feeds.length ? 'is-warn' : 'is-on');
     $('cbNote').textContent = feeds.length
       ? `Not trading while a data feed is down: ${feeds.map(([k, v]) => `${k} (${v})`).join(', ')}.`
-      : 'Watches wallets that passed the copier replay test, copies only when every check passes, and manages exits itself. Paper money, no real orders.';
+      : 'Watches wallets that passed the copier replay test, copies only when every check passes, and manages exits itself. Paper money, no real orders.' +
+        (slow ? ` Wallet search is slowed: ${slow}` : '');
 
     // Banners: rule break, alerts, proposals.
     const banners = [];
@@ -236,10 +249,11 @@ const soloTag = (x) => (x.solo ? ' <span class="tag">1 wallet · half size</span
       if (!SERVER) return { ok: false, text: 'Needs the Jarvis server' };
       if (!st) return err ? { ok: false, text: err } : { ok: null, text: 'Connecting' };
       if (st.error) return { ok: false, text: st.error };
-      const feeds = Object.keys(st.feedDown || {});
-      if (feeds.length) return { ok: false, text: `Data feed down: ${feeds.join(', ')}` };
-      if (st.entriesBlocked) return { ok: false, text: 'New copies stopped until you review' };
-      return { ok: true, text: st.running ? 'Running' : 'Paused by you' };
+      const feeds = blockingFeeds(st).map(([k]) => k);
+      if (feeds.length) return { ok: false, running: !!st.running, text: `Data feed down: ${feeds.join(', ')}` };
+      if (st.entriesBlocked) return { ok: false, running: !!st.running, text: 'New copies stopped until you review' };
+      if (!st.running) return { ok: true, running: false, text: 'Paused by you' };
+      return { ok: true, running: true, text: searchSlowed(st) ? 'Running · wallet search slowed by the free Solana network' : 'Running' };
     },
     mount(el) {
       root = el;

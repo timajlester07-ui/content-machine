@@ -211,6 +211,18 @@
     stats: () => tk.profile || {},
     /** Ideas not yet posted, newest first: the Writer desk reads these. */
     ideas: () => st.items.filter((i) => i.stage < 3).sort((a, b) => b.created - a.created),
+    /** Posted pipeline items (stage 3), with `posted` as the time they were moved there. */
+    posted: () => st.items.filter((i) => i.stage === 3),
+    idea: (id) => st.items.find((i) => i.id === id) || null,
+    /** Producer moves an idea along when you film or post it. */
+    setStage(id, stage) {
+      const it = st.items.find((i) => i.id === id);
+      if (!it) return;
+      it.stage = Math.max(0, Math.min(3, stage));
+      if (it.stage === 3 && !it.posted) it.posted = Date.now();
+      save();
+      render();
+    },
     stage: (i) => STAGES[i.stage],
     top: () => (tk.videos || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0))[0] || null,
     compact,
