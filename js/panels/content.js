@@ -82,18 +82,6 @@
   const esc = CM.esc;
   const $ = (id) => root.querySelector('#' + id);
 
-  function liftingHooks() {
-    const L = CM.lifting;
-    if (!L) return [];
-    const est = L.estimate();
-    const days = L.daysToMeet();
-    const s = L.session();
-    return [
-      `${days} days to USPA Nationals. Here's day 1 of the plan.`,
-      `${est.squat}/${est.bench}/${est.deadlift}. Road to ${L.goal().toLocaleString('en-US')} starts now.`,
-      s.rest ? 'Rest day on the road to 1,700. This is what recovery actually looks like.' : `Today: ${s.title.toLowerCase()}. Come lift with me.`,
-    ];
-  }
   const TEMPLATES = [
     (t) => `Nobody talks about this part of ${t}.`,
     (t) => `I've been powerlifting for years. Here's what I wish I knew about ${t}.`,
@@ -176,7 +164,7 @@
 
     $('ttHooks').innerHTML = hooks.length
       ? hooks.map((x, i) => `<li><span>${esc(x)}</span><button class="btn small" type="button" data-hook="${i}">Add to ideas</button></li>`).join('')
-      : '<li class="empty">Pick a topic, or leave it blank for hooks from today’s training.</li>';
+      : '<li class="empty">Pick a topic, like bench lockout.</li>';
   }
 
   function onClick(e) {
@@ -213,7 +201,7 @@
       $('ttNew').focus();
     } else if (e.target.id === 'ttHookForm') {
       const t = $('ttTopic').value.trim();
-      const pool = t ? TEMPLATES.map((fn) => fn(t)) : liftingHooks();
+      const pool = TEMPLATES.map((fn) => fn(t || 'powerlifting'));
       hooks = pool.sort(() => Math.random() - 0.5).slice(0, 5);
       render();
     }
@@ -258,7 +246,7 @@
         <article class="card s12"><header class="card-h"><h3>Hook writer</h3></header>
           <form class="row" id="ttHookForm">
             <label class="sr" for="ttTopic">Topic</label>
-            <input id="ttTopic" class="grow" placeholder="Topic, like bench lockout (leave blank for today’s training)" maxlength="80" autocomplete="off">
+            <input id="ttTopic" class="grow" placeholder="Topic, like bench lockout" maxlength="80" autocomplete="off">
             <button class="btn primary" type="submit">Write hooks</button>
           </form>
           <ul class="hooks" id="ttHooks"></ul></article>

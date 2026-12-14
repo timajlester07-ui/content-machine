@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. A particle world where your lifting, TikTok, coin and options bots, and BTC recorder each stand in a beam of light.">
+<meta name="description" content="Jarvis: a personal command center. A particle world where your TikTok and paper trading bots each stand in a beam of light.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -331,11 +331,11 @@ input:focus { border-color: var(--accent); }
 .mic { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(159, 196, 255, 0.5); background: rgba(159, 196, 255, 0.12); cursor: pointer; font-size: 16px; }
 .mic[aria-pressed='true'] { animation: pulse 1s ease-in-out infinite; }
 
-/* ---------- shared bits used by Lifting and TikTok ---------- */
+/* ---------- shared form bits ---------- */
 .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .row.tight { margin-top: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; font: 500 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); min-width: 0; flex: 1 1 110px; }
-.field input, .field textarea, .freerow input, .logsingle input, input[type='number'], input[type='date'], textarea {
+.field input, .field textarea, input[type='number'], input[type='date'], textarea {
   min-width: 0; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; outline: none;
   font: 14px var(--f-ui); color: var(--ink); text-transform: none; letter-spacing: 0;
 }
@@ -349,50 +349,9 @@ textarea { resize: vertical; }
 .tbl a { color: var(--ink); text-underline-offset: 3px; }
 .card-h a { color: var(--dim); }
 
-/* Lifting */
-.day-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin: 16px 0 4px; }
-.day-h .stack { gap: 2px; }
-.day-h .eyebrow { margin: 0; }
-.ex { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; margin-top: 12px; border-top: 1px solid var(--line); }
-.ex-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.ex-h b { font-size: 15px; font-weight: 600; }
-.setrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0d0d0f; }
-.setrow.single { border-color: rgba(255, 194, 74, 0.55); box-shadow: inset 0 0 14px rgba(255, 194, 74, 0.06); }
-.setrow .rmain { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
-.setrow .eyebrow { margin: 0; font-size: 10px; }
-.setrow .fine { margin: 0; overflow-wrap: anywhere; }
-.scheme { font-size: 16px; }
-.chips-set { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip-set { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: 600 13px var(--f-mono); cursor: pointer; }
-.chip-set[aria-pressed='true'] { background: var(--accent); color: #111; }
-.setrow.acc .chip-set { border-color: var(--dim); color: var(--dim); }
-.setrow.acc .chip-set[aria-pressed='true'] { background: var(--dim); color: #111; }
-.logsingle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-.logsingle label { display: flex; flex-direction: column; gap: 4px; font: 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
-.free { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); align-items: flex-start; }
-.free > * { width: 100%; }
-.free > .btn { width: auto; }
-.freerow { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto; gap: 6px; align-items: end; }
-.freerow label { display: flex; flex-direction: column; gap: 4px; font: 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); min-width: 0; }
-@media (max-width: 520px) { .freerow { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; } .freerow label.grow { grid-column: 1 / -1; } }
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.tile { border-top: 2px solid var(--c); padding-top: 6px; min-width: 0; }
-.tile span { font: 10px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
-.tile b { display: block; font-size: 20px; font-weight: 500; }
-.bar.goal { height: 8px; border-radius: 4px; }
-#lfBar { background: linear-gradient(90deg, #ff9d2e, #ffc24a); box-shadow: 0 0 10px rgba(255, 157, 46, 0.5); }
-.macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.macros div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.macros .eyebrow { margin: 0; font-size: 9.5px; }
-.macros b { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+/* Lists and idea cards */
 .cardlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: #c4c1b9; }
-.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-.check { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: #ffc24a; }
 .idea .fine { margin: -4px 0 8px; }
-@media (max-width: 640px) {
-  .macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* Trading: filter accuracy */
 .mini-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -402,7 +361,7 @@ textarea { resize: vertical; }
 .mini b { font-size: 22px; font-weight: 500; }
 .mini .fine { margin: 0; }
 
-/* Options bot setup */
+/* Bot setup steps */
 .setup { margin-bottom: 12px; }
 .steps-list { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: #d8d5cd; max-width: 75ch; }
 .steps-list a { color: var(--ink); }
@@ -1887,7 +1846,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 
   CM.panels['trading-bots'] = {
     eyebrow: LIVE ? 'Dashboard · real prices, paper money' : 'Dashboard · simulation',
-    sub: 'The coin bot: paper money on fresh Solana coins. It runs a safety check on each and trades by the rules below. Separate from the options bot. Real money stays off until the gate passes.',
+    sub: 'The coin bot: paper money on fresh Solana coins. It runs a safety check on each and trades by the rules below. Real money stays off until the gate passes.',
     status: () => {
       const v = vm();
       return v ? `${f.usd(v.equity)} paper · ${v.mode === 'live' ? 'real prices' : 'sim'}` : 'connecting';
@@ -1988,297 +1947,6 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
     unmount() {
       root = null;
       if (sim) CM.store.set(KEY, sim);
-    },
-    resize: render,
-  };
-})();
-</script>
-<script>
-/*
- * Options Bot: put credit spreads on SPY and QQQ, on an Alpaca paper account.
- * The bot runs on the Jarvis server. This panel shows its account, spreads, record, and how its
- * real win rate compares with the odds the market priced in when each spread was opened.
- */
-(function () {
-  'use strict';
-  const CM = window.CM;
-  const f = CM.fmt;
-  const SERVER = !!(CM.server && CM.server.options);
-  const GATE = { trades: 30, pf: 1.3, calib: 0.1 };
-  let root = null;
-  let st = null;
-  let err = '';
-
-  async function pull() {
-    try {
-      const r = await fetch('/api/options', { cache: 'no-store' });
-      st = await r.json();
-      err = '';
-    } catch (e) {
-      err = "Can't reach the Jarvis server.";
-    }
-    if (root) render();
-  }
-  async function post(path, body) {
-    try {
-      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
-      st = await r.json();
-    } catch (e) {
-      err = "Can't reach the Jarvis server.";
-    }
-    render();
-  }
-  if (SERVER) {
-    pull();
-    setInterval(() => (root ? pull() : null), 10000);
-    setInterval(() => (!root ? pull() : null), 120000);
-  }
-
-  const $ = (id) => root.querySelector('#' + id);
-  const pctOf = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
-  const when = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
-  const short = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-  function gate(s) {
-    const pf = s.gl > 0 ? s.gw / s.gl : s.gw > 0 ? Infinity : 0;
-    const gap = s.expectedWinRate != null && s.actualWinRate != null ? s.actualWinRate - s.expectedWinRate : null;
-    return [
-      { label: `${GATE.trades} closed spreads`, pass: s.n >= GATE.trades, val: `${Math.min(s.n, GATE.trades)} / ${GATE.trades}` },
-      { label: 'Profitable overall', pass: s.net > 0, val: f.signed(s.net) },
-      { label: `Profit factor at least ${GATE.pf}`, pass: pf >= GATE.pf, val: pf === Infinity ? '∞' : pf.toFixed(2) },
-      { label: 'Win rate within 10 points of the odds', pass: gap != null && gap >= -GATE.calib, val: gap == null ? '—' : `${gap >= 0 ? '+' : ''}${Math.round(gap * 100)} pts` },
-    ];
-  }
-
-  function setupView(message) {
-    $('opBody').innerHTML = `
-      <article class="card setup">
-        <header class="card-h"><h3>Connect an Alpaca paper account</h3></header>
-        ${message ? `<p class="callout">${CM.esc(message)}</p>` : ''}
-        <ol class="steps-list">
-          <li>Make a free account at <a href="https://alpaca.markets" target="_blank" rel="noopener">alpaca.markets</a>. Switch to the <b>Paper</b> account in the dashboard.</li>
-          <li>In the paper account, make sure options trading is on at <b>level 3</b> (needed for spreads). Set the paper balance you want to test with, for example $5,000.</li>
-          <li>Generate paper API keys and add them to the <code>.env</code> file next to Jarvis:
-            <pre class="code">ALPACA_API_KEY_ID=your-paper-key-id
-ALPACA_API_SECRET_KEY=your-paper-secret</pre></li>
-          <li>Restart Jarvis (<code>npm start</code>). The bot starts trading at the next market open.</li>
-        </ol>
-        <p class="fine">Jarvis refuses to run this bot against a live account: it only talks to <code>paper-api.alpaca.markets</code>.</p>
-      </article>
-      ${rulesCard(null)}`;
-  }
-
-  function rulesCard(r) {
-    r = r || { symbols: ['SPY', 'QQQ'], qty: 1, maxOpen: 4, dteMin: 30, dteMax: 45, delta: 0.25, width: 5, minCreditPct: 0.2, takeProfit: 0.5, stopMult: 2, exitDte: 21, maxLegSpread: 0.5 };
-    const rows = [
-      ['Trade', `Put credit spreads on ${r.symbols.join(', ')}`],
-      ['Expiration', `${r.dteMin}–${r.dteMax} days out`],
-      ['Short put', `nearest ${r.delta.toFixed(2)} delta`],
-      ['Long put', `$${r.width} lower`],
-      ['Minimum credit', `${Math.round(r.minCreditPct * 100)}% of width ($${(r.width * r.minCreditPct).toFixed(2)})`],
-      ['Liquidity', `each leg's bid/ask within $${r.maxLegSpread.toFixed(2)}`],
-      ['Take profit', `at ${Math.round(r.takeProfit * 100)}% of the credit`, 'up'],
-      ['Stop', `when closing costs ${r.stopMult}× the credit`, 'down'],
-      ['Time exit', `${r.exitDte} days to expiration`],
-      ['Size', `${r.qty} contract, up to ${r.maxOpen} open, one new per symbol per day`],
-      ['Entry hours', '10:00–3:30 ET'],
-    ];
-    return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
-      .map(([k, v, c]) => `<div><dt>${k}</dt><dd class="num ${c || ''}">${CM.esc(v)}</dd></div>`)
-      .join('')}</dl></article>`;
-  }
-
-  function render() {
-    if (!root) return;
-    const src = $('opSrc');
-    const note = $('opSrcNote');
-    if (!SERVER) {
-      src.textContent = 'Needs the Jarvis server';
-      src.className = 'pill is-warn';
-      note.textContent = 'This bot places paper orders through Alpaca, so it runs on the Jarvis server on your computer. Start it with npm start and open Jarvis from there.';
-      if (!$('opBody').dataset.setup) {
-        setupView('');
-        $('opBody').dataset.setup = '1';
-      }
-      return;
-    }
-    if (!st) {
-      src.textContent = 'Connecting';
-      src.className = 'pill is-warn';
-      note.textContent = err || 'Waiting for the options bot…';
-      return;
-    }
-    if (!st.configured) {
-      src.textContent = 'Not connected';
-      src.className = 'pill is-warn';
-      note.textContent = 'Add your Alpaca paper keys to start.';
-      if (!$('opBody').dataset.setup) {
-        setupView(st.error || '');
-        $('opBody').dataset.setup = '1';
-      }
-      return;
-    }
-    if (st.error) {
-      src.textContent = 'Starting';
-      src.className = 'pill is-warn';
-      note.textContent = 'The options bot is starting up…';
-      return;
-    }
-    if (!$('opGrid')) build();
-
-    const m = st.market;
-    src.textContent = 'Alpaca paper · real quotes';
-    src.className = 'pill ' + (st.lastError ? 'is-warn' : 'is-on');
-    note.textContent = st.lastError
-      ? `Alpaca problem: ${st.lastError}. Retrying every minute.`
-      : `${m ? (m.isOpen ? `Market open until ${when(m.nextClose)}.` : `Market closed. Opens ${when(m.nextOpen)}.`) : ''} Orders fill against real quotes on Alpaca's paper account (${st.feed === 'opra' ? 'OPRA data' : 'free indicative data'}). No real money.`;
-
-    const a = st.account || {};
-    const state = $('opState');
-    state.textContent = st.running ? 'On' : 'Paused';
-    state.className = 'pill ' + (st.running ? 'is-on' : '');
-    $('opToggle').textContent = st.running ? 'Pause new spreads' : 'Resume';
-    $('opEquity').textContent = a.equity ? f.usd(a.equity) : '—';
-    const day = a.equity && a.lastEquity ? a.equity - a.lastEquity : null;
-    const dc = $('opDay');
-    dc.textContent = day == null ? 'Paper account equity' : `${f.signed(day)} today · options buying power ${f.usd0(a.optionsBuyingPower || 0)}`;
-    dc.className = 'fine num ' + (day == null ? '' : day >= 0 ? 'up' : 'down');
-    $('opLevel').textContent = a.optionsLevel != null ? `Options level ${a.optionsLevel}` : '';
-
-    const s = st.stats;
-    const pf = s.gl > 0 ? (s.gw / s.gl).toFixed(2) : s.gw > 0 ? '∞' : '—';
-    const losses = s.n - s.wins;
-    $('opRecord').innerHTML = [
-      ['Closed spreads', s.n],
-      ['Win rate', pctOf(s.actualWinRate)],
-      ['Average win', s.wins ? f.signed(s.gw / s.wins) : '—'],
-      ['Average loss', losses ? f.signed(-s.gl / losses) : '—'],
-      ['Profit factor', pf],
-      ['Net P/L', f.signed(s.net)],
-      ['Worst drawdown', s.n ? f.usd(s.maxDrawdown) : '—'],
-    ]
-      .map(([k, x]) => `<div><dt>${k}</dt><dd class="num">${x}</dd></div>`)
-      .join('');
-
-    const g = gate(s);
-    const passed = g.every((x) => x.pass);
-    const gp = $('opGatePill');
-    gp.textContent = passed ? 'Ready' : `${g.filter((x) => x.pass).length} of ${g.length} met`;
-    gp.className = 'pill ' + (passed ? 'is-on' : 'is-warn');
-    $('opGate').innerHTML = g.map((x) => `<li class="${x.pass ? 'pass' : ''}"><span class="tick" aria-hidden="true">${x.pass ? '✓' : '○'}</span><span>${x.label}</span><span class="num">${x.val}</span></li>`).join('');
-
-    // Accuracy: the market's odds at entry vs what happened.
-    $('opAcc').innerHTML = [
-      ['Odds at entry', pctOf(s.expectedWinRate), 'average chance the short put expires worthless'],
-      ['Actual win rate', pctOf(s.actualWinRate), `${s.wins} of ${s.n} closed for a profit`],
-      ['Average credit', s.avgCredit == null ? '—' : f.usd(s.avgCredit), 'collected per spread'],
-      ['Average result', s.avgPnl == null ? '—' : f.signed(s.avgPnl), 'per closed spread'],
-    ]
-      .map(([k, x, n]) => `<div class="mini"><span class="eyebrow">${k}</span><b class="num">${x}</b><span class="fine">${n}</span></div>`)
-      .join('');
-    $('opAccNote').textContent = s.n
-      ? 'Taking profit at 50% usually makes the actual win rate beat the odds. If it falls well below, the entries or stops need work.'
-      : 'Fills in as spreads close. Each spread lasts days to weeks, so this builds slowly.';
-
-    CM.lineChart($('opChart'), st.equity, {
-      color: '#b48cff', yFmt: (y) => f.usd0(y), xFmt: (x) => new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      empty: 'Account equity is recorded every 15 minutes once the bot connects.',
-    });
-
-    $('opOpenN').textContent = `${st.open.length} of ${st.rules.maxOpen}`;
-    $('opOpen').innerHTML = st.open.length
-      ? `<table class="tbl"><thead><tr><th>Spread</th><th>Exp</th><th class="r">Credit</th><th class="r">To close</th><th class="r">P/L</th><th class="r">Short Δ</th><th>Status</th></tr></thead><tbody>${st.open
-          .map(
-            (x) => `<tr><td><b>${x.underlying}</b> ${x.shortK}/${x.longK}P</td><td class="num">${short(x.exp)} · ${x.dte}d</td><td class="r num">$${(x.credit || 0).toFixed(2)}</td>
-            <td class="r num">${x.mark == null ? '—' : '$' + x.mark.toFixed(2)}</td><td class="r num ${x.pnl == null ? '' : x.pnl >= 0 ? 'up' : 'down'}">${x.pnl == null ? '—' : f.signed(x.pnl)}</td>
-            <td class="r num">${x.deltaNow != null ? x.deltaNow.toFixed(2) : x.deltaAtEntry != null ? x.deltaAtEntry.toFixed(2) : '—'}</td><td><span class="tag ${x.status === 'open' ? '' : 'up'}">${x.status}</span></td></tr>`
-          )
-          .join('')}</tbody></table>`
-      : `<p class="empty">No spreads open. It looks for entries between 10:00 and 3:30 ET on market days.</p>`;
-
-    $('opClosed').innerHTML = `<thead><tr><th>Closed</th><th>Spread</th><th>Exit</th><th class="r">Odds at entry</th><th class="r">P/L</th></tr></thead><tbody>${
-      st.closed
-        .slice()
-        .reverse()
-        .slice(0, 15)
-        .map(
-          (x) =>
-            `<tr><td class="num">${x.closedAt ? new Date(x.closedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</td><td><b>${x.underlying}</b> ${x.shortK}/${x.longK}P · ${short(x.exp)}</td>
-            <td><span class="tag ${x.why === 'take profit' ? 'up' : x.why === 'stop loss' ? 'down' : ''}">${CM.esc(x.why || '')}</span></td><td class="r num">${pctOf(x.pop)}</td>
-            <td class="r num ${x.pnl >= 0 ? 'up' : 'down'}">${f.signed(x.pnl)}</td></tr>`
-        )
-        .join('') || '<tr><td colspan="5" class="empty">Closed spreads land here.</td></tr>'
-    }</tbody>`;
-
-    $('opThoughts').innerHTML = st.thoughts
-      .slice(-10)
-      .reverse()
-      .map((t) => `<li><time class="num">${new Date(t.t).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time><span>${CM.esc(t.msg)}</span></li>`)
-      .join('');
-    $('opRules').innerHTML = rulesCard(st.rules);
-  }
-
-  function build() {
-    $('opBody').dataset.setup = '';
-    $('opBody').innerHTML = `
-      <div class="grid" id="opGrid">
-        <article class="card s4">
-          <header class="card-h"><h3>Paper account</h3><span class="pills"><span class="pill" id="opState"></span><span class="pill">Paper</span></span></header>
-          <p class="big num" id="opEquity"></p>
-          <p class="fine num" id="opDay"></p>
-          <p class="fine" id="opLevel"></p>
-          <div class="row">
-            <button class="btn primary" id="opToggle" type="button"></button>
-            <button class="btn" id="opReset" type="button">Reset record</button>
-          </div>
-          <p class="confirm" id="opConfirm" hidden>This clears Jarvis's record of spreads. Positions already open in Alpaca stay open.
-            <button class="link danger" id="opYes" type="button">Reset record</button>
-            <button class="link" id="opNo" type="button">Keep it</button></p>
-        </article>
-        <article class="card s4"><header class="card-h"><h3>Record</h3></header><dl class="kv" id="opRecord"></dl></article>
-        <article class="card s4"><header class="card-h"><h3>Live trading gate</h3><span class="pill" id="opGatePill"></span></header>
-          <ul class="gate" id="opGate"></ul><p class="fine">Real money stays off until every check passes.</p></article>
-        <article class="card s12"><header class="card-h"><h3>How accurate is it?</h3><span class="fine">The market's odds at entry vs what actually happened</span></header>
-          <div class="mini-row" id="opAcc"></div><p class="fine" id="opAccNote"></p></article>
-        <article class="card s12"><header class="card-h"><h3>Spreads</h3><span class="fine num" id="opOpenN"></span></header><div class="tbl-wrap" id="opOpen"></div></article>
-        <article class="card s8"><header class="card-h"><h3>Paper account equity</h3><span class="fine">Every 15 minutes</span></header>
-          <canvas class="chart" id="opChart" style="height:200px"></canvas></article>
-        <div class="s4" id="opRules"></div>
-        <article class="card s7"><header class="card-h"><h3>Closed spreads</h3></header><div class="tbl-wrap"><table class="tbl" id="opClosed"></table></div></article>
-        <article class="card s5"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="opThoughts"></ol></article>
-      </div>`;
-    $('opToggle').addEventListener('click', () => post('/api/options/running', { running: !(st && st.running) }));
-    $('opReset').addEventListener('click', () => ($('opConfirm').hidden = false));
-    $('opNo').addEventListener('click', () => ($('opConfirm').hidden = true));
-    $('opYes').addEventListener('click', () => {
-      $('opConfirm').hidden = true;
-      post('/api/options/reset');
-    });
-  }
-
-  CM.panels['options-bot'] = {
-    eyebrow: 'Dashboard · Alpaca paper account',
-    sub: 'Put credit spreads on SPY and QQQ with paper money, filled against real option quotes. Separate from the coin bot.',
-    status: () => {
-      if (!SERVER) return 'needs server';
-      if (!st) return 'connecting';
-      if (!st.configured) return 'not connected';
-      return `${st.open ? st.open.length : 0} open · ${st.account && st.account.equity ? f.usd0(st.account.equity) : 'paper'}`;
-    },
-    summary: () => {
-      if (!SERVER || !st) return 'The options bot runs on the Jarvis server with an Alpaca paper account.';
-      if (!st.configured) return 'The options bot is not connected yet. Add Alpaca paper keys to the .env file.';
-      const s = st.stats;
-      return `Options bot ${st.running ? 'is running' : 'is paused'} with ${st.open.length} spreads open. ${s.n} closed, net ${f.signed(s.net)}${s.n ? `, win rate ${pctOf(s.actualWinRate)} against ${pctOf(s.expectedWinRate)} odds at entry` : ''}. Paper account ${st.account && st.account.equity ? f.usd0(st.account.equity) : 'not loaded'}.`;
-    },
-    mount(el) {
-      root = el;
-      el.innerHTML = `<div class="src-row"><span class="pill" id="opSrc"></span><span class="fine" id="opSrcNote"></span></div><div id="opBody"></div>`;
-      render();
-      if (SERVER) pull();
-    },
-    unmount() {
-      root = null;
     },
     resize: render,
   };
@@ -2588,7 +2256,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       ['Symbols', r.symbols.join(', ')],
       ['Swing', `trend: daily · zones: 4-hour · entry: 1-hour · options ${r.swing.dteMin}–${r.swing.dteMax} days out · up to ${r.swing.maxHoldDays} days`],
       ['Day', `trend: 1-hour · zones: 15-min · entry: 5-min · options ${r.day.dteMin}–${r.day.dteMax} days out · entries 9:45–3:00, out by 3:30`],
-      ...(r.orb ? [['Opening range', `${r.orb.symbols.join(', ')}: range = first 15 minutes (9:30-9:45); a 5-minute candle closes outside it; wait for price to come back to the broken edge and hold (no chasing); stop just past the edge; target ${r.orb.rr}x the risk; one per symbol per day; entries 9:45-12:00, out by 3:30`]] : []),
+      ...(r.orb ? [['Opening range', `${r.orb.on === false ? 'PAUSED (Dec 9; set PA_ORB_ON=1 to resume). ' : ''}${r.orb.symbols.join(', ')}: range = first 15 minutes (9:30-9:45); a 5-minute candle closes outside it; wait for price to come back to the broken edge and hold (no chasing); stop just past the edge; target ${r.orb.rr}x the risk; one per symbol per day; entries 9:45-12:00, out by 3:30`]] : []),
       ['Trend', 'two rising swing highs and lows (calls), or two falling (puts)'],
       ['Zone', "the candle that started a break of the last swing; dies if price closes through it; first return only"],
       ['Entry', 'price returns to the zone, then a candle closes back out of it and past the one before'],
@@ -2781,1139 +2449,306 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
 </script>
 <script>
 /*
- * BTC 15m Recorder: watches 15-minute BTC up/down rounds. Each round's target is the
- * price when it opens; it closes UP if BTC finishes at or above the target.
- * Live mode reads public tickers from Coinbase, Kraken and Bitstamp and uses the median.
- * If none can be reached (offline, or a sandbox that blocks them) it runs a simulated feed
- * and says so on screen.
+ * PO Bot (forex calls & puts): paper call/put signals on the 7 major pairs whenever the currency market is open, scored at
+ * 5/15/30/60-minute expiries. Prices from an OANDA practice account; no orders anywhere.
  */
 (function () {
   'use strict';
   const CM = window.CM;
   const f = CM.fmt;
-  const ROUND = 15 * 60 * 1000;
-  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  const FEEDS = [
-    { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/BTC-USD/spot', parse: (j) => +j.data.amount },
-    { name: 'Kraken', url: 'https://api.kraken.com/0/public/Ticker?pair=XBTUSD', parse: (j) => +Object.values(j.result)[0].c[0] },
-    { name: 'Bitstamp', url: 'https://www.bitstamp.net/api/v2/ticker/btcusd/', parse: (j) => +j.last },
-  ];
-  const B = (CM.btc = { mode: 'sim', speed: 1, feeds: 3, ticks: [], rounds: [], cur: null, log: [], vt: Date.now(), price: null, prev: null, sigma: 6, lastLog: 0, acc: 0 });
-  let simP = 64600 + Math.random() * 800;
+  const SERVER = !!(CM.server && CM.server.fx);
   let root = null;
-  let raf = 0;
-  let lastText = 0;
-  // Server side (24/7): Kalshi's real prices, paper trades and accuracy vs the market.
-  const SRV = !!(CM.server && CM.server.btc15);
-  let srv = null;
-  async function pullSrv() {
+  let st = null;
+  let err = '';
+  let exp = 60;
+  try {
+    exp = Number(localStorage.getItem('cm:fxExp')) || 60;
+  } catch (e) {
+    /* storage unavailable */
+  }
+
+  async function pull() {
     try {
-      const j = await (await fetch('/api/btc15', { cache: 'no-store' })).json();
-      if (!j.error) srv = j;
+      const r = await fetch('/api/fx', { cache: 'no-store' });
+      st = await r.json();
+      err = '';
     } catch (e) {
-      /* keep the last good copy */
+      err = "Can't reach the Jarvis server.";
     }
+    if (root) render();
   }
-  if (SRV) {
-    pullSrv();
-    setInterval(() => (root ? pullSrv() : null), 3000);
-    setInterval(() => (!root ? pullSrv() : null), 60000);
-  }
-
-  function ticker(start) {
-    const d = new Date(start + ROUND);
-    return `BTC15M-${String(d.getFullYear()).slice(2)}${MONTHS[d.getMonth()]}${f.pad(d.getDate())}${f.pad(d.getHours())}${f.pad(d.getMinutes())}`;
-  }
-
-  function estSigma() {
-    const t = B.ticks;
-    const n = Math.min(240, t.length - 1);
-    if (n < 20) return B.sigma;
-    let s = 0;
-    for (let i = t.length - n; i < t.length; i++) {
-      const dp = t[i].p - t[i - 1].p;
-      const dt = Math.max(1, (t[i].t - t[i - 1].t) / 1000);
-      s += (dp * dp) / dt;
+  async function post(path, body) {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+      st = await r.json();
+    } catch (e) {
+      err = "Can't reach the Jarvis server.";
     }
-    return Math.max(0.5, Math.sqrt(s / n));
+    render();
   }
-
-  function pUp(price, strike, leftS) {
-    if (leftS <= 0) return price >= strike ? 1 : 0;
-    return CM.normCdf((price - strike) / (B.sigma * Math.sqrt(leftS)));
+  if (SERVER) {
+    pull();
+    setInterval(() => (root ? pull() : null), 10000);
+    setInterval(() => (!root ? pull() : null), 120000);
   }
-
-  function addLog(t, msg) {
-    B.log.push(`${f.hms(t)}  ${msg}`);
-    if (B.log.length > 250) B.log.splice(0, B.log.length - 200);
-  }
-
-  function onTick(t, p) {
-    B.vt = t;
-    B.price = p;
-    B.ticks.push({ t, p });
-    if (B.ticks.length > 4200) B.ticks.splice(0, B.ticks.length - 3600);
-    const rs = Math.floor(t / ROUND) * ROUND;
-    if (!B.cur || B.cur.start !== rs) {
-      if (B.cur && B.cur.start < rs) {
-        const c = B.cur;
-        c.close = B.prev != null ? B.prev : p;
-        c.result = c.close >= c.strike ? 'UP' : 'DOWN';
-        if (c.call === 'UP' || c.call === 'DOWN') c.hit = c.call === c.result;
-        B.rounds.push(c);
-        if (B.rounds.length > 96) B.rounds.shift();
-        const callNote = c.hit === undefined ? '' : c.hit ? '  call hit' : '  call missed';
-        addLog(t, `closed ${c.ticker}  ${c.result}  ${f.usd(c.strike)} → ${f.usd(c.close)}${callNote}`);
-        if (B.mode === 'live') CM.store.set('btc-live', B.rounds.slice(-96));
-      }
-      B.cur = { start: rs, strike: p, ticker: ticker(rs), call: null };
-      addLog(t, `opened ${B.cur.ticker}  target ${f.usd(p)}`);
-    }
-    B.prev = p;
-    const left = (rs + ROUND - t) / 1000;
-    if (!B.cur.call && left <= 600) {
-      B.sigma = estSigma();
-      const P = pUp(p, B.cur.strike, left);
-      B.cur.pCall = P;
-      B.cur.call = P >= 0.62 ? 'UP' : P <= 0.38 ? 'DOWN' : 'SKIP';
-      addLog(t, `call ${B.cur.call} at ${Math.round(P * 100)}% with ${f.mmss(left)} left`);
-    }
-    if (t - B.lastLog >= 30000) {
-      B.lastLog = t;
-      B.sigma = estSigma();
-      const P = pUp(p, B.cur.strike, left);
-      const bid = Math.max(1, Math.min(98, Math.floor(P * 100)));
-      addLog(t, `BTC ${f.usd(p)} (${B.mode === 'live' ? B.feeds + '/3 feeds' : 'sim feed'})  |  ${B.cur.ticker}  Yes ${bid}c/${bid + 1}c  target ${f.usd(B.cur.strike)}  ${f.mmss(left)} left`);
-    }
-  }
-
-  function simStep() {
-    simP += CM.gauss() * 6.2 + (Math.random() < 0.002 ? CM.gauss() * 60 : 0);
-    return simP;
-  }
-
-  function prewarm() {
-    const now = Date.now();
-    let t = Math.floor((now - 12 * 3600 * 1000) / 1000) * 1000;
-    while (t < now) {
-      onTick(t, simStep());
-      t += 1000;
-    }
-  }
-
-  function resetForLive() {
-    B.mode = 'live';
-    B.ticks = [];
-    B.log = [];
-    B.cur = null;
-    B.prev = null;
-    B.lastLog = 0;
-    B.rounds = CM.store.get('btc-live', []) || [];
-    addLog(Date.now(), 'live feeds connected: Coinbase, Kraken, Bitstamp (median)');
-  }
-
-  async function fetchFeeds() {
-    const results = await Promise.allSettled(
-      FEEDS.map(async (fd) => {
-        const ctl = new AbortController();
-        const timer = setTimeout(() => ctl.abort(), 3500);
-        try {
-          const r = await fetch(fd.url, { signal: ctl.signal, cache: 'no-store' });
-          const v = fd.parse(await r.json());
-          if (!isFinite(v) || v <= 0) throw new Error('bad price');
-          return v;
-        } finally {
-          clearTimeout(timer);
-        }
-      })
-    );
-    return results.filter((r) => r.status === 'fulfilled').map((r) => r.value).sort((a, b) => a - b);
-  }
-
-  const median = (v) => (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2);
-
-  async function liveLoop() {
-    const vals = await fetchFeeds().catch(() => []);
-    B.feeds = vals.length;
-    if (vals.length) onTick(Date.now(), median(vals));
-    setTimeout(liveLoop, 5000);
-  }
-
-  // Start on the simulator so the screen is never empty, then switch to live if a feed answers.
-  prewarm();
-  const simTimer = setInterval(() => {
-    if (B.mode !== 'sim') return;
-    B.acc += 250 * B.speed;
-    while (B.acc >= 1000) {
-      B.acc -= 1000;
-      onTick(B.vt + 1000, simStep());
-    }
-  }, 250);
-  fetchFeeds()
-    .then((vals) => {
-      if (!vals.length) return;
-      clearInterval(simTimer);
-      resetForLive();
-      B.feeds = vals.length;
-      onTick(Date.now(), median(vals));
-      setTimeout(liveLoop, 5000);
-      if (root) mountInner(root);
-    })
-    .catch(() => {});
-
-  /* ---------- drawing ---------- */
-
-  function drawGauge(cv, P) {
-    const { ctx, w, h } = CM.canvas(cv);
-    ctx.clearRect(0, 0, w, h);
-    const cx = w / 2;
-    const cy = h - 22;
-    const R = Math.max(20, Math.min(w / 2 - 22, h - 40));
-    const segs = 24;
-    ctx.lineWidth = 11;
-    for (let i = 0; i < segs; i++) {
-      const a0 = Math.PI + (i / segs) * Math.PI + 0.014;
-      const a1 = Math.PI + ((i + 1) / segs) * Math.PI - 0.014;
-      const mid = (i + 0.5) / segs;
-      const on = mid <= P;
-      ctx.strokeStyle = on ? (mid < 0.5 ? CM.hexA('#ff6161', 0.35 + (0.5 - mid)) : CM.hexA('#43d99a', 0.35 + (mid - 0.5))) : 'rgba(236,232,223,0.07)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, a0, a1);
-      ctx.stroke();
-    }
-    const a = Math.PI + P * Math.PI;
-    ctx.strokeStyle = '#ece8df';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18));
-    ctx.stroke();
-    ctx.fillStyle = '#ece8df';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.textAlign = 'center';
-    ctx.font = '600 24px ' + CM.FONTS.MONO;
-    ctx.fillStyle = P >= 0.5 ? '#43d99a' : '#ff6161';
-    ctx.fillText(Math.round(P * 100) + '%', cx, cy - R * 0.38);
-    ctx.font = '10px ' + CM.FONTS.MONO;
-    ctx.fillStyle = '#8b8a85';
-    ctx.fillText('DOWN', cx - R, cy + 16);
-    ctx.fillText('UP', cx + R, cy + 16);
-  }
-
-  const parts = [];
-  for (let i = 0; i < 1400; i++) parts.push({ u: Math.random() * 6.283, v: Math.random() * 6.283, s: 0.4 + Math.random() * 0.9, r: Math.random() });
-
-  function drawVortex(cv, P, dt) {
-    const { ctx, w, h } = CM.canvas(cv);
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalCompositeOperation = 'lighter';
-    const cx = w / 2;
-    const cy = h / 2;
-    const S = Math.min(w * 0.42, h) * 2.3;
-    const tilt = 1.12;
-    const ct = Math.cos(tilt);
-    const st = Math.sin(tilt);
-    const speed = 0.25 + Math.min(1.5, Math.abs(P - 0.5) * 3);
-    for (const p of parts) {
-      p.u += dt * p.s * speed;
-      p.v += dt * p.s * 0.6;
-      const rr = 1 + 0.42 * Math.cos(p.v);
-      const x = rr * Math.cos(p.u);
-      const y0 = rr * Math.sin(p.u);
-      const z0 = 0.42 * Math.sin(p.v);
-      const y = y0 * ct - z0 * st;
-      const z = y0 * st + z0 * ct;
-      const k = S / (4.2 - z);
-      const a = 0.25 + 0.55 * ((z + 1.5) / 3);
-      ctx.fillStyle = p.r < P ? CM.hexA('#43d99a', a) : CM.hexA('#ff6161', a);
-      ctx.fillRect(cx + x * k, cy + y * k, 1.6, 1.6);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
-  /* ---------- panel ---------- */
 
   const $ = (id) => root.querySelector('#' + id);
-
-  function renderText() {
-    const c = B.cur;
-    if (!c || B.price == null) return;
-    const left = (c.start + ROUND - B.vt) / 1000;
-    const P = pUp(B.price, c.strike, left);
-    const live = B.mode === 'live';
-    const src = $('bxSrc');
-    src.textContent = live ? `Live · ${B.feeds}/3 feeds` : 'Simulated feed';
-    src.className = 'pill ' + (live ? (B.feeds ? 'is-on' : 'is-warn') : 'is-warn');
-    $('bxSrcNote').textContent = live
-      ? 'Median of Coinbase, Kraken and Bitstamp, polled every 5 seconds.'
-      : 'Public price feeds could not be reached here, so prices come from a random walk. Open the page with network access for live data.';
-    $('bxSpeedWrap').hidden = live;
-    $('bxPrice').textContent = f.usd(B.price);
-    const d = B.price - c.strike;
-    const pd = $('bxDist');
-    pd.textContent = `${d >= 0 ? '+' : '-'}${f.usd(Math.abs(d)).slice(1)} from target`;
-    pd.className = 'fine num ' + (d >= 0 ? 'up' : 'down');
-    $('bxFeeds').textContent = `${live ? B.feeds + '/3 feeds' : 'simulated'} · ${f.hms(B.vt)}`;
-    const K = srv && srv.market;
-    if (K && K.target) {
-      const kl = Math.max(0, (K.closeT - Date.now()) / 1000);
-      const kp = K.live && K.live.P != null ? K.live.P : null;
-      $('bxTicker').textContent = K.ticker.replace(/-\d+$/, '');
-      $('bxLeft').textContent = `${f.mmss(kl)} left · Kalshi Yes ${K.yesBid != null ? Math.round(K.yesBid * 100) : '—'}¢ / ${K.yesAsk != null ? Math.round(K.yesAsk * 100) : '—'}¢${kp != null ? ` · model ${Math.round(kp * 100)}%` : ''}`;
-      $('bxBar').style.width = (100 * (1 - kl / 900)).toFixed(1) + '%';
-      $('bxStrike').textContent = f.usd(K.target);
-      const kpx = K.live && K.live.price ? K.live.price : B.price;
-      $('bxPrice').textContent = f.usd(kpx);
-      $('bxFeeds').textContent = `server · median of ${srv.feedsUp}/3 exchanges · every 2 s`;
-      const kd = kpx - K.target;
-      pd.textContent = `${kd >= 0 ? '+' : '-'}${f.usd(Math.abs(kd)).slice(1)} from Kalshi's target`;
-      pd.className = 'fine num ' + (kd >= 0 ? 'up' : 'down');
-      $('bxCall').textContent = K.traded ? 'Paper trade placed this round' : 'Trades only with 4¢+ edge after fees';
-    } else {
-      $('bxTicker').textContent = c.ticker;
-      $('bxLeft').textContent = `${f.mmss(left)} left · model Yes ${Math.max(1, Math.min(98, Math.floor(P * 100)))}c`;
-      $('bxBar').style.width = (100 * (1 - left / 900)).toFixed(1) + '%';
-      $('bxStrike').textContent = f.usd(c.strike);
-      $('bxCall').textContent = c.call ? (c.call === 'SKIP' ? 'Skipped this round' : `Called ${c.call} at ${Math.round(c.pCall * 100)}%`) : `Calls at 10:00 left`;
-    }
-
-    const R = srv && srv.report;
-    const calls = R ? null : B.rounds.filter((r) => r.hit !== undefined);
-    const hits = R ? R.hits : calls.filter((r) => r.hit).length;
-    const nCalls = R ? R.calls : calls.length;
-    $('bxRec').textContent = nCalls ? `${hits}–${nCalls - hits}` : '—';
-    $('bxRecNote').textContent = nCalls ? `${Math.round((hits / nCalls) * 100)}% hit rate over ${nCalls} calls${R ? ' (server, 24/7)' : ''}` : 'No finished calls yet';
-    renderServer();
-
-    // Rounds: the server's 24/7 record (Kalshi's results) when there is one, else this browser's.
-    const roundsView = srv && srv.rounds.some((r) => r.result)
-      ? srv.rounds.filter((r) => r.result).map((r) => ({ start: r.closeT - ROUND, strike: r.target, close: r.settle ?? r.price, result: r.result === 'yes' ? 'UP' : 'DOWN', hit: r.call === 'SKIP' ? undefined : r.hit, ticker: r.ticker }))
-      : B.rounds;
-    const recent = roundsView.slice(-10).reverse();
-    $('bxStrip').innerHTML =
-      recent
-        .map(
-          (r) =>
-            `<span class="chip ${r.result === 'UP' ? 'up' : 'down'}"><b class="num">${f.hm(r.start + ROUND)}</b> ${r.result === 'UP' ? '▲' : '▼'} ${r.result} <span class="num">${f.usd0(r.strike)} → ${f.usd0(r.close)}</span></span>`
-        )
-        .join('') || '<span class="fine">Finished rounds show up here.</span>';
-
-    const last = roundsView.slice(-48);
-    const ups = last.filter((r) => r.result === 'UP').length;
-    $('bxUpShare').textContent = last.length ? `${ups} up · ${last.length - ups} down` : '';
-    $('bxHeat').innerHTML =
-      last
-        .map((r) => {
-          const ch = (r.close - r.strike) / r.strike;
-          const k = Math.min(1, Math.abs(ch) / 0.003);
-          const col = r.result === 'UP' ? '67,217,154' : '255,97,97';
-          const mark = r.hit === undefined ? '' : r.hit ? '✓' : '✗';
-          return `<div class="cell" style="background:rgba(${col},${(0.18 + 0.6 * k).toFixed(2)})" title="${r.ticker}: ${r.result}, ${f.usd(r.strike)} → ${f.usd(r.close)}"><span class="num">${f.hm(r.start)}</span><b class="num">${f.pct(ch, 2)}</b><i>${mark}</i></div>`;
-        })
-        .join('') || '<p class="empty">Rounds fill this grid as they finish.</p>';
-
-    const log = $('bxLog');
-    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-    log.textContent = B.log.slice(-120).join('\n');
-    if (atBottom) log.scrollTop = log.scrollHeight;
-  }
-
-  function renderServer() {
-    const box = $('bxSrv');
-    if (!box) return;
-    if (!SRV) {
-      box.innerHTML = '';
-      return;
-    }
-    if (!srv) {
-      box.innerHTML = '<article class="card s12"><p class="fine">Connecting to the server recorder…</p></article>';
-      return;
-    }
-    const R = srv.report;
-    const pc = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
-    const better = R.brierModel != null && R.brierMarket != null ? (R.brierModel < R.brierMarket ? 'model' : 'market') : null;
-    const net = srv.equity - srv.start;
-    box.innerHTML = `
-      <article class="card s4"><header class="card-h"><h3>Kalshi paper account</h3><span class="pill">Paper</span></header>
-        <p class="big num">${f.usd(srv.equity)}</p>
-        <p class="fine num ${net >= 0 ? 'up' : 'down'}">${f.signed(net)} since ${new Date(srv.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${R.trades} trades, ${R.wins} won · ${f.usd(R.fees)} in Kalshi fees</p>
-        <p class="fine">${srv.rules.trading ? `Buys Yes or No only when the model's odds beat Kalshi's ask by ${Math.round(srv.rules.minEdge * 100)}¢+ after fees, between ${srv.rules.tradeFromLeft / 60} and ${srv.rules.tradeToLeft / 60} minutes left. $${srv.rules.size} a trade, one per round.` : '<b>Paper trading is off.</b> It lost the $250 account on its first afternoon, and Kalshi\'s odds proved more accurate than the model\'s. Recording and scoring continue.'}${srv.lastError ? ` <span class="down">Feed problem: ${CM.esc(srv.lastError)}</span>` : ''}</p></article>
-      <article class="card s8"><header class="card-h"><h3>Accurate, or just agreeing with the market?</h3><span class="fine">${R.rounds} rounds scored at 10 minutes left</span></header>
-        <div class="mini-row">
-          <div class="mini"><span class="eyebrow">Model's error</span><b class="num">${R.brierModel == null ? '—' : R.brierModel.toFixed(3)}</b><span class="fine">Brier score, lower is better</span></div>
-          <div class="mini"><span class="eyebrow">Kalshi's error</span><b class="num">${R.brierMarket == null ? '—' : R.brierMarket.toFixed(3)}</b><span class="fine">same rounds, Kalshi's mid price</span></div>
-          <div class="mini"><span class="eyebrow">Verdict</span><b>${better == null ? 'Waiting' : R.rounds < 30 ? 'Too early' : better === 'model' ? 'Model ahead' : 'Kalshi ahead'}</b><span class="fine">${R.rounds < 100 ? `needs ~100 rounds (${R.rounds} so far) to mean much` : better === 'model' ? 'a real edge may exist: watch the paper P/L' : 'no edge: the market already knows what the model knows'}</span></div>
-        </div>
-        <table class="tbl"><thead><tr><th>Model said</th><th class="r">Rounds</th><th class="r">Model avg</th><th class="r">Kalshi avg</th><th class="r">Actually up</th></tr></thead><tbody>${R.buckets
-          .map((b) => `<tr><td>${Math.round(b.from * 100)}–${Math.round(b.to * 100)}%</td><td class="r num">${b.n}</td><td class="r num">${pc(b.model)}</td><td class="r num">${pc(b.market)}</td><td class="r num">${pc(b.actual)}</td></tr>`)
-          .join('')}</tbody></table></article>
-      <article class="card s12"><header class="card-h"><h3>Paper trades on Kalshi prices</h3><span class="fine">settled on Kalshi's real result</span></header>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Round</th><th>Bought</th><th class="r">Model</th><th class="r">Edge</th><th style="padding-left:18px">BTC vs target</th><th>Result</th><th class="r">P/L</th></tr></thead><tbody>${
-          [...srv.open.map((t) => ({ ...t, open: true })), ...srv.trades]
-            .slice(0, 15)
-            .map((t) => `<tr><td class="num">${CM.esc(t.ticker.replace(/^KXBTC15M-/, '').replace(/-\d+$/, ''))}</td><td>${t.contracts} ${t.side.toUpperCase()} @ ${Math.round(t.price * 100)}¢</td><td class="r num">${pc(t.model)}</td><td class="r num">${Math.round(t.edge * 100)}¢</td><td class="num" style="padding-left:18px">${f.usd0(t.btc)} vs ${f.usd0(t.target)} · ${Math.round(t.left / 60)}m left</td><td>${t.open ? '<span class="tag">open</span>' : `<span class="tag ${t.pnl > 0 ? 'up' : 'down'}">${t.result.toUpperCase()}</span>`}</td><td class="r num ${t.open ? '' : t.pnl >= 0 ? 'up' : 'down'}">${t.open ? '—' : f.signed(t.pnl)}</td></tr>`)
-            .join('') || '<tr><td colspan="7" class="empty">No trades yet. If Kalshi prices the rounds fairly, it will rarely find 4¢ of edge, and that is the honest answer.</td></tr>'
-        }</tbody></table></div></article>`;
-  }
-
-  function renderChart() {
-    const c = B.cur;
-    if (!c) return;
-    const from = B.vt - 45 * 60 * 1000;
-    const src = B.ticks.filter((t) => t.t >= from);
-    const stepN = Math.max(1, Math.floor(src.length / 600));
-    const pts = [];
-    for (let i = 0; i < src.length; i += stepN) pts.push({ x: src[i].t, y: src[i].p });
-    if (src.length) pts.push({ x: src[src.length - 1].t, y: src[src.length - 1].p });
-    CM.lineChart($('bxChart'), pts, {
-      color: '#5fe0c8',
-      xMin: from,
-      xMax: c.start + ROUND,
-      xFmt: f.hm,
-      yFmt: (v) => f.usd0(v),
-      ref: c.strike,
-      refFrom: c.start,
-      refLabel: 'target',
-      shade: [c.start, c.start + ROUND],
-      empty: 'Waiting for prices…',
-    });
-  }
-
-  let lastFrame = 0;
-  function loop(ts) {
-    if (!root) return;
-    const dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0.016;
-    lastFrame = ts;
-    const c = B.cur;
-    const SP = srv && srv.market && srv.market.live && srv.market.live.P;
-    const P = SP != null ? SP : c && B.price != null ? pUp(B.price, c.strike, (c.start + ROUND - B.vt) / 1000) : 0.5;
-    drawVortex($('bxVortex'), P, dt);
-    if (ts - lastText > 250) {
-      lastText = ts;
-      renderText();
-      renderChart();
-      drawGauge($('bxGauge'), P);
-    }
-    raf = requestAnimationFrame(loop);
-  }
-
-  function mountInner(el) {
-    el.innerHTML = `
-    <div class="src-row">
-      <span class="pill" id="bxSrc"></span>
-      <span class="fine" id="bxSrcNote"></span>
-      <span class="seg" id="bxSpeedWrap" role="group" aria-label="Simulation speed">
-        ${[1, 10, 60].map((s) => `<button type="button" data-speed="${s}" aria-pressed="${B.speed === s}">${s}×</button>`).join('')}
-      </span>
-    </div>
-    <div class="grid">
-      <article class="card s3"><h3>BTC · ${B.mode === 'live' ? 'median of 3' : 'simulated'}</h3><p class="big num" id="bxPrice"></p><p class="fine num" id="bxFeeds"></p></article>
-      <article class="card s3"><h3>Round</h3><p class="mid num" id="bxTicker"></p><div class="bar" aria-hidden="true"><i id="bxBar"></i></div><p class="fine num" id="bxLeft"></p></article>
-      <article class="card s3"><h3>Target</h3><p class="big num" id="bxStrike"></p><p class="fine num" id="bxDist"></p></article>
-      <article class="card s3"><h3>Bot calls</h3><p class="big num" id="bxRec"></p><p class="fine num" id="bxRecNote"></p><p class="fine" id="bxCall"></p></article>
-      <div class="s12 strip" id="bxStrip" aria-label="Recent rounds"></div>
-      <div class="s12 grid" id="bxSrv" style="padding:0"></div>
-      <article class="card s8"><header class="card-h"><h3>Price · last 45 minutes</h3>
-        <span class="legend"><i class="sw" style="--c:#5fe0c8"></i>BTC <i class="sw dash" style="--c:#ffb03b"></i>Target, current round</span></header>
-        <canvas class="chart" id="bxChart" style="height:280px"></canvas></article>
-      <article class="card s4"><header class="card-h"><h3>Chance it closes up</h3></header>
-        <canvas id="bxGauge" style="height:150px;width:100%"></canvas>
-        <canvas id="bxVortex" style="height:160px;width:100%" aria-hidden="true"></canvas>
-        <p class="fine">Green particles are the share of outcomes that finish above target.</p></article>
-      <article class="card s5"><header class="card-h"><h3>Last 48 rounds</h3><span class="fine num" id="bxUpShare"></span></header>
-        <div class="heat" id="bxHeat"></div>
-        <p class="fine">Green closed up, red closed down. Brighter means a bigger move. ✓ and ✗ mark the bot's calls.</p></article>
-      <article class="card s7"><header class="card-h"><h3>Recorder</h3><span class="fine">A line every 30 seconds</span></header>
-        <pre class="log" id="bxLog" tabindex="0"></pre></article>
-      <article class="card s12"><header class="card-h"><h3>How it works</h3></header>
-        <p class="prose">Each round is one of Kalshi's 15-minute "BTC price up?" markets. The target is the previous round's settlement, and a round settles on the 60-second average of the CF Benchmarks index before the close.
-        Every 2 seconds the server reads BTC from three exchanges and Kalshi's prices. The model turns distance-to-target and recent volatility into odds. With 10 minutes left it records its odds next to Kalshi's, so you can see which was more accurate.
-        It paper-trades only when its odds beat Kalshi's ask by 4¢ or more after Kalshi's fee, never on contracts under 10¢ or over 90¢, and only once it has 20 minutes of prices to judge volatility. If Kalshi already prices rounds well, it will rarely trade. That would mean there's no easy edge here.</p></article>
-    </div>`;
-    el.querySelectorAll('[data-speed]').forEach((b) =>
-      b.addEventListener('click', () => {
-        B.speed = +b.dataset.speed;
-        el.querySelectorAll('[data-speed]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      })
-    );
-    lastText = 0;
-  }
-
-  CM.panels['btc-15m'] = {
-    eyebrow: 'Recorder · BTC 15-minute rounds',
-    sub: 'Every 15-minute BTC up/down round: the median price across three exchanges, the target, the implied Yes price, the bot’s call and the result.',
-    status: () => (B.price ? `${f.usd0(B.price)} · ${B.mode === 'live' ? 'live' : 'sim'}` : 'connecting'),
-    summary: () => {
-      const calls = B.rounds.filter((r) => r.hit !== undefined);
-      const hits = calls.filter((r) => r.hit).length;
-      const left = B.cur ? (B.cur.start + ROUND - B.vt) / 1000 : 0;
-      return `BTC ${B.price ? f.usd(B.price) : '—'} (${B.mode === 'live' ? `live, ${B.feeds}/3 feeds` : 'simulated feed'}). Round ${B.cur ? B.cur.ticker : '—'} has ${f.mmss(left)} left. Calls ${hits}–${calls.length - hits}.`;
-    },
-    mount(el) {
-      root = el;
-      mountInner(el);
-      lastFrame = 0;
-      raf = requestAnimationFrame(loop);
-    },
-    unmount() {
-      root = null;
-      cancelAnimationFrame(raf);
-    },
-  };
-})();
-</script>
-<script>
-/*
- * Lifting: Road to 1,700. The program, calendar, estimated-max and nutrition logic are carried
- * over from the Jarvis app: six 4-week Ramp blocks, a 7-week Peak, a Taper, then USPA Nationals.
- * Loads come from the maxes saved for each block; top singles feed the estimated total.
- */
-(function () {
-  'use strict';
-  const CM = window.CM;
-  const KEY = 'lifting';
-
-  /* ---------- dates (all in US Eastern, as in the original) ---------- */
-  const DAY = 864e5;
-  const etFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const todayET = (now = new Date()) => etFormat.format(now);
-  const toUTC = (iso) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return Date.UTC(y, m - 1, d, 12);
-  };
-  const fromUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const addDays = (iso, n) => fromUTC(toUTC(iso) + n * DAY);
-  const dayOfWeek = (iso) => new Date(toUTC(iso)).getUTCDay();
-  const daysBetween = (a, b) => Math.round((toUTC(b) - toUTC(a)) / DAY);
-  const fmtDay = (iso, opts = { weekday: 'short', month: 'short', day: 'numeric' }) =>
-    new Date(toUTC(iso)).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
-  const fmtNum = (n) => (n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('en-US'));
-
-  /* ---------- calendar ---------- */
-  const PROGRAM_START = '2026-11-30';
-  const PEAK_START = '2027-05-10';
-  const TAPER_START = '2027-06-28';
-  const DEFAULT_LIFT_DAY = '2027-07-07';
-
-  function phaseFor(iso, liftDay = DEFAULT_LIFT_DAY, start = PROGRAM_START) {
-    const dow = dayOfWeek(iso);
-    const base = { block: null, week: null, dow };
-    const fromStart = daysBetween(start || PROGRAM_START, iso);
-    if (fromStart < 0) return { ...base, phase: 'pre', label: 'Before Ramp 1' };
-    if (iso === liftDay) return { ...base, phase: 'meet', label: 'Meet day' };
-    if (daysBetween(liftDay, iso) > 0) return { ...base, phase: 'post', label: 'After Nationals' };
-    if (daysBetween(TAPER_START, iso) >= 0) return { ...base, phase: 'taper', label: 'Taper' };
-    const fromPeak = daysBetween(PEAK_START, iso);
-    if (fromPeak >= 0) {
-      const week = Math.floor(fromPeak / 7) + 1;
-      return { ...base, phase: 'peak', week, label: `Peak · Week ${week}` };
-    }
-    const block = Math.floor(fromStart / 28) + 1;
-    const week = Math.floor((fromStart % 28) / 7) + 1;
-    return { phase: 'ramp', block, week, dow, label: `Ramp ${block} · Week ${week}` };
-  }
-
-  /* ---------- program ---------- */
-  const PLATES = [45, 25, 10, 5, 2.5];
-  const roundLoad = (lb) => Math.round(lb / 5) * 5;
-  function platesPerSide(lb) {
-    let side = (lb - 45) / 2;
-    if (side <= 0) return 'bar only';
-    const out = [];
-    for (const p of PLATES) {
-      const n = Math.floor(side / p + 1e-9);
-      if (n > 0) {
-        out.push(n > 1 ? `${n}×${p}` : String(p));
-        side -= n * p;
-      }
-    }
-    return out.join(' · ');
-  }
-  function maxesFor(profile, blockKey) {
-    const maxes = (profile && profile.maxes) || {};
-    for (let k = Number(blockKey); k >= 1; k--) {
-      const m = maxes[String(k)];
-      if (m && m.squat && m.bench && m.deadlift) return { squat: +m.squat, bench: +m.bench, deadlift: +m.deadlift };
-    }
-    return { squat: 585, bench: 345, deadlift: 575 };
-  }
-  const w = (a) => a.map(([s, r, p]) => ({ s, r, p }));
-  const same = (s, r, p) => w([[s, r, p], [s, r, p], [s, r, p], [s, r, p]]);
-  const singles = (ps) => ps.map((p) => ({ s: 1, r: 1, p }));
-  const EX = {
-    'pause-squat': { name: 'Pause squat', note: '2 sec pause at the bottom', lift: 'squat' },
-    'bench-1': { name: 'Bench, primary', note: 'Competition pause', lift: 'bench' },
-    'dl-1': { name: 'Deadlift, primary', note: 'Deadlift bar, hook grip', lift: 'deadlift' },
-    'bench-2': { name: 'Bench, secondary', note: 'Close grip or pause', lift: 'bench' },
-    'squat-mod': { name: 'Squat, moderate', note: 'Keep it moderate', lift: 'squat' },
-    'speed-dl': { name: 'Deadlift, speed', note: 'Fast reps, no grinding', lift: 'deadlift' },
-    'bench-3': { name: 'Bench, tertiary', note: 'Incline or close grip', lift: 'bench' },
-    'squat-1': { name: 'Squat, heavy', note: 'Heaviest day', lift: 'squat' },
-    'bench-4': { name: 'Bench, 4th day', note: 'Light and easy', lift: 'bench' },
-  };
-  const ACC = {
-    1: [['acc-row', 'Chest-supported row', 3, '8–12', 'Squat forward lean'], ['acc-abwheel', 'Ab wheel', 3, '8–12', 'Bracing']],
-    2: [['acc-rdl', 'Romanian deadlift', 3, '6–10', 'Deadlift at the knees'], ['acc-pulldown', 'Lat pulldown', 3, '8–12', 'Bar close on deadlift']],
-    3: [['acc-upperback', 'Upper back (rows or pull-aparts)', 3, '10–12', 'All three lifts'], ['acc-jm', 'JM press', 3, '6–10', 'Bench lockout']],
-    4: [['acc-pause-dl', 'Pause deadlift at the knee', 3, 3, 'Deadlift at the knees', 0.7, 'deadlift'], ['acc-backext', 'Back extension', 3, '10–15', 'Lockout, back endurance']],
-    5: [['acc-pin', 'Pin press', 4, 3, 'Bench lockout'], ['acc-pushdown', 'Cable pushdown', 3, '10–20', 'Triceps']],
-  };
-  const PEAK_ACC = { 1: 'acc-row', 2: 'acc-rdl', 3: 'acc-jm', 4: 'acc-backext', 5: 'acc-pin' };
-  const RAMP = {
-    1: [
-      ['pause-squat', [{ kind: 'work', weeks: w([[4, 4, 0.684], [4, 4, 0.718], [4, 3, 0.735], [3, 3, 0.761]]) }]],
-      ['bench-1', [
-        { kind: 'single', weeks: singles([0.87, 0.899, 0.928, 0.957]) },
-        { kind: 'work', weeks: w([[3, 5, 0.783], [3, 4, 0.812], [3, 3, 0.855], [2, 2, 0.899]]) },
-      ]],
-    ],
-    2: [
-      ['dl-1', [
-        { kind: 'single', weeks: singles([0.878, 0.913, 0.948, 0.974]) },
-        { kind: 'work', weeks: w([[3, 4, 0.791], [3, 3, 0.817], [3, 3, 0.843], [2, 2, 0.878]]) },
-      ]],
-      ['bench-2', [{ kind: 'work', weeks: w([[4, 6, 0.681], [4, 5, 0.696], [4, 4, 0.71], [3, 4, 0.681]]) }]],
-    ],
-    3: [['squat-mod', [{ kind: 'work', weeks: w([[3, 5, 0.735], [3, 4, 0.744], [3, 4, 0.744], [3, 3, 0.726]]) }]]],
-    4: [
-      ['speed-dl', [{ kind: 'work', weeks: w([[5, 3, 0.635], [5, 3, 0.652], [5, 3, 0.652], [5, 3, 0.635]]) }]],
-      ['bench-3', [{ kind: 'work', weeks: same(3, 8, 0.623) }]],
-    ],
-    5: [
-      ['squat-1', [
-        { kind: 'single', weeks: singles([0.889, 0.915, 0.949, 0.974]) },
-        { kind: 'work', weeks: w([[3, 3, 0.838], [3, 3, 0.863], [3, 2, 0.897], [2, 2, 0.923]]) },
-      ]],
-      ['bench-4', [{ kind: 'work', weeks: same(3, 6, 0.652) }]],
-    ],
-  };
-  const RAMP_TITLES = {
-    1: 'Pause squat + primary bench',
-    2: 'Primary deadlift + secondary bench',
-    3: 'Moderate squat',
-    4: 'Speed deadlift + tertiary bench',
-    5: 'Heavy squat + 4th-day bench',
-  };
-  const PEAK_SINGLE = [0.9, 0.92, 0.94, 0.96, 0.93, 0.97, 1];
-  const PEAK_BACKOFF = [[3, 3, 0.82], [3, 2, 0.85], [3, 2, 0.87], [2, 2, 0.88], [2, 2, 0.85], [2, 1, 0.9], [1, 1, 0.9]];
-  function peakDay(dow, k) {
-    const single = { s: 1, r: 1, p: PEAK_SINGLE[k - 1], rpeNote: k === 7 ? 'Stop at RPE 9, never grind' : 'RPE 8–9' };
-    const [bs, br, bp] = PEAK_BACKOFF[k - 1];
-    const backoff = { s: bs, r: br, p: bp };
-    const drop = k >= 4 ? 1 : 0;
-    const days = {
-      1: [['pause-squat', [{ kind: 'work', s: 3 - drop, r: 3, p: 0.72 }]], ['bench-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]]],
-      2: [['dl-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]], ['bench-2', [{ kind: 'work', s: 3 - drop, r: 4, p: 0.7 }]]],
-      3: [['squat-mod', [{ kind: 'work', s: 3 - drop, r: 3, p: 0.72 }]]],
-      4: [
-        ...(k <= 4 ? [['speed-dl', [{ kind: 'work', s: 5, r: 3, p: 0.635 }]]] : []),
-        ['bench-3', [k <= 4 ? { kind: 'work', s: 3, r: 8, p: 0.623 } : { kind: 'work', s: 2, r: 5, p: 0.6 }]],
-      ],
-      5: [['squat-1', [{ kind: 'single', ...single }, { kind: 'work', ...backoff }]], ...(k <= 4 ? [['bench-4', [{ kind: 'work', s: 3, r: 6, p: 0.652 }]]] : [])],
-    };
-    return days[dow];
-  }
-  function taperDay(iso, liftDay) {
-    const fixed = {
-      '2027-06-28': [['squat-1', [{ kind: 'single', s: 1, r: 1, p: 0.9, rpeNote: 'Opener' }]], ['bench-1', [{ kind: 'single', s: 1, r: 1, p: 0.9, rpeNote: 'Opener' }]]],
-      '2027-06-29': [['dl-1', [{ kind: 'single', s: 1, r: 1, p: 0.85, rpeNote: 'Skip if anything feels off' }]]],
-      '2027-06-30': [['bench-1', [{ kind: 'work', s: 3, r: 3, p: 0.6 }]]],
-      '2027-07-02': [['squat-1', [{ kind: 'work', s: 2, r: 2, p: 0.65 }]], ['bench-1', [{ kind: 'work', s: 2, r: 2, p: 0.6 }]]],
-    };
-    if (iso === addDays(liftDay, -3)) return [['bench-1', [{ kind: 'work', s: 3, r: 2, p: 0.55 }]]];
-    return fixed[iso] || null;
-  }
-  function buildExercise(exId, rows, maxes) {
-    const meta = EX[exId];
-    return {
-      id: exId, name: meta.name, note: meta.note, lift: meta.lift, optional: false,
-      rows: rows.map((r, i) => {
-        const load = roundLoad(r.p * maxes[meta.lift]);
-        const out = { key: `${exId}-${i}`, kind: r.kind, sets: r.s, reps: r.r, pct: r.p, load, plates: platesPerSide(load) };
-        if (r.rpeNote) out.rpeNote = r.rpeNote;
-        return out;
-      }),
-    };
-  }
-  function buildAccessory([id, name, sets, reps, note, pct, lift], maxes) {
-    const row = { key: `${id}-0`, kind: 'acc', sets, reps };
-    if (pct) {
-      row.pct = pct;
-      row.load = roundLoad(pct * maxes[lift]);
-      row.plates = platesPerSide(row.load);
-    }
-    return { id, name, note, lift: null, optional: true, rows: [row] };
-  }
-  function resolveDay(iso, liftDay, start) {
-    const ph = phaseFor(iso, liftDay, start);
-    const dow = ph.dow;
-    if (ph.phase === 'taper') return { ph, rows: taperDay(iso, liftDay), acc: [] };
-    if (ph.phase === 'ramp' && dow >= 1 && dow <= 5) {
-      const s0 = start || PROGRAM_START;
-      const reentry = iso >= s0 && iso <= addDays(s0, 4);
-      const rows = RAMP[dow].map(([exId, defs]) => [exId, defs.map((d) => {
-        const r = { kind: d.kind, ...d.weeks[ph.week - 1] };
-        if (reentry && d.kind === 'single') {
-          r.p = Math.min(r.p, 0.85);
-          r.rpeNote = 'RPE ≤7';
-        } else if (d.kind === 'single') r.rpeNote = 'RPE 8–9';
-        return r;
-      })]);
-      if (reentry) {
-        for (const [, defs] of rows) {
-          if (defs.some((d) => d.kind === 'single')) defs.forEach((d) => { if (d.kind === 'work') d.s -= 1; });
-        }
-      }
-      return { ph, rows, acc: ACC[dow] };
-    }
-    if (ph.phase === 'peak' && dow >= 1 && dow <= 5) {
-      const acc = ph.week <= 5 ? ACC[dow].filter((a) => a[0] === PEAK_ACC[dow]) : [];
-      return { ph, rows: peakDay(dow, ph.week), acc };
-    }
-    return { ph, rows: null, acc: [] };
-  }
-  const isTrainingDay = (iso, liftDay, start) => !!resolveDay(iso, liftDay, start).rows;
-  function getSession(iso, profile = {}) {
-    const liftDay = profile.liftDay || DEFAULT_LIFT_DAY;
-    const start = profile.programStart || PROGRAM_START;
-    const { ph, rows, acc } = resolveDay(iso, liftDay, start);
-    const base = { date: iso, phase: ph.phase, label: ph.label, block: ph.block, week: ph.week };
-    if (!rows) {
-      const title = ph.phase === 'meet' ? 'USPA Nationals' : ph.phase === 'pre' ? `Ramp 1 starts ${fmtDay(start, { weekday: 'long', month: 'short', day: 'numeric' })}` : 'Rest day';
-      return { ...base, title, rest: true, exercises: [] };
-    }
-    const blockKey = ph.phase === 'ramp' ? String(ph.block) : '7';
-    const maxes = maxesFor(profile, blockKey);
-    const title = ph.phase === 'ramp' ? RAMP_TITLES[ph.dow] : ph.phase === 'peak' ? `Peak: ${RAMP_TITLES[ph.dow]}` : 'Taper';
-    return { ...base, title, rest: false, maxes, exercises: [...rows.map(([id, r]) => buildExercise(id, r, maxes)), ...acc.map((a) => buildAccessory(a, maxes))] };
-  }
-
-  /* ---------- stats ---------- */
-  function e1rm(wt, reps, rpe) {
-    wt = Number(wt) || 0;
-    reps = Number(reps) || 0;
-    if (!wt || !reps) return 0;
-    const rir = rpe ? Math.max(0, 10 - Number(rpe)) : 0;
-    const total = reps + rir;
-    return total <= 1 ? wt : wt * (1 + total / 30);
-  }
-  function estimatedTotal(profile, lifts, today) {
-    const ph = today ? phaseFor(today, profile.liftDay, profile.programStart) : null;
-    const key = ph && ph.phase === 'ramp' ? String(ph.block) : ph && ph.phase !== 'pre' ? '7' : '1';
-    const best = { ...maxesFor(profile, key) };
-    for (const [iso, doc] of Object.entries(lifts || {})) {
-      const sg = (doc && doc.singles) || {};
-      if (!Object.keys(sg).length) continue;
-      for (const ex of getSession(iso, profile).exercises) {
-        const s = sg[ex.id];
-        if (!s || !ex.lift) continue;
-        const est = Math.round(e1rm(s.w, 1, s.rpe));
-        if (est > best[ex.lift]) best[ex.lift] = est;
-      }
-    }
-    return { ...best, total: best.squat + best.bench + best.deadlift };
-  }
-  function bwAvg7(daily, iso) {
-    const vals = [];
-    for (let i = 0; i < 7; i++) {
-      const d = daily && daily[addDays(iso, -i)];
-      if (d && Number(d.bw) > 0) vals.push(Number(d.bw));
-    }
-    if (!vals.length) return null;
-    return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
-  }
-
-  /* ---------- nutrition ---------- */
-  const MEDICAL_LINE = 'General guidance, not medical advice. Rehearse and supervise any water cut.';
-  const BASE = { water: '~3 L (more on training days)', creatine: 5 };
-  function targetsFor(iso, bw7, liftDay, start) {
-    const ph = phaseFor(iso, liftDay, start);
-    const training = isTrainingDay(iso, liftDay, start);
-    if (iso === addDays(liftDay, -4) || iso === addDays(liftDay, -3)) {
-      return { ...BASE, phase: 'carbup', kcal: '~3,500', protein: 165, fat: 60, carbs: '500–660 g', cards: ['Carb-up: rice, potatoes, pasta, white bread, juice.', 'Low fiber, familiar foods. Nothing new.'] };
-    }
-    if (iso === addDays(liftDay, -1)) {
-      return {
-        ...BASE, phase: 'weighin', kcal: 'after weigh-in', protein: 165, fat: 'low', carbs: '6–10 g/kg over 24 h',
-        cards: ['Weigh-in day. Target: under 181 lb on the scale.', 'Small water cut only if needed.', 'After weigh-in: drink 125–150% of the weight lost, spread over several hours, with sodium.', 'Steady carbs (6–10 g/kg) over the next 24 h. Keep fat and fiber low.', MEDICAL_LINE],
-      };
-    }
-    if (ph.phase === 'meet') {
-      return {
-        ...BASE, phase: 'meet', kcal: 'as needed', protein: 'normal', fat: 'low', carbs: 'high',
-        cards: ['Breakfast you have tested: carbs, a little protein, low fiber.', 'Light meal and fluids 2–3 h before squats.', 'Caffeine 45–60 min before squat warm-ups, if you use it.', 'Between lifts: fast carbs (bananas, rice cakes, gummies) and fluids with electrolytes.', MEDICAL_LINE],
-      };
-    }
-    if (ph.phase === 'peak' && bw7 != null && bw7 > 183) {
-      const trim = ['Slow trim toward 181: 7-day average is above 183.'];
-      return training ? { ...BASE, phase: 'trim', kcal: 2700, protein: 180, fat: 65, carbs: 350, cards: trim } : { ...BASE, phase: 'trim', kcal: 2500, protein: 180, fat: 65, carbs: 300, cards: trim };
-    }
-    return training ? { ...BASE, phase: 'maintenance', kcal: 3000, protein: 165, fat: 75, carbs: 415, cards: [] } : { ...BASE, phase: 'maintenance', kcal: 2800, protein: 165, fat: 75, carbs: 365, cards: [] };
-  }
-
-  /* ---------- state ---------- */
-  // Profile carried over from the Jarvis app on Nov 30, 2026.
-  const SEED = { v: 1, profile: { goal: 1700, liftDay: '2027-07-07', programStart: '2026-11-30', maxes: { 1: { squat: 585, bench: 345, deadlift: 575 } } }, lift: {}, daily: {} };
-  let st = CM.store.get(KEY, null);
-  if (!st || st.v !== 1) st = JSON.parse(JSON.stringify(SEED));
-  const save = () => CM.store.set(KEY, st);
-  const P = () => st.profile;
-  const liftDay = () => P().liftDay || DEFAULT_LIFT_DAY;
-
-  /* ---------- public API (Jarvis uses this) ---------- */
-  const LIFT_NAMES = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
-  CM.lifting = {
-    todayISO: todayET,
-    session: (iso) => getSession(iso || todayET(), P()),
-    daysToMeet: () => daysBetween(todayET(), liftDay()),
-    estimate: () => estimatedTotal(P(), st.lift, todayET()),
-    goal: () => Number(P().goal) || 1700,
-    /** Log today's top single. Returns a sentence describing what happened. */
-    logSingle(lift, weight, rpe) {
-      const iso = todayET();
-      const s = getSession(iso, P());
-      const ex = s.exercises.find((e) => e.lift === lift && e.rows.some((r) => r.kind === 'single'));
-      if (!ex) return `Today's session has no top single for ${LIFT_NAMES[lift] || lift}, sir.`;
-      st.lift[iso] = st.lift[iso] || {};
-      st.lift[iso].singles = st.lift[iso].singles || {};
-      st.lift[iso].singles[ex.id] = { w: Number(weight), rpe: rpe != null && rpe !== '' ? Number(rpe) : null };
-      save();
-      if (root) render();
-      const est = Math.round(e1rm(weight, 1, rpe));
-      return `Logged a ${weight} ${LIFT_NAMES[lift].toLowerCase()} single${rpe ? ` at RPE ${rpe}` : ''}. That puts your estimated max at ${est}.`;
-    },
-    logBodyweight(v) {
-      const iso = todayET();
-      st.daily[iso] = st.daily[iso] || {};
-      st.daily[iso].bw = Number(v);
-      save();
-      if (root) render();
-      const avg = bwAvg7(st.daily, iso);
-      return `Bodyweight ${v} logged. Seven-day average ${avg}. You compete at 181.`;
-    },
-    describeToday() {
-      const s = getSession(todayET(), P());
-      if (s.rest) return s.phase === 'meet' ? 'Meet day, sir. Execute the lifts you have already done.' : `${s.title}. No lifting today. Eat, sleep, recover.`;
-      const main = s.exercises
-        .filter((e) => !e.optional)
-        .map((e) => {
-          const top = e.rows.find((r) => r.kind === 'single');
-          const work = e.rows.find((r) => r.kind === 'work');
-          const parts = [];
-          if (top) parts.push(`a top single at ${top.load}`);
-          if (work) parts.push(`${work.sets} sets of ${work.reps} at ${work.load}`);
-          return `${e.name}: ${parts.join(', then ')}`;
-        });
-      return `${s.label.replace(' · ', ', ')}. ${s.title}. ${main.join('. ')}.`;
-    },
-  };
-
-  /* ---------- panel ---------- */
-  let root = null;
-  let day = todayET();
-  const LIFTS = [['squat', 'Squat', '#ffc24a'], ['bench', 'Bench', '#40c8ff'], ['deadlift', 'Deadlift', '#ff9d2e']];
-  const CHECKS = [['protein', 'Protein hit'], ['creatine', 'Creatine'], ['water', 'Water'], ['carbMeal', 'Pre-training carbs']];
   const esc = CM.esc;
+  const nice = (p) => String(p || '').replace('_', '/');
+  const px = (pair, x) => (x == null ? '—' : Number(x).toFixed(String(pair).includes('JPY') ? 3 : 5));
+  const clock = (m) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'PM' : 'AM'}`;
+  const etTime = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  const etDay = (t) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric' });
+  const when = (t) => `${etDay(t)} ${etTime(t)}`;
+  const rate = (s) => (s && s.rate != null ? (s.rate * 100).toFixed(0) + '%' : '—');
+  const cls = (s) => (!s || s.rate == null ? '' : s.rate >= st.paper.breakEven ? 'up' : s.rate < 0.5 ? 'down' : '');
+  const CHART = { '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': '1-hour', all: 'All charts' };
+  const mark = (r) => (!r ? '<span class="fine">…</span>' : r.r == null ? '<span class="fine">n/a</span>' : r.r > 0 ? '<b class="up">won</b>' : r.r < 0 ? '<b class="down">lost</b>' : '<span class="fine">tie</span>');
 
-  function multiChart(cv, series) {
-    const { ctx, w, h } = CM.canvas(cv);
-    ctx.clearRect(0, 0, w, h);
-    const pts = series.flatMap((s) => s.points);
-    if (!pts.length) {
-      ctx.fillStyle = '#8b8a85';
-      ctx.font = '13px ' + CM.FONTS.UI;
-      ctx.textAlign = 'center';
-      ctx.fillText('Log the weight and RPE of your top singles and the trend shows up here.', w / 2, h / 2);
-      return;
-    }
-    const xs = pts.map((p) => toUTC(p.x));
-    const ys = pts.map((p) => p.y);
-    let x0 = Math.min(...xs);
-    let x1 = Math.max(...xs);
-    if (x1 - x0 < 7 * DAY) x1 = x0 + 7 * DAY;
-    const lo = Math.floor((Math.min(...ys) - 20) / 20) * 20;
-    const hi = Math.ceil((Math.max(...ys) + 20) / 20) * 20;
-    const L = 8, R = 54, T = 10, B = 22;
-    const X = (t) => L + ((t - x0) / (x1 - x0)) * (w - L - R);
-    const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
-    ctx.font = '10px ' + CM.FONTS.MONO;
-    for (let i = 0; i <= 4; i++) {
-      const v = lo + ((hi - lo) * i) / 4;
-      const yy = Math.round(Y(v)) + 0.5;
-      ctx.strokeStyle = 'rgba(236,232,223,0.07)';
-      ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(w - R, yy); ctx.stroke();
-      ctx.fillStyle = '#6f6e69'; ctx.textAlign = 'left'; ctx.fillText(Math.round(v), w - R + 8, yy + 3);
-    }
-    for (const s of series) {
-      const p = s.points.slice().sort((a, b) => a.x.localeCompare(b.x));
-      if (!p.length) continue;
-      ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = 2;
-      ctx.beginPath();
-      p.forEach((q, i) => (i ? ctx.lineTo(X(toUTC(q.x)), Y(q.y)) : ctx.moveTo(X(toUTC(q.x)), Y(q.y))));
-      ctx.stroke();
-      p.forEach((q, i) => { ctx.beginPath(); ctx.arc(X(toUTC(q.x)), Y(q.y), i === p.length - 1 ? 4 : 2.5, 0, 7); ctx.fill(); });
-    }
+  function setupView(message) {
+    $('fxBody').innerHTML = `
+      <article class="card setup">
+        <header class="card-h"><h3>Connect a free OANDA practice account</h3></header>
+        ${message ? `<p class="callout">${esc(message)}</p>` : ''}
+        <ol class="steps-list">
+          <li>Open a free practice (demo) account at <a href="https://www.oanda.com/us-en/trading/demo-account/" target="_blank" rel="noopener">oanda.com</a>.</li>
+          <li>Generate a personal access token under <b>Manage API Access</b>, and copy the practice account ID (starts with <code>101-</code>).</li>
+          <li>Add both to the server's settings:
+            <pre class="code">OANDA_API_KEY=your-practice-token
+OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
+          <li>Restart Jarvis.</li>
+        </ol>
+        <p class="fine">It only reads prices. No orders are placed anywhere.</p>
+      </article>`;
+  }
+
+  function rulesCard(r) {
+    const hm = (m) => `${m % 720 === 0 ? 12 : Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'PM' : 'AM'}`;
+    const rows = [
+      ['Pairs', r.pairs.map(nice).join(', ')],
+      ['Hours', `around the clock while the currency market is open: Sunday ${hm(r.rolloverTo)} to Friday ${hm(r.fridayEnd)} New York time. No new signals ${hm(r.rolloverFrom)}–${hm(r.rolloverTo)} each day, when the market rolls over and spreads widen`],
+      ['Charts', '5, 15, 30 and 60-minute, each scored on its own'],
+      ['Trend', 'calls only above the 200 EMA, puts only below it'],
+      ['Levels', 'support and resistance from zigzag swings; price must be at support (calls) or resistance (puts)'],
+      ['Trigger', 'stochastic under 20 crossing up (calls), over 80 crossing down (puts). No MACD (dropped Dec 8 after the backtests)'],
+      ['Entry', `not on the bounce candle: it waits for the next ${r.waitMin}-minute candle to close and enters then, on every chart (your call, Dec 10). Rule test G still enters right on the bounce, to compare`],
+      ['Scoring', `call wins if price is higher at expiry, put if lower; checked at ${r.expiries.join(', ')} minutes`],
+      ['Paper', `$${st.paper.stake} each at a ${Math.round(st.paper.payout * 100)}% payout: break-even is ${(st.paper.breakEven * 100).toFixed(1)}% wins`],
+      ['News', `skips signals with high-impact news for either currency ${r.newsBeforeMin} minutes before to ${r.newsAfterMin} minutes after; still scores them on the side`],
+      ['Rule tests', 'A: no S/R needed · B: MACD added back (the old rules) · C: MACD instead of stochastic · D: your rules + the bigger chart agrees (1-hour for 5/15/30-minute signals, 4-hour for 1-hour) · E: your rules + a rejection candle at the level (long wick or engulfing) · F: your rules + normal movement (0.75–1.75x the usual candle size) · G: your rules, entered on the bounce candle (the way it worked before Dec 10). A–F wait for the 5-minute candle like your rules'],
+      ['Jump test', `separate from your rules: when a 1-minute candle is ${st.jumps.mult}x the average of the last ${st.jumps.lookback}, bet it comes back (a jump up is a put), entered a minute later. Watches all ${(st.jumps.pairs || []).length || 28} pairs of the 8 major currencies, including crosses like EUR/JPY${(st.jumps.skipPairs || []).length ? `, except ${st.jumps.skipPairs.map(nice).join(', ')} (weakest last year; still recorded in a comparison row)` : ''}. Not on the :00/:15/:30/:45 (scheduled news), one per pair per 15 minutes, never skipped for news`],
+      ['Learning', st.history ? `starts from last year's backtest (${st.history.mine} of your signals); proposes a change only when it holds up in last year's history and in live signals` : 'proposes changes only when they hold up in both halves of the record'],
+    ];
+    return `<article class="card"><header class="card-h"><h3>Rules it follows</h3></header><dl class="kv">${rows
+      .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`)
+      .join('')}</dl></article>`;
   }
 
   function render() {
     if (!root) return;
-    const today = todayET();
-    const profile = P();
-    const session = getSession(day, profile);
-    const log = st.lift[day] || {};
-    const dayDoc = st.daily[day] || {};
-    const est = estimatedTotal(profile, st.lift, today);
-    const goal = Number(profile.goal) || 1700;
-    const left = daysBetween(today, liftDay());
-
-    $('lfLabel').textContent = session.phase === 'pre' ? 'Before Ramp 1' : session.label;
-    $('lfMeet').textContent = left > 0 ? `${left} days to USPA Nationals · ${fmtDay(liftDay())}` : left === 0 ? 'Meet day' : 'Nationals done';
-
-    $('lfDate').value = day;
-    $('lfToday').hidden = day === today;
-    const required = session.exercises.filter((e) => !e.optional).flatMap((e) => e.rows.flatMap((r) => Array.from({ length: r.sets }, (_, i) => `${r.key}-${i}`)));
-    const done = required.filter((k) => log.sets && log.sets[k]).length;
-    $('lfDayTitle').innerHTML = `<span class="eyebrow">${esc(fmtDay(day))}${day === today ? ' · today' : ''}</span><span class="mid">${esc(session.title)}</span>`;
-    $('lfDone').textContent = session.rest ? '' : `${done}/${required.length} sets`;
-    $('lfDone').hidden = session.rest;
-
-    $('lfSession').innerHTML = session.rest
-      ? `<p class="empty">${session.phase === 'meet' ? 'Meet day. Execute the lifts you have already done.' : session.phase === 'pre' ? 'Use the arrows to preview Ramp 1, Week 1.' : 'No lifting today. Eat, sleep, recover.'}</p>`
-      : session.exercises
-          .map((ex) => {
-            const rows = ex.rows
-              .map((r) => {
-                const scheme = r.load ? `${r.sets} × ${r.reps} @ ${r.load}` : `${r.sets} × ${r.reps}`;
-                const sub = r.load ? `${Math.round(r.pct * 100)}% · per side ${r.plates}${r.rpeNote ? ` · ${r.rpeNote}` : ''}` : 'Add weight when every set hits the top of the range';
-                const sg = (log.singles && log.singles[ex.id]) || {};
-                const chips = Array.from({ length: r.sets }, (_, i) => {
-                  const key = `${r.key}-${i}`;
-                  return `<button type="button" class="chip-set" data-set="${key}" aria-pressed="${!!(log.sets && log.sets[key])}" aria-label="${esc(ex.name)} set ${i + 1} of ${r.sets}">${i + 1}</button>`;
-                }).join('');
-                const single = r.kind === 'single'
-                  ? `<div class="logsingle"><label>Hit (lb)<input type="number" inputmode="decimal" step="2.5" data-single="${ex.id}" data-f="w" id="sg-${ex.id}-w" value="${sg.w ?? ''}"></label><label>RPE<input type="number" inputmode="decimal" step="0.5" min="5" max="10" data-single="${ex.id}" data-f="rpe" id="sg-${ex.id}-rpe" value="${sg.rpe ?? ''}"></label></div>`
-                  : '';
-                return `<div class="setrow ${r.kind}"><div class="rmain"><span class="eyebrow">${r.kind === 'single' ? 'Top single' : r.kind === 'acc' ? 'Accessory' : 'Working sets'}</span><span class="scheme num">${scheme}</span><span class="fine num">${esc(sub)}</span></div><div class="chips-set">${chips}</div>${single}</div>`;
-              })
-              .join('');
-            return `<div class="ex"><div class="ex-h"><b>${esc(ex.name)}</b>${ex.optional ? '<span class="tag">optional</span>' : ''}<span class="fine">${esc(ex.note)}</span></div>${rows}</div>`;
-          })
-          .join('');
-
-    const free = Array.isArray(log.free) ? log.free : [];
-    $('lfFree').innerHTML =
-      free
-        .map(
-          (r, i) => `<div class="freerow">
-            <label class="grow">Exercise<input type="text" data-free="${i}" data-f="name" id="fr-${i}-name" value="${esc(r.name || '')}"></label>
-            <label>Sets<input type="number" data-free="${i}" data-f="sets" id="fr-${i}-sets" value="${r.sets ?? ''}"></label>
-            <label>Reps<input type="number" data-free="${i}" data-f="reps" id="fr-${i}-reps" value="${r.reps ?? ''}"></label>
-            <label>lb<input type="number" data-free="${i}" data-f="weight" id="fr-${i}-weight" value="${r.weight ?? ''}"></label>
-            <button type="button" class="icon" data-free-del="${i}" aria-label="Remove ${esc(r.name || 'exercise')}">✕</button></div>`
-        )
-        .join('') || '';
-    $('lfFreeAdd').textContent = session.rest ? '+ Log an exercise' : '+ Extra exercise';
-    $('lfNote').value = log.note || '';
-
-    // New maxes, in the last week of each Ramp block.
-    const ph = phaseFor(day, liftDay(), profile.programStart);
-    const mbox = $('lfMaxes');
-    if (ph.phase === 'ramp' && ph.week === 4) {
-      const nextKey = ph.block === 6 ? '7' : String(ph.block + 1);
-      const nextName = ph.block === 6 ? 'the Peak' : `Ramp ${ph.block + 1}`;
-      const cur = maxesFor(profile, nextKey);
-      const set = (profile.maxes || {})[nextKey];
-      mbox.hidden = false;
-      mbox.innerHTML = `<header class="card-h"><h3>New maxes for ${nextName}</h3></header>
-        <p class="fine">${set ? 'Saved. Every load in the next block uses these.' : 'Use your top singles this week to set them. Leave as is to carry the current maxes forward.'}</p>
-        <div class="row">${LIFTS.map(([k, n]) => `<label class="field">${n}<input type="number" step="5" id="nm-${k}" value="${cur[k]}"></label>`).join('')}
-        <button class="btn primary" type="button" id="nmSave" data-next="${nextKey}">${set ? 'Update maxes' : 'Save maxes'}</button></div>`;
-    } else mbox.hidden = true;
-
-    renderSide();
-  }
-
-  /* Totals, bodyweight, nutrition and the chart. Safe to run while someone is typing in the session. */
-  function renderSide() {
-    if (!root) return;
-    const today = todayET();
-    const profile = P();
-    const session = getSession(day, profile);
-    const dayDoc = st.daily[day] || {};
-    const est = estimatedTotal(profile, st.lift, today);
-    const goal = Number(profile.goal) || 1700;
-    const ph = phaseFor(day, liftDay(), profile.programStart);
-    $('lfTotal').textContent = fmtNum(est.total);
-    $('lfToGo').textContent = est.total >= goal ? 'Goal reached' : `${fmtNum(goal - est.total)} lb to ${fmtNum(goal)}`;
-    $('lfBar').style.width = Math.min(100, (est.total / goal) * 100).toFixed(1) + '%';
-    $('lfTiles').innerHTML = LIFTS.map(([k, n, c]) => `<div class="tile" style="--c:${c}"><span>${n}</span><b class="num">${fmtNum(est[k])}</b></div>`).join('');
-    const avg = bwAvg7(st.daily, day);
-    const t = targetsFor(day, avg, liftDay(), profile.programStart);
-    const nut = dayDoc.nutrition || {};
-    const training = !session.rest;
-    let hits = 0;
-    for (let i = 0; i < 7; i++) {
-      const d = st.daily[addDays(day, -i)];
-      if (d && d.nutrition && d.nutrition.protein) hits++;
-    }
-    if (document.activeElement !== $('lfBw')) $('lfBw').value = dayDoc.bw ?? '';
-    $('lfBwAvg').textContent = avg == null ? 'No weigh-ins this week · class 181' : `7-day avg ${avg} · class 181`;
-    $('lfNutLabel').textContent = t.phase === 'trim' ? 'Nutrition · slow trim' : t.phase === 'maintenance' ? `Nutrition · ${training ? 'training day' : 'rest day'}` : `Nutrition · ${{ carbup: 'carb-up', weighin: 'weigh-in day', meet: 'meet day' }[t.phase]}`;
-    $('lfMacros').innerHTML = [
-      [typeof t.kcal === 'number' ? `${fmtNum(t.kcal)} kcal` : t.kcal, 'Calories'],
-      [typeof t.protein === 'number' ? `${t.protein} g` : t.protein, 'Protein'],
-      [typeof t.carbs === 'number' ? `${t.carbs} g` : t.carbs, 'Carbs'],
-      [typeof t.fat === 'number' ? `${t.fat} g` : t.fat, 'Fat'],
-    ].map(([v, l]) => `<div><span class="eyebrow">${l}</span><b class="num">${esc(v)}</b></div>`).join('');
-    $('lfNutNote').textContent = `Water ${t.water} · Creatine ${t.creatine} g · Protein hit ${hits}/7 days`;
-    $('lfCards').innerHTML = t.cards.map((c) => `<li>${esc(c)}</li>`).join('');
-    $('lfCards').hidden = !t.cards.length;
-    $('lfChecks').innerHTML = CHECKS.filter(([k]) => k !== 'carbMeal' || training)
-      .map(([k, l]) => `<label class="check"><input type="checkbox" id="nut-${k}" data-nut="${k}" ${nut[k] ? 'checked' : ''}>${l}</label>`)
-      .join('');
-
-    const series = LIFTS.map(([k, name, color]) => ({ k, name, color, points: [] }));
-    for (const [iso, doc] of Object.entries(st.lift)) {
-      if (!doc.singles) continue;
-      for (const ex of getSession(iso, profile).exercises) {
-        const got = doc.singles[ex.id];
-        if (!got || !got.w || !ex.lift) continue;
-        series.find((x) => x.k === ex.lift).points.push({ x: iso, y: Math.round(e1rm(got.w, 1, got.rpe)) });
+    const src = $('fxSrc');
+    const note = $('fxSrcNote');
+    if (!SERVER) {
+      src.textContent = 'Needs the Jarvis server';
+      src.className = 'pill is-warn';
+      note.textContent = 'This tracker reads OANDA prices from the Jarvis server.';
+      if (!$('fxBody').dataset.setup) {
+        setupView('');
+        $('fxBody').dataset.setup = '1';
       }
+      return;
     }
-    multiChart($('lfChart'), series);
+    if (!st) {
+      src.textContent = 'Connecting';
+      src.className = 'pill is-warn';
+      note.textContent = err || 'Waiting for the tracker…';
+      return;
+    }
+    if (!st.configured) {
+      src.textContent = 'Not connected';
+      src.className = 'pill is-warn';
+      note.textContent = 'Add the OANDA practice token and account ID to start.';
+      if (!$('fxBody').dataset.setup) {
+        setupView(st.error || '');
+        $('fxBody').dataset.setup = '1';
+      }
+      return;
+    }
+    if (st.error) {
+      src.textContent = 'Starting';
+      src.className = 'pill is-warn';
+      note.textContent = 'Starting up…';
+      return;
+    }
+    if (!$('fxGrid')) build();
 
-    $('lfGoal').value = goal;
-    $('lfMeetDate').value = liftDay();
-    $('lfAttempts').hidden = !['peak', 'taper'].includes(ph.phase);
+    src.textContent = 'OANDA practice prices · paper';
+    src.className = 'pill ' + (st.lastError ? 'is-warn' : 'is-on');
+    const c = st.clock;
+    const nowEt = `${Math.floor(c.minutes / 60) % 12 || 12}:${String(c.minutes % 60).padStart(2, '0')} ${c.minutes >= 720 ? 'PM' : 'AM'}`;
+    note.textContent = st.lastError ? `OANDA problem: ${st.lastError}. Retrying.` : `New York ${nowEt} · ${c.open ? 'market open: taking signals' : c.weekday === 'Sat' || (c.weekday === 'Sun' && c.minutes < st.rules.rolloverTo) || (c.weekday === 'Fri' && c.minutes >= st.rules.fridayEnd) ? 'market closed for the weekend: no new signals' : '5 PM rollover: no new signals for a few minutes'}. No real money.`;
+
+    $('fxState').textContent = st.running ? (c.open ? 'Watching' : 'Waiting') : 'Paused';
+    $('fxState').className = 'pill ' + (st.running ? 'is-on' : '');
+    $('fxToggle').textContent = st.running ? 'Pause signals' : 'Resume';
+    for (const b of root.querySelectorAll('[data-exp]')) b.classList.toggle('primary', Number(b.dataset.exp) === exp);
+
+    const all = st.grid.all[exp];
+    $('fxPnl').textContent = all.n || all.ties ? f.signed(all.pnl) : '$0';
+    $('fxPnl').className = 'big num ' + (all.pnl >= 0 ? 'up' : 'down');
+    $('fxPnlNote').textContent = `${exp}-minute expiries · ${all.n + all.ties} signal${all.n + all.ties === 1 ? '' : 's'} · ${rate(all)} wins (needs ${(st.paper.breakEven * 100).toFixed(1)}%)`;
+
+    $('fxScore').innerHTML = `<thead><tr><th>Chart</th>${st.rules.expiries.map((e) => `<th class="r">${e} min</th>`).join('')}</tr></thead><tbody>${['5m', '15m', '30m', '1h', 'all']
+      .map((ch) => `<tr><td>${ch === 'all' ? '<b>All charts</b>' : CHART[ch]}</td>${st.rules.expiries
+        .map((e) => {
+          const s = st.grid[ch][e];
+          return `<td class="r num ${cls(s)}">${rate(s)} <small class="fine">${s.w}/${s.l}${s.ties ? '/' + s.ties : ''}</small></td>`;
+        })
+        .join('')}</tr>`)
+      .join('')}</tbody>`;
+
+    const pr = st.proposals || [];
+    $('fxProps').innerHTML = pr.length
+      ? `<ul class="plain">${pr.map((p) => `<li class="${p.kind === 'warn' ? 'down' : ''}"><b>${p.kind === 'warn' ? 'Warning' : 'Proposal'}:</b> ${esc(p.text)}</li>`).join('')}</ul><p class="fine">Tell Jarvis in chat which ones to adopt.</p>`
+      : '<p class="empty">Nothing yet. It needs about 50 signals per rule set (30 for a single pair or hour) before it suggests anything, and only things that hold up in both halves of the record.</p>';
+
+    const N = st.news;
+    $('fxNews').innerHTML = `${N.error ? `<p class="callout">Calendar problem: ${esc(N.error)}${N.at ? '. Using the copy from earlier.' : ''}</p>` : ''}${
+      N.upcoming.length
+        ? `<table class="tbl"><tbody>${N.upcoming.map((e) => `<tr><td class="num">${etDay(e.t)} ${etTime(e.t)}</td><td><b>${esc(e.cur)}</b></td><td>${esc(e.title)}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="empty">No high-impact news for these currencies in the next day and a half.</p>'
+    }<p class="fine">${N.at ? `Calendar checked ${etTime(N.at)} New York. ` : ''}Signals from 30 minutes after to 60 minutes before these are skipped.</p>`;
+
+    $('fxRecent').innerHTML = `<thead><tr><th>Signal</th><th>Trade and result at expiry</th><th class="r">Price</th></tr></thead><tbody>${
+      st.recent
+        .map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <span class="tag">${x.chart}</span>${x.skip ? ` <span class="tag down" title="${esc((x.news || []).join('; '))}">skipped: news</span>` : ''}${x.newsUnknown ? ' <span class="tag">news unknown</span>' : ''}
+          <div>${x.entry == null && !x.missed ? `<span class="fine">setup found; waiting for the next 5-minute candle, enters at ${etTime(x.t)}</span>` : st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td>
+          <td class="r num">${x.entry == null ? `<span class="fine">${px(x.pair, x.signalPx)}<br>at bounce</span>` : px(x.pair, x.entry)}${x.entry != null && x.signalPx != null && x.features && x.features.wait != null ? `<br><small class="fine ${x.features.wait > 0 ? 'up' : x.features.wait < 0 ? 'down' : ''}">wait ${x.features.wait > 0 ? 'went your way' : x.features.wait < 0 ? 'went against' : 'flat'}</small>` : ''}</td></tr>`)
+        .join('') || `<tr><td colspan="3" class="empty">Signals land here whenever the currency market is open (Sunday evening to Friday afternoon, New York time).</td></tr>`
+    }</tbody>`;
+
+    const J = st.jumps;
+    const groups = J.groups || [{ id: 'all', name: 'Every 8x jump', n: J.n, byExp: J.byExp, hist: J.hist, histByExp: J.histByExp }];
+    const S = st.strength;
+    const DRV = { alone: 'one pair only', mostly: 'mostly one pair', both: 'market-wide' };
+    const drvTag = (x) => {
+      const d = x.features && x.features.driver;
+      if (!d) return '';
+      const [A, B] = x.pair.split('_');
+      const label = DRV[d] || `${d === 'first' ? A : B} move`;
+      return ` <span class="tag${d === 'both' ? ' down' : ''}" title="Currency strength in the jump minute">${esc(label)}</span>`;
+    };
+    const meter = S && S.list && S.list.some((c) => c.pct != null)
+      ? (() => {
+          const max = Math.max(0.01, ...S.list.map((c) => Math.abs(c.pct || 0)));
+          return `<div style="margin:0 0 .8em"><span class="eyebrow">Currency strength, last hour</span> <small class="fine">${etTime(S.at)} New York · each currency's average move against the other 7, from all 28 pairs</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.3em 1.2em;margin-top:.4em">${S.list
+            .map((c) => { const up = (c.pct || 0) >= 0; return `<span class="fine num" style="display:flex;align-items:center;gap:.45em"><b style="width:2.4em">${c.cur}</b><span style="flex:1;height:.45em;background:rgba(127,127,127,.15);border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(3, Math.round((Math.abs(c.pct || 0) / max) * 100))}%;background:${up ? 'var(--up, #2e9e5b)' : 'var(--down, #d0453a)'}"></span></span><span class="${up ? 'up' : 'down'}" style="width:4.3em;text-align:right">${c.pct == null ? '—' : (up ? '+' : '') + c.pct.toFixed(2) + '%'}</span></span>`; })
+            .join('')}</div></div>`;
+        })()
+      : '';
+    $('fxJumps').innerHTML = `${meter}<table class="tbl"><thead><tr><th>Version</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>
+      ${groups.map((g) => `<tr${g.id === 'skipped' ? ' style="opacity:.65"' : ''}><td>${g.id === 'bestOne' ? '<b>' + esc(g.name) + '</b>' : esc(g.name)}<br><small class="fine">${g.n} live${g.hist ? ` · ${g.hist} last year` : ''}</small></td>${st.rules.expiries.map((e) => `<td class="r num"><span class="${cls(g.byExp[e])}">${rate(g.byExp[e])}</span> <small class="fine">${g.byExp[e].n}</small>${g.hist ? `<br><small class="fine ${cls(g.histByExp[e])}">${rate(g.histByExp[e])}</small>` : ''}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>
+      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}${x.features && x.features.pull != null ? ` · ${x.features.pull < 0 ? 'kept going' : 'gave back ' + Math.round(x.features.pull * 100) + '%'}` : ''}</small>${(st.jumps.skipPairs || []).includes(x.pair) ? ' <span class="tag down">skipped pair</span>' : (x.groups || []).includes('bestOne') ? ' <span class="tag up">best + one currency</span>' : (x.groups || []).includes('best') ? ' <span class="tag up">best</span>' : (x.groups || []).includes('still') ? ' <span class="tag">still going</span>' : x.features && x.features.pull != null ? ' <span class="tag down">came back: skip</span>' : ''}${drvTag(x)}${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
+        <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td><td class="r num">${px(x.pair, x.entry)}</td></tr>`).join('') || '<tr><td class="empty">No big jumps yet. Expect around 35 a weekday across the 28 pairs, many of them overnight.</td></tr>'}</tbody></table>
+      <p class="fine">Last year in grey. Every jump: about 56–58% at 15 minutes. Still going at entry: about 60% in both halves of the year; skipping jumps that already came back is the biggest improvement found. Crosses (like EUR/JPY) did as well as the dollar pairs. Jumps where both currencies were moving against everything (market-wide) did worst (58%); a one-currency or one-pair move did better (60–65%). Best hours + one currency together: 64.0% on all 28 pairs (63.1% / 64.8% halves, about 9 a weekday); 65.5% without the 3 skipped pairs, though most of that extra is hindsight. Check Pocket Option's payout on a cross before trading it: it can be lower than on EUR/USD. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
+
+    // Live win rate, with last year's (backtest) underneath in grey.
+    $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>${st.books
+      .map((b) => `<tr><td>${b.id === 'mine' ? '<b>' + esc(b.name) + '</b>' : esc(b.name)}<br><small class="fine">${b.n} live${b.hist ? ` · ${b.hist} last year` : ''}</small></td>${st.rules.expiries
+        .map((e) => `<td class="r num"><span class="${cls(b.byExp[e])}">${rate(b.byExp[e])}</span>${b.hist ? `<br><small class="fine ${cls(b.histByExp[e])}">${rate(b.histByExp[e])}</small>` : ''}</td>`)
+        .join('')}</tr>`)
+      .join('')}<tr><td>Your rules, skipped for news</td>${st.rules.expiries.map((e) => `<td class="r num">${rate(st.skipped[e])} <small class="fine">${st.skipped[e].n}</small></td>`).join('')}</tr></tbody>`;
+
+    const L = st.learn[exp];
+    const group = (title, rows) => `<div class="mini"><span class="eyebrow">${title}</span>${
+      rows.length ? rows.map((x) => `<span class="fine num"><span class="${cls(x)}">${rate(x)}</span> ${esc(x.key)} <small>(${x.n})</small></span>`).join('') : '<span class="fine">no results yet</span>'
+    }</div>`;
+    $('fxLearn').innerHTML = [
+      group('By chart', L.chart), group('By pair', L.pair), group('By hour (New York)', L.hour), group('Calls vs puts', L.side),
+      group('How oversold / overbought', L.setup), group('Distance from the 200 EMA', L.trend), group('Bigger chart trend', L.htf),
+      group('Rejection candle', L.rejection), group('Market speed', L.vol), group('The 5-minute wait candle', L.wait || []), group('Medium news nearby (live only)', L.medium),
+    ].join('');
+    $('fxLearnExp').textContent = `${exp}-minute expiries, your rules${st.history ? ` · last year (${st.history.mine} signals) + live` : ', live'}`;
+
+    $('fxThoughts').innerHTML = st.thoughts
+      .slice(-14)
+      .reverse()
+      .map((t) => `<li><time class="num">${when(t.t)}</time><span>${esc(t.msg)}</span></li>`)
+      .join('');
+    $('fxRules').innerHTML = rulesCard(st.rules);
   }
 
-  const $ = (id) => root.querySelector('#' + id);
-
-  function onClick(e) {
-    const t = e.target.closest('button');
-    if (!t) return;
-    const doc = (st.lift[day] = st.lift[day] || {});
-    if (t.dataset.set) {
-      doc.sets = doc.sets || {};
-      doc.sets[t.dataset.set] = !doc.sets[t.dataset.set];
-    } else if (t.id === 'lfPrev') day = addDays(day, -1);
-    else if (t.id === 'lfNext') day = addDays(day, 1);
-    else if (t.id === 'lfToday') day = todayET();
-    else if (t.id === 'lfFreeAdd') doc.free = [...(doc.free || []), { name: '', sets: '', reps: '', weight: '' }];
-    else if (t.dataset.freeDel != null) doc.free = (doc.free || []).filter((_, j) => j !== +t.dataset.freeDel);
-    else if (t.id === 'nmSave') {
-      const m = {};
-      const cur = maxesFor(P(), t.dataset.next);
-      for (const [k] of LIFTS) m[k] = Number(root.querySelector('#nm-' + k).value) || cur[k];
-      P().maxes = { ...(P().maxes || {}), [t.dataset.next]: m };
-    } else return;
-    save();
-    render();
+  function build() {
+    $('fxBody').dataset.setup = '';
+    $('fxBody').innerHTML = `
+      <div class="grid" id="fxGrid">
+        <article class="card s4">
+          <header class="card-h"><h3>Paper calls &amp; puts</h3><span class="pills"><span class="pill" id="fxState"></span><span class="pill">Paper</span></span></header>
+          <p class="big num" id="fxPnl"></p>
+          <p class="fine num" id="fxPnlNote"></p>
+          <div class="row">${st.rules.expiries.map((e) => `<button class="btn" data-exp="${e}" type="button">${e} min</button>`).join('')}</div>
+          <div class="row">
+            <button class="btn primary" id="fxToggle" type="button"></button>
+            <button class="btn" id="fxReset" type="button">Reset record</button>
+          </div>
+          <p class="confirm" id="fxConfirm" hidden>This clears every signal and result.
+            <button class="link danger" id="fxYes" type="button">Reset record</button>
+            <button class="link" id="fxNo" type="button">Keep it</button></p>
+        </article>
+        <article class="card s8"><header class="card-h"><h3>Win rate by chart and expiry</h3><span class="fine">green = above break-even</span></header><div class="tbl-wrap"><table class="tbl" id="fxScore"></table></div></article>
+        <article class="card s6"><header class="card-h"><h3>Proposals</h3></header><div id="fxProps"></div></article>
+        <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
+        <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
+        <article class="card s12"><header class="card-h"><h3>Test: bet against big jumps</h3><span class="fine">separate from your rules · paper</span></header><div class="tbl-wrap" id="fxJumps"></div></article>
+        <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
+        <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">live · last year in grey</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
+        <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
+        <div class="s12" id="fxRules"></div>
+      </div>`;
+    $('fxToggle').addEventListener('click', () => post('/api/fx/running', { running: !(st && st.running) }));
+    for (const b of root.querySelectorAll('[data-exp]')) {
+      b.addEventListener('click', () => {
+        exp = Number(b.dataset.exp);
+        try {
+          localStorage.setItem('cm:fxExp', String(exp));
+        } catch (e) {
+          /* storage unavailable */
+        }
+        render();
+      });
+    }
+    $('fxReset').addEventListener('click', () => ($('fxConfirm').hidden = false));
+    $('fxNo').addEventListener('click', () => ($('fxConfirm').hidden = true));
+    $('fxYes').addEventListener('click', () => {
+      $('fxConfirm').hidden = true;
+      post('/api/fx/reset');
+    });
   }
 
-  function onChange(e) {
-    const t = e.target;
-    const doc = (st.lift[day] = st.lift[day] || {});
-    const num = (v) => (v === '' ? null : Number(v));
-    if (t.dataset.single) {
-      doc.singles = doc.singles || {};
-      doc.singles[t.dataset.single] = { ...(doc.singles[t.dataset.single] || {}), [t.dataset.f]: num(t.value) };
-    } else if (t.dataset.free != null) {
-      const i = +t.dataset.free;
-      doc.free = doc.free || [];
-      if (!doc.free[i]) return;
-      doc.free[i] = { ...doc.free[i], [t.dataset.f]: t.type === 'number' ? num(t.value) : t.value };
-    } else if (t.dataset.nut) {
-      const d = (st.daily[day] = st.daily[day] || {});
-      d.nutrition = { ...(d.nutrition || {}), [t.dataset.nut]: t.checked };
-    } else if (t.id === 'lfBw') {
-      const d = (st.daily[day] = st.daily[day] || {});
-      d.bw = num(t.value);
-    } else if (t.id === 'lfNote') doc.note = t.value;
-    else if (t.id === 'lfDate' && t.value) day = t.value;
-    else if (t.id === 'lfGoal') P().goal = Number(t.value) || 1700;
-    else if (t.id === 'lfMeetDate' && t.value) P().liftDay = t.value;
-    else return;
-    save();
-    // Re-render after the field the person is typing in loses focus, so their cursor stays put.
-    if (t.type === 'date' || t.id === 'lfGoal') render();
-    else if (t.type === 'checkbox' || t.dataset.single || t.id === 'lfBw') renderSide();
-  }
-
-  CM.panels.lifting = {
-    eyebrow: 'Road to 1,700 · USPA Nationals',
-    sub: 'Your program from Jarvis: six Ramp blocks, a 7-week Peak and a Taper. Loads come from your maxes; top singles update the estimated total.',
+  CM.panels['fx-bot'] = {
+    eyebrow: 'Dashboard · paper calls & puts · OANDA prices',
+    sub: 'Calls and puts on the 7 major currency pairs whenever the market is open: 200 EMA trend, support and resistance and stochastic. Scored at 2, 5, 15, 30 and 60-minute expiries.',
     status: () => {
-      const s = getSession(todayET(), P());
-      return `${fmtNum(estimatedTotal(P(), st.lift, todayET()).total)} est · ${s.rest ? 'rest day' : s.label}`;
+      if (!SERVER) return 'needs server';
+      if (!st) return 'connecting';
+      if (!st.configured) return 'not connected';
+      const a = st.grid && st.grid.all[60];
+      return a && a.n ? `${rate(a)} wins at 60 min · ${a.n} signals` : st.clock && st.clock.open ? 'watching' : 'market closed';
     },
     summary: () => {
-      const est = estimatedTotal(P(), st.lift, todayET());
-      return `Estimated total ${fmtNum(est.total)} (squat ${est.squat}, bench ${est.bench}, deadlift ${est.deadlift}), goal ${fmtNum(CM.lifting.goal())}. ${CM.lifting.daysToMeet()} days to USPA Nationals. Today: ${CM.lifting.describeToday()}`;
+      if (!SERVER || !st) return 'The PO Bot runs on the Jarvis server.';
+      if (!st.configured) return 'The PO Bot is not connected yet. It needs an OANDA practice token and account ID.';
+      const parts = st.rules.expiries.map((e) => `${e} minutes ${rate(st.grid.all[e])} of ${st.grid.all[e].n}`);
+      return `PO Bot ${st.running ? 'is running' : 'is paused'}. Win rates by expiry: ${parts.join(', ')}. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%.${st.proposals && st.proposals.length ? ` ${st.proposals.length} proposal${st.proposals.length > 1 ? 's' : ''} waiting.` : ''}`;
     },
     mount(el) {
       root = el;
-      day = todayET();
-      el.innerHTML = `
-      <div class="grid">
-        <article class="card s8">
-          <header class="card-h"><h3 id="lfLabel"></h3><span class="fine num" id="lfMeet"></span></header>
-          <div class="row tight">
-            <button class="icon big-i" type="button" id="lfPrev" aria-label="Previous day">‹</button>
-            <label class="sr" for="lfDate">Session date</label><input type="date" id="lfDate" class="grow">
-            <button class="icon big-i" type="button" id="lfNext" aria-label="Next day">›</button>
-            <button class="btn" type="button" id="lfToday">Today</button>
-          </div>
-          <div class="day-h"><div id="lfDayTitle" class="stack"></div><span class="pill is-on" id="lfDone"></span></div>
-          <div id="lfSession"></div>
-          <div class="free">
-            <div id="lfFree"></div>
-            <button class="btn" type="button" id="lfFreeAdd"></button>
-            <label class="field">Note<textarea id="lfNote" rows="2" placeholder="How it felt, anything to remember"></textarea></label>
-          </div>
-        </article>
-        <div class="s4 stack">
-          <article class="card">
-            <header class="card-h"><h3>Estimated total</h3><span class="fine num" id="lfToGo"></span></header>
-            <p class="big num" id="lfTotal"></p>
-            <div class="bar goal" role="progressbar" aria-label="Progress to goal total"><i id="lfBar"></i></div>
-            <div class="tiles" id="lfTiles"></div>
-          </article>
-          <article class="card" id="lfMaxes" hidden></article>
-          <article class="card">
-            <header class="card-h"><h3>Bodyweight</h3><span class="fine num" id="lfBwAvg"></span></header>
-            <label class="sr" for="lfBw">Bodyweight in pounds</label>
-            <input type="number" id="lfBw" inputmode="decimal" step="0.1" placeholder="lb this morning">
-            <h3 class="mt" id="lfNutLabel"></h3>
-            <div class="macros" id="lfMacros"></div>
-            <p class="fine" id="lfNutNote"></p>
-            <ul class="cardlist" id="lfCards"></ul>
-            <div class="checks" id="lfChecks"></div>
-          </article>
-        </div>
-        <article class="card s8"><header class="card-h"><h3>Top singles · estimated max</h3>
-          <span class="legend">${LIFTS.map(([, n, c]) => `<i class="sw" style="--c:${c}"></i>${n}`).join(' ')}</span></header>
-          <canvas class="chart" id="lfChart" style="height:220px"></canvas></article>
-        <article class="card s4"><header class="card-h"><h3>Settings</h3></header>
-          <div class="row tight">
-            <label class="field">Goal total<input type="number" id="lfGoal" inputmode="decimal"></label>
-            <label class="field">Nationals lifting day<input type="date" id="lfMeetDate"></label>
-          </div>
-          <p class="fine" id="lfAttempts" hidden>Attempts: opener about 90–93% (a fast triple), second 96–98%, third 100–103% of your best training single.</p>
-        </article>
-      </div>`;
-      el.addEventListener('click', onClick);
-      el.addEventListener('change', onChange);
+      el.innerHTML = `<div class="src-row"><span class="pill" id="fxSrc"></span><span class="fine" id="fxSrcNote"></span></div><div id="fxBody"></div>`;
       render();
+      if (SERVER) pull();
     },
     unmount() {
-      if (root) {
-        root.removeEventListener('click', onClick);
-        root.removeEventListener('change', onChange);
-      }
       root = null;
     },
     resize: render,
@@ -4005,18 +2840,6 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
   const esc = CM.esc;
   const $ = (id) => root.querySelector('#' + id);
 
-  function liftingHooks() {
-    const L = CM.lifting;
-    if (!L) return [];
-    const est = L.estimate();
-    const days = L.daysToMeet();
-    const s = L.session();
-    return [
-      `${days} days to USPA Nationals. Here's day 1 of the plan.`,
-      `${est.squat}/${est.bench}/${est.deadlift}. Road to ${L.goal().toLocaleString('en-US')} starts now.`,
-      s.rest ? 'Rest day on the road to 1,700. This is what recovery actually looks like.' : `Today: ${s.title.toLowerCase()}. Come lift with me.`,
-    ];
-  }
   const TEMPLATES = [
     (t) => `Nobody talks about this part of ${t}.`,
     (t) => `I've been powerlifting for years. Here's what I wish I knew about ${t}.`,
@@ -4099,7 +2922,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
 
     $('ttHooks').innerHTML = hooks.length
       ? hooks.map((x, i) => `<li><span>${esc(x)}</span><button class="btn small" type="button" data-hook="${i}">Add to ideas</button></li>`).join('')
-      : '<li class="empty">Pick a topic, or leave it blank for hooks from today’s training.</li>';
+      : '<li class="empty">Pick a topic, like bench lockout.</li>';
   }
 
   function onClick(e) {
@@ -4136,7 +2959,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       $('ttNew').focus();
     } else if (e.target.id === 'ttHookForm') {
       const t = $('ttTopic').value.trim();
-      const pool = t ? TEMPLATES.map((fn) => fn(t)) : liftingHooks();
+      const pool = TEMPLATES.map((fn) => fn(t || 'powerlifting'));
       hooks = pool.sort(() => Math.random() - 0.5).slice(0, 5);
       render();
     }
@@ -4181,7 +3004,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
         <article class="card s12"><header class="card-h"><h3>Hook writer</h3></header>
           <form class="row" id="ttHookForm">
             <label class="sr" for="ttTopic">Topic</label>
-            <input id="ttTopic" class="grow" placeholder="Topic, like bench lockout (leave blank for today’s training)" maxlength="80" autocomplete="off">
+            <input id="ttTopic" class="grow" placeholder="Topic, like bench lockout" maxlength="80" autocomplete="off">
             <button class="btn primary" type="submit">Write hooks</button>
           </form>
           <ul class="hooks" id="ttHooks"></ul></article>
@@ -4298,10 +3121,9 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       push('jarvis', text);
       return { text, open };
     };
-    const L = CM.lifting;
 
     if (/^(help|\?|commands|what can you do)/.test(l)) {
-      return say('Ask me for a status report, today\'s workout, your TikTok numbers, or the BTC price. You can log a lift, like "log squat 520 at RPE 8", or your bodyweight. Say "open" and a name to go there.');
+      return say('Ask me for a status report, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
     }
     if (l === 'clear') {
       history.length = 0;
@@ -4312,38 +3134,13 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
       setTimeout(() => CM.app.close(), 400);
       return say(`Back to the world, ${owner()}.`);
     }
-    // Logging a top single: "log squat 520 at 8", "I hit 340 on bench rpe 9"
-    const lift = /\bsquat/.test(l) ? 'squat' : /\bbench/.test(l) ? 'bench' : /\bdead ?lift|\bdl\b/.test(l) ? 'deadlift' : null;
-    if (L && lift && /\b(log|hit|did|got|pulled|made|top single)\b/.test(l)) {
-      const nums = (l.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-      const rpeM = l.match(/(?:rpe|at)\s*(\d+(?:\.\d+)?)/);
-      const rpe = rpeM && +rpeM[1] <= 10 ? +rpeM[1] : null;
-      const weight = nums.find((n) => n >= 45);
-      if (weight) return say(L.logSingle(lift, weight, rpe), null);
-    }
-    const bw = l.match(/(?:body ?weight|weighed(?: in)?|weigh(?:-| )?in|\bbw\b)\D{0,12}(\d{2,3}(?:\.\d+)?)/);
-    if (L && bw) return say(L.logBodyweight(+bw[1]));
-    if (L && /\b(today|workout|training|session|what am i (lifting|doing))\b/.test(l) && !/tiktok|post|film/.test(l)) {
-      return say(L.describeToday());
-    }
-    if (L && /\b(total|1,?700|estimate|maxes)\b/.test(l)) {
-      const e = L.estimate();
-      return say(`Your estimated total is ${e.total.toLocaleString('en-US')}: squat ${e.squat}, bench ${e.bench}, deadlift ${e.deadlift}. That leaves ${Math.max(0, L.goal() - e.total)} pounds to ${L.goal().toLocaleString('en-US')}.`);
-    }
-    if (L && /\b(nationals|meet|how long until|days (left|until|to))\b/.test(l)) {
-      return say(`${L.daysToMeet()} days until USPA Nationals, ${owner()}.`);
-    }
     if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
       return say(CM.tiktok.describe());
     }
-    if (/\b(btc|bitcoin)\b/.test(l) && !/^open/.test(l) && CM.panels['btc-15m']) return say(CM.panels['btc-15m'].summary());
     if (/\b(copy|copying|wallets?)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
     if (/\b(price action|chart bot|swing trades?|day trades?)\b/.test(l) && !/^open/.test(l) && CM.panels['pa-bot']) return say(CM.panels['pa-bot'].summary());
-    if (/\b(options?|spreads?|alpaca)\b/.test(l) && !/^open/.test(l) && CM.panels['options-bot']) return say(CM.panels['options-bot'].summary());
     if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
-      const parts = [CM.panels['trading-bots'].summary()];
-      if (/\bbots\b|trading/.test(l) && CM.panels['options-bot']) parts.push(CM.panels['options-bot'].summary());
-      return say(parts.join(' '));
+      return say(CM.panels['trading-bots'].summary());
     }
     if (/\b(time|date|what day)\b/.test(l) && l.length < 30) {
       const d = new Date();
@@ -4351,9 +3148,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
     }
     if (/\b(status|report|everything|how are we|summary|brief me|briefing)\b/.test(l)) {
       const parts = [CM.app.greeting()];
-      if (L) parts.push(L.describeToday());
       if (CM.tiktok) parts.push(CM.tiktok.describe());
-      if (CM.btc && CM.btc.price) parts.push(`Bitcoin is at ${f.usd0(CM.btc.price)}.`);
       return say(parts.join(' '));
     }
     const open = l.match(/^(?:jarvis,?\s*)?(open|show|go to|launch|take me to)\s+(.+)/);
@@ -4413,7 +3208,7 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
         <article class="card s12 console">
           <ol class="msgs" id="jvLog" aria-live="polite"></ol>
           <div class="chips" role="group" aria-label="Suggestions">
-            ${['status', "what's today's workout", 'how many followers', 'days to nationals', 'btc', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+            ${['status', 'how many followers', 'copy bot', 'price action', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
           </div>
           <form class="row" id="jvForm">
             ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}
@@ -4474,13 +3269,11 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
   CM.config = { owner: 'sir' };
   CM.projects = [
     { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
-    { id: 'lifting', name: 'Lifting', pos: [-3.5, -28], color: '#ffc24a', aliases: ['training', 'program', 'road to 1700', 'powerlifting', 'gym'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
-    { id: 'options-bot', name: 'Options Bot', pos: [19.5, -27], color: '#b48cff', aliases: ['options', 'spreads', 'alpaca', 'stocks'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },
-    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
+    { id: 'fx-bot', name: 'PO Bot', pos: [-25, -38], color: '#7ee787', aliases: ['po bot', 'po', 'pocket option', 'calls and puts', 'forex', 'fx', 'forex bot', 'currency', 'currencies', 'oanda', 'eur/usd', 'london breakout'] },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -4501,16 +3294,11 @@ PA_ALPACA_API_SECRET_KEY=new-paper-secret</pre></li>
     return `Good evening, ${o}. Still building, I see.`;
   }
 
-  /* The spoken welcome: greeting plus today's training. Needs a click or key press first (browser rule). */
+  /* The spoken welcome. Needs a click or key press first (browser rule). */
   function speakWelcome() {
     if (spokeGreeting) return;
     spokeGreeting = true;
-    const L = CM.lifting;
-    let line = greeting();
-    if (L) {
-      const s = L.session();
-      line += s.rest ? ` Rest day today. ${L.daysToMeet()} days to Nationals.` : ` Today is ${s.label.replace(' · ', ', ')}: ${s.title}. ${L.daysToMeet()} days to Nationals.`;
-    }
+    const line = greeting();
     CM.voice.speak(line);
     caption(line);
   }

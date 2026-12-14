@@ -94,10 +94,9 @@
       push('jarvis', text);
       return { text, open };
     };
-    const L = CM.lifting;
 
     if (/^(help|\?|commands|what can you do)/.test(l)) {
-      return say('Ask me for a status report, today\'s workout, your TikTok numbers, or the BTC price. You can log a lift, like "log squat 520 at RPE 8", or your bodyweight. Say "open" and a name to go there.');
+      return say('Ask me for a status report, your TikTok numbers, or how a bot is doing. Say "open" and a name to go there.');
     }
     if (l === 'clear') {
       history.length = 0;
@@ -108,38 +107,13 @@
       setTimeout(() => CM.app.close(), 400);
       return say(`Back to the world, ${owner()}.`);
     }
-    // Logging a top single: "log squat 520 at 8", "I hit 340 on bench rpe 9"
-    const lift = /\bsquat/.test(l) ? 'squat' : /\bbench/.test(l) ? 'bench' : /\bdead ?lift|\bdl\b/.test(l) ? 'deadlift' : null;
-    if (L && lift && /\b(log|hit|did|got|pulled|made|top single)\b/.test(l)) {
-      const nums = (l.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-      const rpeM = l.match(/(?:rpe|at)\s*(\d+(?:\.\d+)?)/);
-      const rpe = rpeM && +rpeM[1] <= 10 ? +rpeM[1] : null;
-      const weight = nums.find((n) => n >= 45);
-      if (weight) return say(L.logSingle(lift, weight, rpe), null);
-    }
-    const bw = l.match(/(?:body ?weight|weighed(?: in)?|weigh(?:-| )?in|\bbw\b)\D{0,12}(\d{2,3}(?:\.\d+)?)/);
-    if (L && bw) return say(L.logBodyweight(+bw[1]));
-    if (L && /\b(today|workout|training|session|what am i (lifting|doing))\b/.test(l) && !/tiktok|post|film/.test(l)) {
-      return say(L.describeToday());
-    }
-    if (L && /\b(total|1,?700|estimate|maxes)\b/.test(l)) {
-      const e = L.estimate();
-      return say(`Your estimated total is ${e.total.toLocaleString('en-US')}: squat ${e.squat}, bench ${e.bench}, deadlift ${e.deadlift}. That leaves ${Math.max(0, L.goal() - e.total)} pounds to ${L.goal().toLocaleString('en-US')}.`);
-    }
-    if (L && /\b(nationals|meet|how long until|days (left|until|to))\b/.test(l)) {
-      return say(`${L.daysToMeet()} days until USPA Nationals, ${owner()}.`);
-    }
     if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
       return say(CM.tiktok.describe());
     }
-    if (/\b(btc|bitcoin)\b/.test(l) && !/^open/.test(l) && CM.panels['btc-15m']) return say(CM.panels['btc-15m'].summary());
     if (/\b(copy|copying|wallets?)\b/.test(l) && !/^open/.test(l) && CM.panels['copy-bot']) return say(CM.panels['copy-bot'].summary());
     if (/\b(price action|chart bot|swing trades?|day trades?)\b/.test(l) && !/^open/.test(l) && CM.panels['pa-bot']) return say(CM.panels['pa-bot'].summary());
-    if (/\b(options?|spreads?|alpaca)\b/.test(l) && !/^open/.test(l) && CM.panels['options-bot']) return say(CM.panels['options-bot'].summary());
     if (/\b(trading|bots?|paper|coins?|crypto)\b/.test(l) && !/^open/.test(l) && CM.panels['trading-bots']) {
-      const parts = [CM.panels['trading-bots'].summary()];
-      if (/\bbots\b|trading/.test(l) && CM.panels['options-bot']) parts.push(CM.panels['options-bot'].summary());
-      return say(parts.join(' '));
+      return say(CM.panels['trading-bots'].summary());
     }
     if (/\b(time|date|what day)\b/.test(l) && l.length < 30) {
       const d = new Date();
@@ -147,9 +121,7 @@
     }
     if (/\b(status|report|everything|how are we|summary|brief me|briefing)\b/.test(l)) {
       const parts = [CM.app.greeting()];
-      if (L) parts.push(L.describeToday());
       if (CM.tiktok) parts.push(CM.tiktok.describe());
-      if (CM.btc && CM.btc.price) parts.push(`Bitcoin is at ${f.usd0(CM.btc.price)}.`);
       return say(parts.join(' '));
     }
     const open = l.match(/^(?:jarvis,?\s*)?(open|show|go to|launch|take me to)\s+(.+)/);
@@ -209,7 +181,7 @@
         <article class="card s12 console">
           <ol class="msgs" id="jvLog" aria-live="polite"></ol>
           <div class="chips" role="group" aria-label="Suggestions">
-            ${['status', "what's today's workout", 'how many followers', 'days to nationals', 'btc', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
+            ${['status', 'how many followers', 'copy bot', 'price action', 'help'].map((s) => `<button type="button" class="chip-btn" data-say="${s}">${s}</button>`).join('')}
           </div>
           <form class="row" id="jvForm">
             ${CM.voice.canListen ? '<button class="mic" type="button" id="jvMic" aria-label="Talk to Jarvis">🎙</button>' : ''}

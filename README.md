@@ -4,14 +4,11 @@ A personal command center. It opens with a particle vortex that collapses into a
 
 | Figure | What it does |
 | --- | --- |
-| **Jarvis** | Talk or type. Jarvis answers out loud. It knows today's workout, logs lifts ("log bench 300 at RPE 7") and bodyweight ("bodyweight 181.4"), and reads you your TikTok numbers, the BTC price, the trading bot and the days to Nationals. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
-| **Lifting** | Road to 1,700, carried over from the original Jarvis app: six 4-week Ramp blocks, a 7-week Peak and a Taper into USPA Nationals (Jul 7, 2027). It has every session with loads and plates from your maxes (585/345/575), set check-offs, top singles with RPE that feed the estimated total, new maxes at the end of each block, extra exercises, notes, bodyweight with a 7-day average, and nutrition targets that change for training days, the trim, carb-up, weigh-in and meet day. |
-| **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks from today's training. |
+| **Jarvis** | Talk or type. Jarvis answers out loud. It reads you your TikTok numbers and how the bots are doing, and opens any system by name. Anything else goes to Claude when the server has an Anthropic key, or when the page is opened on claude.ai. |
+| **TikTok** | @timajlester: followers, likes, following and videos, a follower history, and your top videos with engagement. Below that is a content pipeline (Ideas → Filming → Edited → Posted) seeded from your training idea bank, and a hook writer that drafts hooks for a topic. |
 | **Coin Bot** | A $250 paper trader on **real Solana prices** (with the server running). It finds new coins on DexScreener (new profiles, latest and top boosts) and GeckoTerminal (new and trending Solana pools), checks each with RugCheck, and buys with paper money when a coin passes every rule. Fees and slippage come from each coin's real liquidity. It re-checks every coin it skipped an hour later, to show how accurate the filters are. A live-trading gate has to pass before real money. No real orders are ever sent. |
 | **Copy Bot** | Paper copy-trading of Solana wallets under the owner's written rules (`server/copybot.mjs`). It finds wallets that bought early in tokens that later pumped, and scores each one only by what a **copier** would have made: its last 50 buys replayed 10 seconds late with our size, exits and fees, per token tier. It copies a buy only when every entry check passes, manages tiered stops, half-at-target and trailing exits itself, reviews every loss, and runs a weekly review that may tighten (never loosen) its own entry rules with out-of-sample evidence. Owner limits: $1,000 paper, 1% risk per trade (SMALL 0.5%), 5 open, 20% max in SMALL, 3% daily loss. |
-| **Options Bot** | Put credit spreads on SPY and QQQ on an **Alpaca paper account**: orders fill against real option quotes with paper money. It sells the ~0.25-delta put 30–45 days out (was 0.20 until Dec 7, when calm markets kept the credit under 20% of the width) and buys the put $5 below, takes profit at 50% of the credit, stops at 2× the credit, and closes at 21 days left. It compares its real win rate with the odds the market priced in at entry. It refuses to run against a live account. |
 | **Price Action Bot** | Calls and puts on SPY, QQQ, AAPL, NVDA, TSLA, MSFT, AMZN, META, GOOGL, AMD, NFLX and JPM from chart structure: trend, breaks of structure, and supply and demand zones. Two strategies run side by side and are scored separately: **Swing** (daily trend, 4-hour zones, 1-hour entries, options 2–4 weeks out, up to 5 days) and **Day** (1-hour trend, 15-minute zones, 5-minute entries, out by 3:30). Runs on its own Alpaca paper account. |
-| **BTC 15m Recorder** | Kalshi's 15-minute "BTC price up?" rounds (series KXBTC15M), recorded around the clock on the server. Every 2 seconds it reads BTC (median of Coinbase, Kraken and Bitstamp) and Kalshi's real Yes/No prices. A model turns distance-to-target and recent volatility into odds, adjusted for the 60-second settlement average. Each round, with 10 minutes left, it records its odds next to Kalshi's and scores both on the result (Brier score), so you can see whether it knows anything the market doesn't. With $250 of paper money it buys Yes or No only when its odds beat Kalshi's ask by 4¢+ after Kalshi's fee (0.07 × contracts × price × (1 − price)), once per round, never on contracts under 10¢ or over 90¢, and only after 20 minutes of prices. It settles on Kalshi's real result. Nothing is ever sent to Kalshi. **Paper trading is off since Dec 7:** it lost the $250 on its first afternoon, and over 587 rounds Kalshi's odds beat the model's (Brier 0.191 vs 0.194). Recording and scoring continue (`BTC15_TRADE=1` turns trading back on). |
 
 ## Run it (recommended: with the server)
 
@@ -28,7 +25,7 @@ npm start                 # open http://localhost:3000
 
 The server is what makes the data real and shared:
 
-- **Your data is saved on your computer** in `data/store.json`: lifting logs, bodyweight, ideas and settings. Every device that opens Jarvis through the server sees the same record. `data/` is git-ignored, so it never gets pushed.
+- **Your data is saved on your computer** in `data/store.json`: ideas and settings. Every device that opens Jarvis through the server sees the same record. `data/` is git-ignored, so it never gets pushed.
 - **Live TikTok stats** come from your public profile every 15 minutes, and a follower history point is recorded each day.
 - **The trading bot runs on real prices** around the clock while the server is up, and its record is saved in `data/trader.json`. Without the server, the dashboard runs a clearly labelled simulation instead.
 - **Claude answers** open questions to Jarvis once `ANTHROPIC_API_KEY` is in `.env`. It uses `claude-opus-5-5` at low effort so replies are quick enough to speak. Change it with `JARVIS_MODEL`.
@@ -138,7 +135,7 @@ What it can't verify, and how it handles that:
 
 ## Price action bot
 
-Its own Alpaca **paper** account, separate from the options bot. Make a second paper account in Alpaca with $25,000 (so the pattern-day-trader limit doesn't apply), generate its keys, and set `PA_ALPACA_API_KEY_ID` and `PA_ALPACA_API_SECRET_KEY`.
+Its own Alpaca **paper** account. Make a second paper account in Alpaca with $25,000 (so the pattern-day-trader limit doesn't apply), generate its keys, and set `PA_ALPACA_API_KEY_ID` and `PA_ALPACA_API_SECRET_KEY`.
 
 The rules, chosen by the owner on Dec 1, 2026:
 - **Trend:** the last two swing highs and lows both rising (calls) or both falling (puts).
@@ -183,18 +180,9 @@ Combinations (owner, Dec 11; `scripts/fx-jump-combos.mjs`, reads the saved histo
 
 The earlier stop/target bot (trend pullback, London breakout; `server/fxbot.mjs`, `scripts/fx-backtest.mjs`) lost money in its backtest and is not started.
 
-## Options bot setup
+## Removed systems
 
-1. Make a free account at [alpaca.markets](https://alpaca.markets) and switch to the **Paper** account.
-2. Make sure the paper account has options trading at **level 3** (needed for spreads), and set the paper balance you want to test with (for example $5,000).
-3. Generate **paper** API keys and add them to `.env`:
-   ```
-   ALPACA_API_KEY_ID=...
-   ALPACA_API_SECRET_KEY=...
-   ```
-4. Restart Jarvis. The bot checks every minute and only opens spreads between 10:00 and 3:30 ET on market days.
-
-It uses Alpaca's free option data (`indicative`, where option quotes are adjusted and trades delayed; they look wider than the real market, so each leg's bid/ask may be up to $0.50, set with `OPTIONS_MAX_LEG_SPREAD`) unless you set `ALPACA_OPTIONS_FEED=opra` with a paid data plan. The fills come from Alpaca's paper engine either way. Every rule can be changed in `.env` (see `.env.example`). Each spread lasts days to weeks, so the 30-trade gate takes a few months; shorten `OPTIONS_DTE_MIN`/`OPTIONS_DTE_MAX` if you want faster feedback.
+On Dec 14, 2026 the owner removed the Options Bot, the Lifting planet and the BTC 15m Recorder. Their code is in git history (before this change), and their saved records stay on the server's data disk untouched (`options.json`, `btc15.json`, and the `lifting` entry in `store.json`), so any of them can come back. Open paper spreads, if any, stay in the Alpaca paper account.
 
 ## Voice
 
@@ -220,7 +208,7 @@ CM.panels['my-system'] = {
 };
 ```
 
-Then add its `<script>` tag to `index.html`. Deep-link any dashboard with a hash, for example `#lifting`.
+Then add its `<script>` tag to `index.html`. Deep-link any dashboard with a hash, for example `#fx-bot`.
 
 ## Layout
 
@@ -233,7 +221,6 @@ js/scene.js         Three.js intro, particle world, figures, camera
 js/app.js           systems list, greeting, talk button, routing
 js/panels/*.js      one file per dashboard
 server/trader.mjs   coin bot (DexScreener + RugCheck, paper money)
-server/options.mjs  options bot (Alpaca paper account)
 server/copybot.mjs  copy bot (wallet replay test, copier, learning)
 server/pabot.mjs    price action bot (chart structure, Alpaca paper)
 server/server.mjs   data, live TikTok, Claude

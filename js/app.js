@@ -7,14 +7,11 @@
   CM.config = { owner: 'sir' };
   CM.projects = [
     { id: 'jarvis', name: 'Jarvis', pos: [-10, -22], color: '#9fc4ff', aliases: ['assistant'] },
-    { id: 'lifting', name: 'Lifting', pos: [-3.5, -28], color: '#ffc24a', aliases: ['training', 'program', 'road to 1700', 'powerlifting', 'gym'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
-    { id: 'options-bot', name: 'Options Bot', pos: [19.5, -27], color: '#b48cff', aliases: ['options', 'spreads', 'alpaca', 'stocks'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },
     { id: 'fx-bot', name: 'PO Bot', pos: [-25, -38], color: '#7ee787', aliases: ['po bot', 'po', 'pocket option', 'calls and puts', 'forex', 'fx', 'forex bot', 'currency', 'currencies', 'oanda', 'eur/usd', 'london breakout'] },
-    { id: 'btc-15m', name: 'BTC 15m Recorder', pos: [13, -31], color: '#5fe0c8', aliases: ['btc', 'bitcoin', 'kalshi', 'recorder'] },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -35,16 +32,11 @@
     return `Good evening, ${o}. Still building, I see.`;
   }
 
-  /* The spoken welcome: greeting plus today's training. Needs a click or key press first (browser rule). */
+  /* The spoken welcome. Needs a click or key press first (browser rule). */
   function speakWelcome() {
     if (spokeGreeting) return;
     spokeGreeting = true;
-    const L = CM.lifting;
-    let line = greeting();
-    if (L) {
-      const s = L.session();
-      line += s.rest ? ` Rest day today. ${L.daysToMeet()} days to Nationals.` : ` Today is ${s.label.replace(' · ', ', ')}: ${s.title}. ${L.daysToMeet()} days to Nationals.`;
-    }
+    const line = greeting();
     CM.voice.speak(line);
     caption(line);
   }

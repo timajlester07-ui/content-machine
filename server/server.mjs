@@ -1,5 +1,5 @@
 // Jarvis server: serves the app and gives it what a browser page can't do on its own.
-//   - Saves your data (lifting logs, ideas, settings) in data/store.json so every device shares it.
+//   - Saves your data (ideas, settings) in data/store.json so every device shares it.
 //   - Pulls live TikTok stats from your public profile, and per-video stats from TikTok's
 //     official API once you connect it.
 //   - Answers open questions to Jarvis with Claude, using your Anthropic API key.
@@ -14,11 +14,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTrader } from './trader.mjs';
-import { createOptionsBot } from './options.mjs';
 import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
-import { createBtc15 } from './btc15.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -65,10 +63,6 @@ let store = await readJSON('store.json', {});
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
 
-// ---- Options bot on an Alpaca paper account (only when keys are in .env) ----
-const optionsBot = createOptionsBot({ readJSON, writeJSON });
-await optionsBot.start();
-
 // ---- Copy bot: paper copy-trading of Solana wallets under the owner's rules ----
 const copyBot = createCopyBot({ readJSON, writeJSON });
 await copyBot.start();
@@ -81,10 +75,6 @@ await paBot.start();
 // (The stop/target trend and London bot in fxbot.mjs lost money in its backtest and is not started.)
 const fxBot = createFxCalls({ readJSON, writeJSON });
 await fxBot.start();
-
-// ---- BTC 15-minute recorder: Kalshi's real prices, paper trades, accuracy vs the market ----
-const btc15 = createBtc15({ readJSON, writeJSON });
-await btc15.start();
 
 // ---- Claude (optional) ----
 let claude = null;
@@ -276,7 +266,7 @@ function authed(req) {
 
 async function serveIndex(res) {
   const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, options: true, copy: true, pa: true, fx: true, btc15: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -323,7 +313,6 @@ const server = http.createServer(async (req, res) => {
       else return send(res, 404, { error: 'unknown' });
       return send(res, 200, copyBot.state());
     }
-    if (p === '/api/btc15') return send(res, 200, btc15.state());
     if (p === '/api/pa') return send(res, 200, paBot.state());
     if (p === '/api/pa/running' && req.method === 'POST') {
       paBot.setRunning(JSON.parse(await readBody(req)).running);
@@ -341,15 +330,6 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/fx/reset' && req.method === 'POST') {
       fxBot.reset();
       return send(res, 200, fxBot.state());
-    }
-    if (p === '/api/options') return send(res, 200, optionsBot.state());
-    if (p === '/api/options/running' && req.method === 'POST') {
-      optionsBot.setRunning(JSON.parse(await readBody(req)).running);
-      return send(res, 200, optionsBot.state());
-    }
-    if (p === '/api/options/reset' && req.method === 'POST') {
-      optionsBot.reset();
-      return send(res, 200, optionsBot.state());
     }
 
     // Moving to a new computer: replace the saved records with the old computer's, then restart
@@ -438,8 +418,6 @@ server.listen(PORT, HOST, () => {
   console.log(`  TikTok: live public stats for @${HANDLE}${TIKTOK_KEY ? ', official API configured' : ''}`);
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
-  const o = optionsBot.state();
   console.log(`  PO Bot: ${fxBot.state().configured ? 'paper calls and puts whenever the currency market is open, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
-  console.log(`  Options bot: ${o.configured ? 'put credit spreads on your Alpaca paper account' : o.error || 'off (add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env)'}`);
 });

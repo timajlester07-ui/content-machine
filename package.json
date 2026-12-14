@@ -2,7 +2,7 @@
   "name": "jarvis",
   "version": "1.0.0",
   "private": true,
-  "description": "Jarvis: a personal command center with lifting, TikTok, trading and BTC dashboards in a particle world.",
+  "description": "Jarvis: a personal command center with TikTok and paper trading dashboards in a particle world.",
   "type": "module",
   "scripts": {
     "start": "node server/server.mjs",
