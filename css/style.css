@@ -389,6 +389,11 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .w-prog { height: 8px; border-radius: 4px; background: rgba(236, 232, 223, 0.08); overflow: hidden; margin: 8px 0 0; }
 .w-prog i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); border-radius: 4px; }
 .w-goal { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.w-mail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; }
+.w-mail > div:first-child { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.w-mail b { font-weight: 500; overflow-wrap: anywhere; }
+.w-mail small { font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
+.w-mail small.w-src { color: var(--faint); }
 .pr-post { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
 .pr-top { display: flex; align-items: center; gap: 10px; }
 .pr-top > label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; cursor: pointer; }

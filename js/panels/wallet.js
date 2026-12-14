@@ -40,6 +40,31 @@
     if (root) render();
   };
 
+  // What the daily email check found (see /api/inbox in server.mjs). The server owns this list;
+  // the page only reads it and marks items handled, so it is never saved under a store key.
+  let inbox = (CM.server && CM.server.inbox) || { items: [], lastRun: null };
+  const refreshInbox = () =>
+    CM.server &&
+    fetch('/api/inbox')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.items)) inbox = { items: d.items, lastRun: d.lastRun };
+        if (root) render();
+      })
+      .catch(() => {});
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /** The bill an email item is about: by id, else by name (either name containing the other). */
+  function matchBill(it) {
+    const byId = it.billId && st.bills.find((b) => b.id === it.billId);
+    if (byId) return byId;
+    const n = norm(it.name);
+    if (n.length < 3) return null;
+    return st.bills.find((b) => {
+      const m = norm(b.name);
+      return m.length >= 3 && (m.includes(n) || n.includes(m));
+    }) || null;
+  }
+
   const monthOf = (k) => String(k).slice(0, 7);
   const thisMonth = () => monthOf(D.today());
   const guess = (desc, amount) => (amount > 0 ? 'Income' : (GUESS.find(([, re]) => re.test(desc)) || ['Other'])[0]);
@@ -96,12 +121,17 @@
       st.tx.push(t);
       return t;
     },
+    inbox: () => inbox.items.slice(),
+    inboxRun: () => inbox.lastRun,
     status() {
-      if (st.budget == null && !st.tx.length && !st.bills.length) return 'Set a budget';
+      const n = inbox.items.length;
+      const mail = n ? `${n} from email to review` : '';
+      if (st.budget == null && !st.tx.length && !st.bills.length) return mail || 'Set a budget';
       const left = W.left();
       const due = W.billsDue(3);
       const parts = [left == null ? `${f.usd0(W.spent())} spent this month` : left >= 0 ? `${f.usd0(left)} left this month` : `${f.usd0(-left)} over budget`];
       if (due.length) parts.push(`${due.length} bill${due.length > 1 ? 's' : ''} due soon`);
+      if (mail) parts.push(mail);
       return parts.join(' · ');
     },
   });
@@ -195,10 +225,65 @@
     return out;
   }
 
+  /* ---------- from your email ---------- */
+  /** The one-tap action for an email item, or null when it is information only. */
+  function mailAction(it) {
+    const b = ['cancel', 'paid', 'change'].includes(it.kind) ? matchBill(it) : null;
+    if (it.kind === 'bill' || it.kind === 'sub') {
+      const have = matchBill(it);
+      if (have && Math.abs(have.amount - it.amount) < 0.005) return null; // already on the list
+      return { label: have ? `Update ${have.name} to ${f.usd(it.amount)}` : `Add ${it.kind === 'sub' ? 'subscription' : 'bill'}` };
+    }
+    if (it.kind === 'cancel') return b ? { label: `Remove ${b.name}` } : null;
+    if (it.kind === 'paid') return b ? { label: `Mark ${b.name} paid${it.month && it.month !== thisMonth() ? ` for ${it.month}` : ''}` } : null;
+    if (it.kind === 'change') return b ? { label: `Update ${b.name} to ${f.usd(it.amount)}` } : null;
+    if (it.kind === 'todo') return CM.planner ? { label: 'Add to Planner' } : null;
+    return null;
+  }
+  function applyMail(it) {
+    if (it.kind === 'bill' || it.kind === 'sub') {
+      const have = matchBill(it);
+      if (have) have.amount = it.amount;
+      else st.bills.push({ id: CM.uid(), name: it.name, amount: it.amount, day: it.day || 1, kind: it.kind, paid: {} });
+    } else if (it.kind === 'todo') {
+      CM.planner.addTodo(it.title, it.date || '');
+    } else {
+      const b = matchBill(it);
+      if (!b) return;
+      if (it.kind === 'cancel') st.bills = st.bills.filter((x) => x.id !== b.id);
+      if (it.kind === 'change') b.amount = it.amount;
+      if (it.kind === 'paid') (b.paid = b.paid || {})[it.month || thisMonth()] = true;
+    }
+    save();
+  }
+  function resolveMail(id, status) {
+    inbox.items = inbox.items.filter((i) => i.id !== id);
+    if (CM.server) fetch('/api/inbox/resolve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status }) }).catch(() => {});
+    if (root) render();
+  }
+  const KIND_LABEL = { bill: 'New bill', sub: 'New subscription', cancel: 'Canceled', paid: 'Payment', change: 'Price change', todo: 'Due date', note: 'Note' };
+  function mailHTML() {
+    const run = inbox.lastRun;
+    const when = run ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.added ? `, ${run.added} new` : ', nothing new'}` : '';
+    const rows = inbox.items
+      .map((it) => {
+        const a = mailAction(it);
+        const facts = [KIND_LABEL[it.kind], it.amount ? f.usd(it.amount) + (it.kind === 'bill' || it.kind === 'sub' ? ' a month' : '') : '', it.day ? `day ${it.day}` : '', it.date ? D.label(it.date) : ''].filter(Boolean).join(' · ');
+        const src = it.email ? [it.email.from, it.email.subject && `“${it.email.subject}”`, it.email.date && D.label(it.email.date)].filter(Boolean).join(' · ') : '';
+        return `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc(facts)}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${a ? `<button class="btn small" type="button" data-mail-do="${it.id}">${esc(a.label)}</button>` : ''}<button class="btn small" type="button" data-mail-skip="${it.id}">${a ? 'Dismiss' : 'Got it'}</button></div></li>`;
+      })
+      .join('');
+    return { when, rows };
+  }
+
   /* ---------- page ---------- */
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
+    const mail = mailHTML();
+    $('wMailCard').hidden = !inbox.items.length && !inbox.lastRun;
+    $('wMailWhen').textContent = mail.when;
+    $('wMail').innerHTML = mail.rows || '<li class="empty">Nothing new from your email.</li>';
     const left = W.left();
     $('wBig').textContent = left == null ? f.usd0(W.spent()) : f.usd0(Math.abs(left));
     $('wBigL').textContent = left == null ? 'spent this month' : left >= 0 ? 'left this month' : 'over budget this month';
@@ -237,6 +322,13 @@
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mailDo || b.dataset.mailSkip) {
+      const id = b.dataset.mailDo || b.dataset.mailSkip;
+      const it = inbox.items.find((x) => x.id === id);
+      if (!it) return;
+      if (b.dataset.mailDo) applyMail(it);
+      return resolveMail(id, b.dataset.mailDo ? 'done' : 'dismissed');
+    }
     if (b.dataset.delBill) {
       st.bills = st.bills.filter((x) => x.id !== b.dataset.delBill);
       return changed();
@@ -328,12 +420,17 @@
     status: () => W.status(),
     summary: () => {
       const due = W.billsDue(7);
-      return `Wallet: ${W.status()}.${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
+      const mail = inbox.items.slice(0, 5).map((i) => i.title);
+      return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for review: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
       root = el;
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="wMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine" id="wMailWhen"></span></header>
+          <p class="fine">A daily check reads your email (read-only) for bills, subscriptions, cancellations and due dates. Nothing changes here until you tap.</p>
+          <ul class="sc-list" id="wMail"></ul>
+        </article>
         <article class="card s5"><header class="card-h"><h3>This month</h3><span class="fine" id="wMonth"></span></header>
           <p class="big num" id="wBig"></p><p class="fine" id="wBigL"></p>
           <label class="field mt" style="max-width:220px">Monthly spending budget<input id="wBudget" type="number" min="0" step="10" placeholder="e.g. 800"></label>
@@ -383,6 +480,7 @@
       el.addEventListener('submit', onSubmit);
       lastImport = '';
       render();
+      refreshInbox();
     },
     unmount() {
       if (root) {

@@ -191,6 +191,7 @@
       const bills = W.billsDue(7);
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Spent</dt><dd>${f.usd0(W.spent())} this month</dd>${left != null ? `<dt>${left >= 0 ? 'Left' : 'Over'}</dt><dd>${f.usd0(Math.abs(left))} of a ${f.usd0(W.budget())} budget</dd>` : ''}<dt>Bills</dt><dd>${f.usd0(W.billsMonthly())} a month</dd>${g ? `<dt>Saving</dt><dd>${esc(g.name)}: ${f.usd0(g.saved)} of ${f.usd0(g.target)}</dd>` : ''}</dl>
         ${bills.length ? `<h3>Bills this week</h3>${bills.map((x) => tick(`wallet|bill|${x.bill.id}|${x.date}`, false, `Pay ${x.bill.name}`, `${f.usd(x.bill.amount)} · ${D.rel(x.date)}`, a.col)).join('')}` : ''}
+        ${W.inbox && W.inbox().length ? `<h3>From your email</h3>${W.inbox().slice(0, 3).map((i) => plain(i.title, i.amount ? f.usd(i.amount) : i.date ? D.label(i.date) : '', 'wallet')).join('')}${W.inbox().length > 3 ? `<p class="st-empty">And ${W.inbox().length - 3} more in Wallet.</p>` : ''}` : ''}
         <div class="st-acts">${open('wallet', W.budget() == null && !W.tx().length ? 'Set a budget' : 'Open Wallet')}</div>`;
     }
     if (a.id === 'producer' && CM.producer) {

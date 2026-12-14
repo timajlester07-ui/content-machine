@@ -59,6 +59,88 @@ async function saveFile(name, value) {
 }
 let store = await readJSON('store.json', {});
 
+// ---- Email inbox: what the daily email check found, waiting for you in Wallet ----
+// A scheduled job reads your email (read-only) and posts new bills, cancellations, payments and
+// due dates here. Nothing changes your bills or Planner until you tap Add in Wallet.
+// The job uses its own token (INBOX_TOKEN), which opens GET and POST /api/inbox and nothing else.
+const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
+const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note'];
+let inbox = await readJSON('inbox.json', { v: 1, items: [], keys: [], lastRun: null });
+
+function inboxAuthed(req) {
+  if (INBOX_TOKEN.length < 24) return false;
+  const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
+  if (!m) return false;
+  const hash = (x) => crypto.createHash('sha256').update(x).digest();
+  return crypto.timingSafeEqual(hash(m[1]), hash(INBOX_TOKEN));
+}
+
+const clip = (x, n) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const isDate = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+/** One finding from the email job, checked and trimmed. Returns null if it is incomplete. */
+function cleanInboxItem(x) {
+  if (!x || typeof x !== 'object' || !INBOX_KINDS.includes(x.kind)) return null;
+  const it = { id: crypto.randomBytes(5).toString('hex'), kind: x.kind, title: clip(x.title, 140), status: 'new', added: new Date().toISOString() };
+  if (!it.title) return null;
+  const name = clip(x.name, 40);
+  if (name) it.name = name;
+  const amount = Number(x.amount);
+  if (isFinite(amount) && amount > 0 && amount < 100000) it.amount = Math.round(amount * 100) / 100;
+  const day = parseInt(x.day, 10);
+  if (day >= 1 && day <= 31) it.day = day;
+  if (isDate(x.date)) it.date = x.date;
+  if (/^\d{4}-\d{2}$/.test(String(x.month || ''))) it.month = x.month;
+  if (/^[a-z0-9]{1,20}$/i.test(String(x.billId || ''))) it.billId = x.billId;
+  const note = clip(x.note, 300);
+  if (note) it.note = note;
+  const email = { from: clip(x.from, 80), subject: clip(x.subject, 140), date: isDate(x.emailDate) ? x.emailDate : '' };
+  if (email.from || email.subject) it.email = email;
+  if ((it.kind === 'bill' || it.kind === 'sub') && !(it.name && it.amount)) return null;
+  if (['cancel', 'paid', 'change'].includes(it.kind) && !(it.name || it.billId)) return null;
+  if (it.kind === 'change' && !it.amount) return null;
+  return it;
+}
+
+/** What the email job needs to avoid repeats: waiting items, your bills and open to-dos. */
+function inboxView() {
+  const w = store.wallet && Array.isArray(store.wallet.bills) ? store.wallet.bills : [];
+  const pl = store.planner && Array.isArray(store.planner.todos) ? store.planner.todos : [];
+  return {
+    items: inbox.items.filter((i) => i.status === 'new'),
+    lastRun: inbox.lastRun,
+    bills: w.map((b) => ({ id: b.id, name: b.name, amount: b.amount, day: b.day, kind: b.kind, paid: Object.keys(b.paid || {}).sort().slice(-3) })),
+    todos: pl.filter((t) => !t.done).map((t) => ({ title: t.title, date: t.date || '' })),
+  };
+}
+
+async function inboxAdd(body, by) {
+  const list = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
+  const keys = new Set(inbox.keys);
+  const waiting = inbox.items.filter((i) => i.status === 'new');
+  const same = (a, b) => a.kind === b.kind && (a.name || a.title).toLowerCase() === (b.name || b.title).toLowerCase() && (a.date || '') === (b.date || '');
+  let added = 0;
+  let skipped = 0;
+  for (const x of list) {
+    const it = cleanInboxItem(x);
+    const key = clip(x && x.key, 120);
+    if (!it || (key && keys.has(key)) || waiting.some((w) => same(w, it)) || waiting.length >= 100) {
+      skipped++;
+      continue;
+    }
+    if (key) {
+      it.key = key;
+      keys.add(key);
+    }
+    inbox.items.push(it);
+    waiting.push(it);
+    added++;
+  }
+  inbox.keys = [...keys].slice(-1000);
+  inbox.lastRun = { at: new Date().toISOString(), added, by, summary: clip(body.summary, 300) };
+  await writeJSON('inbox.json', inbox);
+  return { ok: true, added, skipped };
+}
+
 // ---- Paper trader on real prices (runs as long as the server runs) ----
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -266,7 +348,7 @@ function authed(req) {
 
 async function serveIndex(res, page = 'index.html') {
   const html = await readFile(path.join(ROOT, page), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true, inbox: { items: inbox.items.filter((i) => i.status === 'new'), lastRun: inbox.lastRun } };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -280,7 +362,24 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { 'set-cookie': `jarvis=${encodeURIComponent(PASSCODE)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: '/' });
       return res.end();
     }
-    if (!authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
+    // The email job's token opens only GET/POST /api/inbox; everything else needs the passcode cookie.
+    const emailJob = p === '/api/inbox' && inboxAuthed(req);
+    if (!emailJob && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
+
+    if (p === '/api/inbox' && req.method === 'GET') return send(res, 200, inboxView());
+    if (p === '/api/inbox' && req.method === 'POST') return send(res, 200, await inboxAdd(JSON.parse((await readBody(req, 100_000)) || '{}'), emailJob ? 'email job' : 'you'));
+    if (p === '/api/inbox/resolve' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)) || '{}');
+      const it = inbox.items.find((i) => i.id === b.id);
+      if (!it) return send(res, 404, { error: 'Not found' });
+      it.status = b.status === 'done' ? 'done' : 'dismissed';
+      it.resolved = new Date().toISOString();
+      // Keep handled items for 30 days, then drop them (their keys stay, so they don't come back).
+      const cut = new Date(Date.now() - 30 * 864e5).toISOString();
+      inbox.items = inbox.items.filter((i) => i.status === 'new' || (i.resolved || '') > cut);
+      await writeJSON('inbox.json', inbox);
+      return send(res, 200, { ok: true });
+    }
 
     if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, trader: true, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
 
