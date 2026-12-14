@@ -181,7 +181,7 @@
         ...study.map((x) => tick(`school|study|${x.item.id}|${D.today()}`, S.studied(x.item.id, D.today()), `Study: ${x.item.title}`, `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, a.col)),
         ...due.map((i) => tick(`school|done|${i.id}`, false, i.title, [S.className(i.cls), i.due < D.today() ? `late, was due ${D.rel(i.due)}` : `due ${D.rel(i.due)}`].filter(Boolean).join(' · '), a.col)),
       ].join('');
-      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
+      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.breakUntil() ? `On break. Classes start ${esc(D.label(S.breakUntil()))}; add the new classes and due dates before then.` : S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
     }
     if (a.id === 'wallet' && CM.wallet) {
       const W = CM.wallet;

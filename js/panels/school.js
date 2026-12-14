@@ -36,6 +36,12 @@
   }
 
   const S = (CM.school = {
+    /** Semester break: 'YYYY-MM-DD' the next term starts, or ''. */
+    breakUntil: () => (st.breakUntil && st.breakUntil > D.today() ? st.breakUntil : ''),
+    setBreak(k) {
+      st.breakUntil = D.valid(k) ? k : '';
+      changed();
+    },
     classes: () => st.classes.slice(),
     items: () => st.items.slice(),
     className: (id) => cls(id).name,
@@ -82,6 +88,8 @@
     },
     label: (i) => `${cls(i.cls).name ? cls(i.cls).name + ' ' : ''}${i.kind === 'assignment' ? '' : KINDS[i.kind].toLowerCase() + ': '}${i.title}`,
     status() {
+      const brk = S.breakUntil();
+      if (brk && !S.upcoming(6).length && !S.overdue().length) return `On break · classes start ${D.label(brk)}`;
       if (!st.classes.length && !st.items.length) return 'Add your classes';
       const late = S.overdue().length;
       const week = S.upcoming(6);
@@ -128,9 +136,12 @@
     sel.innerHTML = `<option value="">No class</option>${st.classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`;
     if (st.classes.some((c) => c.id === keep)) sel.value = keep;
     $('scSum').textContent = S.status();
+    if (document.activeElement !== $('scBreak')) $('scBreak').value = S.breakUntil();
+    $('scBreakClear').hidden = !S.breakUntil();
   }
 
   function onClick(e) {
+    if (e.target.closest('#scBreakClear')) return S.setBreak('');
     const di = e.target.closest('[data-del-item]');
     if (di) {
       st.items = st.items.filter((i) => i.id !== di.dataset.delItem);
@@ -158,6 +169,7 @@
   function onSubmit(e) {
     e.preventDefault();
     const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'scBreakForm') return S.setBreak($('scBreak').value);
     if (e.target.id === 'scClassForm') {
       if (S.addClass($('scClassName').value)) $('scClassName').value = '';
       return $('scClassName').focus();
@@ -203,6 +215,7 @@
           <ul class="sc-list" id="scPlan"></ul>
         </article>
         <article class="card s5"><header class="card-h"><h3>Classes</h3></header>
+          <form class="row tight" id="scBreakForm" style="margin-bottom:12px"><label class="field">On break until (first day of classes)<input id="scBreak" type="date"></label><button class="btn" type="submit" style="align-self:flex-end">Set</button><button class="btn" type="button" id="scBreakClear" style="align-self:flex-end">Not on break</button></form>
           <ul class="co-list" id="scClasses"></ul>
           <form class="row" id="scClassForm"><label class="sr" for="scClassName">New class</label><input id="scClassName" class="grow" maxlength="40" placeholder="Add a class, like Biology 101" autocomplete="off"><button class="btn" type="submit">Add</button></form>
         </article>

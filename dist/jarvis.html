@@ -2610,6 +2610,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   const S = (CM.school = {
+    /** Semester break: 'YYYY-MM-DD' the next term starts, or ''. */
+    breakUntil: () => (st.breakUntil && st.breakUntil > D.today() ? st.breakUntil : ''),
+    setBreak(k) {
+      st.breakUntil = D.valid(k) ? k : '';
+      changed();
+    },
     classes: () => st.classes.slice(),
     items: () => st.items.slice(),
     className: (id) => cls(id).name,
@@ -2656,6 +2662,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     },
     label: (i) => `${cls(i.cls).name ? cls(i.cls).name + ' ' : ''}${i.kind === 'assignment' ? '' : KINDS[i.kind].toLowerCase() + ': '}${i.title}`,
     status() {
+      const brk = S.breakUntil();
+      if (brk && !S.upcoming(6).length && !S.overdue().length) return `On break · classes start ${D.label(brk)}`;
       if (!st.classes.length && !st.items.length) return 'Add your classes';
       const late = S.overdue().length;
       const week = S.upcoming(6);
@@ -2702,9 +2710,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     sel.innerHTML = `<option value="">No class</option>${st.classes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`;
     if (st.classes.some((c) => c.id === keep)) sel.value = keep;
     $('scSum').textContent = S.status();
+    if (document.activeElement !== $('scBreak')) $('scBreak').value = S.breakUntil();
+    $('scBreakClear').hidden = !S.breakUntil();
   }
 
   function onClick(e) {
+    if (e.target.closest('#scBreakClear')) return S.setBreak('');
     const di = e.target.closest('[data-del-item]');
     if (di) {
       st.items = st.items.filter((i) => i.id !== di.dataset.delItem);
@@ -2732,6 +2743,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function onSubmit(e) {
     e.preventDefault();
     const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'scBreakForm') return S.setBreak($('scBreak').value);
     if (e.target.id === 'scClassForm') {
       if (S.addClass($('scClassName').value)) $('scClassName').value = '';
       return $('scClassName').focus();
@@ -2777,6 +2789,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <ul class="sc-list" id="scPlan"></ul>
         </article>
         <article class="card s5"><header class="card-h"><h3>Classes</h3></header>
+          <form class="row tight" id="scBreakForm" style="margin-bottom:12px"><label class="field">On break until (first day of classes)<input id="scBreak" type="date"></label><button class="btn" type="submit" style="align-self:flex-end">Set</button><button class="btn" type="button" id="scBreakClear" style="align-self:flex-end">Not on break</button></form>
           <ul class="co-list" id="scClasses"></ul>
           <form class="row" id="scClassForm"><label class="sr" for="scClassName">New class</label><input id="scClassName" class="grow" maxlength="40" placeholder="Add a class, like Biology 101" autocomplete="off"><button class="btn" type="submit">Add</button></form>
         </article>
@@ -3774,6 +3787,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       for (const i of S.dueOn(k)) out.push({ key: 's' + i.id, src: 'school', title: `Due: ${i.title}`, sub: [S.className(i.cls), i.kind === 'assignment' ? '' : i.kind].filter(Boolean).join(' · '), done: false, check: `school|done|${i.id}` });
       for (const x of S.studyOn(k)) out.push({ key: 'st' + x.item.id + k, src: 'school', title: `Study: ${x.item.title}`, sub: `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, done: S.studied(x.item.id, k), check: `school|study|${x.item.id}|${k}` });
     }
+    if (S && S.breakUntil() && k === D.add(S.breakUntil(), -3)) out.push({ key: 'sbrk', src: 'school', title: 'Add your new classes and due dates', sub: `classes start ${D.label(S.breakUntil())}`, open: 'school' });
     const Pr = CM.producer;
     if (Pr) for (const p of Pr.on(k)) out.push({ key: 'p' + p.id, src: 'producer', title: `Post: ${p.title}`, sub: `${p.shots.filter((s) => s.done).length} of ${p.shots.length} shots filmed`, done: false, check: `producer|post|${p.id}` });
     const W = CM.wallet;
@@ -4369,7 +4383,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         ...study.map((x) => tick(`school|study|${x.item.id}|${D.today()}`, S.studied(x.item.id, D.today()), `Study: ${x.item.title}`, `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, a.col)),
         ...due.map((i) => tick(`school|done|${i.id}`, false, i.title, [S.className(i.cls), i.due < D.today() ? `late, was due ${D.rel(i.due)}` : `due ${D.rel(i.due)}`].filter(Boolean).join(' · '), a.col)),
       ].join('');
-      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
+      return `<p>${esc(a.job)}</p>${rows || `<p class="st-empty">${S.breakUntil() ? `On break. Classes start ${esc(D.label(S.breakUntil()))}; add the new classes and due dates before then.` : S.classes().length ? 'Nothing due in the next 7 days.' : 'Add your classes and due dates to start.'}</p>`}<div class="st-acts">${open('school', S.classes().length ? 'Open School' : 'Add classes')}</div>`;
     }
     if (a.id === 'wallet' && CM.wallet) {
       const W = CM.wallet;

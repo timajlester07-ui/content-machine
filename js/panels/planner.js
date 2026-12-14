@@ -46,6 +46,7 @@
       for (const i of S.dueOn(k)) out.push({ key: 's' + i.id, src: 'school', title: `Due: ${i.title}`, sub: [S.className(i.cls), i.kind === 'assignment' ? '' : i.kind].filter(Boolean).join(' · '), done: false, check: `school|done|${i.id}` });
       for (const x of S.studyOn(k)) out.push({ key: 'st' + x.item.id + k, src: 'school', title: `Study: ${x.item.title}`, sub: `session ${x.n} of ${x.of} · ${x.item.kind} ${D.rel(x.item.due)}`, done: S.studied(x.item.id, k), check: `school|study|${x.item.id}|${k}` });
     }
+    if (S && S.breakUntil() && k === D.add(S.breakUntil(), -3)) out.push({ key: 'sbrk', src: 'school', title: 'Add your new classes and due dates', sub: `classes start ${D.label(S.breakUntil())}`, open: 'school' });
     const Pr = CM.producer;
     if (Pr) for (const p of Pr.on(k)) out.push({ key: 'p' + p.id, src: 'producer', title: `Post: ${p.title}`, sub: `${p.shots.filter((s) => s.done).length} of ${p.shots.length} shots filmed`, done: false, check: `producer|post|${p.id}` });
     const W = CM.wallet;
