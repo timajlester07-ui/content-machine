@@ -2,7 +2,7 @@
 
 A personal command center. The home page is **the Studio**: a 3D room of particles where desks stand in a ring of light around Jarvis, with a Life side and a Business side. The camera flies in, Jarvis greets you out loud on your first tap ("Good evening, sir. Still building, I see. 2 things need you."), and the working desks glow. Tap a desk and the camera flies to it and opens its panel; **Esc** closes it. Press **J** or **Talk** to talk.
 
-Thirteen desks work today, all on real data:
+All twenty-one desks work, all on real data. None of them posts, sends, sells or spends anything without your tap:
 
 | Desk | What it does |
 | --- | --- |
@@ -14,13 +14,21 @@ Thirteen desks work today, all on real data:
 | **Wallet** | Look-only personal money: a monthly budget, bills and subscriptions, a savings goal, and spending typed in or imported from a bank CSV (duplicates skipped, categories guessed from the store name, an undo for each import). It never logs in to a bank and can't move money (`wallet`). **From your email**: a daily scheduled check reads your email (read-only) and posts new bills, cancellations, payments and due dates to `/api/inbox` (saved in `data/inbox.json`); each shows in Wallet with one tap to add, remove, mark paid or send to Planner, and nothing changes until you tap. The job's `INBOX_TOKEN` opens only that route. |
 | **Writer** | The TikTok idea pipeline and hook writer. |
 | **Scout** | Ranked video ideas from research, each with a hook and why it should work, plus research notes. "Send to Writer" adds an idea to the TikTok pipeline; nothing moves until you tap. New research is written to its record when you ask Claude to run Scout (`scout`). |
+| **Reviewer** | Paste a script or caption and it flags lift numbers above your real ones, follower or view claims above Analyst's, a sponsor mention without #ad, blanks left in [brackets], risky claims ("guaranteed") and anything the Librarian's voice guide says never to post. Plain rules, so it works without Claude (`reviewer`). |
 | **Producer** | A weekly posting target, a plan of which Writer idea goes out which day ("Plan this week" fills it), and a shot list per post. Ticking a post as posted moves its idea to Posted in the TikTok pipeline (`producer`). |
 | **Analyst** | Followers, likes and your biggest video. |
+| **Community** | The comments and DMs worth answering (Jarvis can't read TikTok comments, so you add them). Each gets a reply drafted in your voice to copy; questions become reply videos in Writer and brands become leads in Deals with one tap (`community`). |
 | **Maker** | What you sell: each product's status, price, links to its files and a launch checklist. It never lists, prices or sells anything; you tick the steps as you do them (`maker`). |
+| **Sales & Support** | Sales you log (one tap per product), refunds, your store link, and customer questions with answers drafted to copy into your own email. It never sells, refunds or emails anyone (`sales`). |
+| **Money** | Business money, separate from Wallet. Sales, paid sponsor deals and ad spend come in by themselves; add other income and costs. Shows profit, what to set aside for taxes (you pick the %), and downloads the year as a CSV (`money`). |
+| **Deals** | A media kit built from Analyst, Producer and Librarian, your rate, and every brand from idea to paid, with pitch emails drafted to copy. Sponsored posts with a due date show in Planner; paid deals go to Money (`deals`). |
+| **Newsletter** | Setup checklist, signup link, subscriber counts you log, and each week's email drafted from what you posted and trained. Planner reminds you on your send day. It never sends email (`newsletter`). |
+| **Ads** | Daily and total caps, and small ad tests it refuses to plan past them. Type in spend and sales to see whether each sale cost less than it made. It never touches an ad account; spend goes to Money (`ads`). |
+| **Rules** | A plain-language business setup checklist: records and taxes, EIN, sponsor disclosure, music on paid posts, refunds, sales tax and claims. Reminders, not legal or tax advice (`rules`). |
 | **Librarian** | Shared memory: your voice guide (how you sound, who it's for, phrases, opinions, what you'd never post), what worked, decisions and notes. Jarvis reads it with every other desk's summary (`library`). |
 | **Watchdog** | Health of the four bots and the server, and whether Claude answers are on. |
 
-**Waiting on you** (top right) collects every bot proposal that needs your OK, with Approve and Reject buttons that do the same thing as on the bot's own page, plus anything Watchdog flags. The other desks are planned and show dimmed with what each will do and what it needs. Reviewer needs Claude on the server (an `ANTHROPIC_API_KEY`); Community, Sales & Support and Money wait on the business (a posting habit, a first sale); Deals, Newsletter, Rules and Ads are "not hired yet". **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
+**Waiting on you** (top right) collects every bot proposal that needs your OK, with Approve and Reject buttons that do the same thing as on the bot's own page, plus anything Watchdog flags. **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
 
 | Page | What it does |
 | --- | --- |

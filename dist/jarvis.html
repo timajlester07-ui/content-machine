@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: Planner, School, Wallet, Coach, the trading desk with your paper bots, TikTok, Scout, Producer, Maker, the Librarian and a watchdog.">
+<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: Planner, School, Wallet, Coach, the trading desk with your paper bots, TikTok, Scout, Producer, Reviewer, Community, Maker, Sales, Money, Deals, Newsletter, Rules, Ads, the Librarian and a watchdog.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -427,6 +427,19 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .mk-prod .co-habit:has(input:checked) { border-color: rgba(227, 184, 255, 0.45); background: rgba(227, 184, 255, 0.06); }
 .lb-voice { display: grid; gap: 10px; }
 .lb-voice .field { flex-basis: auto; }
+
+/* Sales, Money, Deals, Ads, Community, Reviewer, Newsletter, Rules */
+.dr-draft { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(236, 232, 223, 0.04); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--dim); }
+.rv-dot.fix { background: var(--down); } .rv-dot.chk { background: var(--warn); } .rv-dot.ok { background: var(--up); }
+.w-mail.w-card { display: block; }
+.w-mail.w-card > .w-head { display: flex; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.w-mail.w-card > .w-head > b { flex: 1 1 240px; min-width: 0; }
+.w-card > small { display: block; margin-top: 4px; }
+.w-card select { padding: 4px 8px; font-size: 12.5px; }
+.ru-item { cursor: default; align-items: flex-start; flex-wrap: wrap; }
+.ru-item input { margin-top: 2px; accent-color: #d8d2c4; }
+.ru-skip { opacity: 0.5; }
 .co-day.pl { border-color: rgba(255, 79, 123, 0.4); }
 .co-day.pl b { color: #ff4f7b; }
 .pr-week .co-day.tr { border-color: rgba(255, 79, 123, 0.6); background: rgba(255, 79, 123, 0.1); }
@@ -745,6 +758,30 @@ button.st-go { cursor: pointer; }
     },
   };
   CM.uid = () => Math.random().toString(36).slice(2, 9);
+  /** Copy text to the clipboard. Resolves true when it worked. */
+  CM.copy = (text) =>
+    navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(String(text)).then(() => true, () => false) : Promise.resolve(false);
+  /** Save text as a file on this device (for CSV exports). */
+  CM.download = (name, text, type = 'text/csv') => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  /** A dollar amount typed by hand ('$1,200.50', '25') as a number, or null. */
+  CM.money = (v) => {
+    const n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, ''));
+    return isFinite(n) ? Math.round(n * 100) / 100 : null;
+  };
+  /** The link if it is a plain https:// address, else ''. */
+  CM.https = (u) => {
+    u = String(u || '').trim();
+    return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+  };
 
   CM.gauss = () => {
     let u = 0;
@@ -3546,6 +3583,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     /** Posted pipeline items (stage 3), with `posted` as the time they were moved there. */
     posted: () => st.items.filter((i) => i.stage === 3),
     idea: (id) => st.items.find((i) => i.id === id) || null,
+    handle: HANDLE,
     /** Scout sends a ranked idea here. The same title twice returns the idea that is already in the pipeline. */
     addIdea(title, hook) {
       title = String(title || '').trim().slice(0, 140);
@@ -4330,6 +4368,1575 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
+ * Sales & Support: the store, orders and customer questions.
+ * It never sells, refunds or emails anyone. You log each sale and each question, and copy the
+ * drafted answer into your own email. Money reads the sales from here.
+ * Saved in the store under 'sales'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'sales';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, storeUrl: '', orders: [], questions: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const products = () => (CM.maker ? CM.maker.products() : []);
+  const KINDS = { download: 'Can’t find the download', refund: 'Wants a refund', howto: 'How do I use it', other: 'Something else' };
+
+  /** A first guess at what a customer is asking; you can change it. */
+  function guess(text) {
+    const t = String(text).toLowerCase();
+    if (/refund|money back|charge ?back|cancel/.test(t)) return 'refund';
+    if (/download|didn.?t get|never got|can.?t find|receipt|access|link (doesn|isn|won)/.test(t)) return 'download';
+    if (/\bhow\b|\bkg\b|\blbs?\b|sheet|excel|calculator|week|program|max|meet date/.test(t)) return 'howto';
+    return 'other';
+  }
+
+  /** The answer you copy into your own email. Words in [brackets] are yours to fill in. */
+  function draft(q) {
+    const hi = q.who ? `Hey ${q.who.split(/\s+/)[0]},\n\n` : 'Hey,\n\n';
+    const end = '\n\nThanks for buying it.';
+    if (q.kind === 'download') return `${hi}Sorry about that. The download link is in your receipt email, so check spam and promotions too. Still nothing? Reply with the email you paid with and I’ll get it to you today.${end}`;
+    if (q.kind === 'refund') return `${hi}No problem. I’ll refund it today. It can take 5 to 10 business days to show on your card.\n\nIf something in it didn’t work for you, tell me what. I want to fix it.`;
+    if (q.kind === 'howto') {
+      const calc = /playbook/i.test(q.product || '') || products().some((p) => /playbook/i.test(p.name));
+      return calc
+        ? `${hi}Open the calculator and go to the Start Here tab. Put in your three maxes, pick lb or kg, and type your meet date. Every week’s weights and dates fill in from that.\n\nStuck on a step? Tell me which one.${end}`
+        : `${hi}[Answer the question.]\n\nStuck on anything else? Just reply.${end}`;
+    }
+    return `${hi}Thanks for reaching out. [Your answer.]`;
+  }
+
+  const inRange = (k, from, to) => (!from || k >= from) && (!to || k <= to);
+  const S = (CM.sales = {
+    orders: () => st.orders.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    questions: () => st.questions.slice().sort((a, b) => (a.date < b.date ? 1 : -1)),
+    open: () => S.questions().filter((q) => q.status === 'open'),
+    storeUrl: () => st.storeUrl,
+    /** Products you can sell: Maker's products that are ready or live. */
+    sellable: () => products().filter((p) => p.status !== 'building'),
+    live: () => products().filter((p) => p.status === 'live'),
+    /** Sales between two day keys (inclusive), refunds left out. */
+    count: (from, to) => st.orders.filter((o) => !o.refunded && inRange(o.date, from, to)).length,
+    gross: (from, to) => st.orders.filter((o) => !o.refunded && inRange(o.date, from, to)).reduce((s, o) => s + (o.price || 0), 0),
+    fees: (from, to) => st.orders.filter((o) => !o.refunded && inRange(o.date, from, to)).reduce((s, o) => s + (o.fee || 0), 0),
+    addOrder(product, price, fee, date) {
+      price = CM.money(price);
+      if (price == null || price < 0) return null;
+      const o = { id: CM.uid(), date: D.valid(date) ? date : D.today(), product: String(product || 'Sale').slice(0, 80), price, fee: Math.max(0, CM.money(fee) || 0), refunded: false };
+      st.orders.push(o);
+      changed();
+      return o;
+    },
+    addQuestion(who, text, kind, product) {
+      text = String(text || '').trim().slice(0, 600);
+      if (!text) return null;
+      const q = { id: CM.uid(), date: D.today(), who: String(who || '').trim().slice(0, 60), text, kind: KINDS[kind] ? kind : guess(text), product: String(product || '').slice(0, 80), status: 'open', doneOn: '' };
+      st.questions.push(q);
+      changed();
+      return q;
+    },
+    answer(id) {
+      const q = st.questions.find((x) => x.id === id);
+      if (!q) return;
+      q.status = q.status === 'open' ? 'done' : 'open';
+      q.doneOn = q.status === 'done' ? D.today() : '';
+      changed();
+    },
+    draft,
+    /** Studio checkboxes: tick('answered', id). */
+    tick(kind, id) {
+      if (kind === 'answered') S.answer(id);
+    },
+    status() {
+      const open = S.open().length;
+      const ask = open ? `${open} question${open > 1 ? 's' : ''} to answer · ` : '';
+      const m = D.today().slice(0, 7) + '-01';
+      const n = S.count(m);
+      if (st.orders.length) return `${ask}${n} sale${n === 1 ? '' : 's'} this month · ${f.usd0(S.gross(m))}`;
+      if (S.live().length) return `${ask}Live, no sales yet`;
+      return `${ask}Not selling yet`;
+    },
+  });
+
+  const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const m = D.today().slice(0, 7) + '-01';
+    const y = D.today().slice(0, 4) + '-01-01';
+    const sellable = S.sellable();
+    $('slSum').innerHTML = `<div><dt>This month</dt><dd>${S.count(m)} sale${S.count(m) === 1 ? '' : 's'} · ${f.usd(S.gross(m))}${S.fees(m) ? ` · ${f.usd(S.gross(m) - S.fees(m))} after fees` : ''}</dd></div><div><dt>This year</dt><dd>${S.count(y)} · ${f.usd(S.gross(y))}</dd></div><div><dt>All time</dt><dd>${S.count()} · ${f.usd(S.gross())}</dd></div>`;
+    $('slQuick').innerHTML = sellable
+      .filter((p) => p.price != null)
+      .map((p) => `<button class="btn small" type="button" data-quick="${p.id}">Log a ${f.usd0(p.price)} sale: ${esc(p.name)}</button>`)
+      .join('');
+    const orders = S.orders().slice(0, 15);
+    $('slOrders').innerHTML = orders.length
+      ? orders
+          .map(
+            (o) => `<li class="w-mail${o.refunded ? ' sx-sent' : ''}"><div><b>${esc(o.product)} · ${f.usd(o.price)}</b><small class="w-src">${esc(D.label(o.date))}${o.fee ? ` · ${f.usd(o.fee)} fees` : ''}${o.refunded ? ' · refunded' : ''}</small></div>
+        <div class="row" style="margin:0;gap:6px"><button class="btn small" type="button" data-refund="${o.id}">${o.refunded ? 'Undo refund' : 'Refunded'}</button><button class="icon" type="button" data-delorder="${o.id}" aria-label="Remove">×</button></div></li>`
+          )
+          .join('')
+      : '<li class="empty">No sales logged yet.</li>';
+    $('slProduct').innerHTML = sellable.map((p) => opt(p.name, p.name, '')).join('') + opt('Other', 'Something else', '');
+    if (!$('slPrice').value && sellable[0] && sellable[0].price != null) $('slPrice').value = sellable[0].price;
+    const prods = products();
+    $('slStore').innerHTML = prods.length
+      ? prods.map((p) => `<div><dt>${esc(p.name)}</dt><dd>${esc({ building: 'Building', ready: 'Ready to list', live: 'Live' }[p.status] || p.status)}${p.price != null ? ` · ${f.usd0(p.price)}` : ''}</dd></div>`).join('')
+      : '<div><dt>Products</dt><dd>None yet. Add one in Maker.</dd></div>';
+    $('slUrl').value = st.storeUrl || '';
+    $('slOpenStore').hidden = !st.storeUrl;
+    if (st.storeUrl) $('slOpenStore').href = st.storeUrl;
+    const open = S.open();
+    $('slQs').innerHTML = open.length
+      ? open
+          .map(
+            (q) => `<li class="w-mail w-card"><div class="w-head"><b>${esc(q.who || 'A customer')}: “${esc(q.text)}”</b><span class="tag">${esc(KINDS[q.kind])}</span></div>
+        <p class="dr-draft">${esc(draft(q))}</p>
+        <div class="row" style="margin:8px 0 0;gap:6px"><button class="btn small primary" type="button" data-copy="${q.id}">Copy the answer</button><button class="btn small" type="button" data-answer="${q.id}">Answered</button><button class="icon" type="button" data-delq="${q.id}" aria-label="Remove">×</button></div></li>`
+          )
+          .join('')
+      : '<li class="empty">No questions waiting.</li>';
+    const done = S.questions().filter((q) => q.status === 'done').slice(0, 5);
+    $('slDone').innerHTML = done.map((q) => `<li class="w-mail sx-sent"><div><b>${esc(q.who || 'A customer')}: ${esc(q.text.slice(0, 90))}</b><small class="w-src">answered ${esc(D.rel(q.doneOn || q.date))}</small></div><button class="btn small" type="button" data-answer="${q.id}">Reopen</button></li>`).join('');
+    $('slMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.quick) {
+      const p = products().find((x) => x.id === b.dataset.quick);
+      if (p && S.addOrder(p.name, p.price, 0, D.today())) msg = `Logged a ${f.usd0(p.price)} sale of ${p.name}.`;
+      return render();
+    }
+    if (b.dataset.refund) {
+      const o = st.orders.find((x) => x.id === b.dataset.refund);
+      if (o) o.refunded = !o.refunded;
+      return changed();
+    }
+    if (b.dataset.delorder) {
+      st.orders = st.orders.filter((o) => o.id !== b.dataset.delorder);
+      return changed();
+    }
+    if (b.dataset.answer) return S.answer(b.dataset.answer);
+    if (b.dataset.delq) {
+      st.questions = st.questions.filter((q) => q.id !== b.dataset.delq);
+      return changed();
+    }
+    if (b.dataset.copy) {
+      const q = st.questions.find((x) => x.id === b.dataset.copy);
+      if (q)
+        CM.copy(draft(q)).then((ok) => {
+          msg = ok ? 'Copied. Fill in anything in [brackets], then send it from your email.' : 'Couldn’t copy here. Select the text and copy it.';
+          render();
+        });
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'slAdd') {
+      const o = S.addOrder($('slProduct').value, $('slPrice').value, $('slFee').value, $('slDate').value);
+      msg = o ? `Logged ${f.usd(o.price)} for ${o.product}.` : 'Type the price first.';
+      if (o) $('slFee').value = '';
+    } else if (e.target.id === 'slUrlForm') {
+      const u = CM.https($('slUrl').value);
+      if ($('slUrl').value.trim() && !u) msg = 'Use the full https:// link.';
+      else {
+        st.storeUrl = u;
+        save();
+        msg = u ? 'Saved the store link.' : 'Removed the store link.';
+      }
+    } else if (e.target.id === 'slAsk') {
+      const q = S.addQuestion($('slWho').value, $('slText').value, $('slKind').value);
+      msg = q ? 'Added. The drafted answer is above.' : 'Type what they asked first.';
+      if (q) {
+        $('slWho').value = '';
+        $('slText').value = '';
+        $('slKind').value = '';
+      }
+    }
+    render();
+  }
+
+  CM.panels.sales = {
+    eyebrow: 'Sales & Support · store and customers',
+    sub: 'Every sale and customer question in one place, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.',
+    status: () => S.status(),
+    summary: () => {
+      const open = S.open();
+      return `Sales: ${S.status()}.${open.length ? ` Waiting: ${open.slice(0, 3).map((q) => `${q.who || 'a customer'} (${KINDS[q.kind].toLowerCase()})`).join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s8"><header class="card-h"><h3>Sales</h3></header>
+          <dl class="kv" id="slSum"></dl>
+          <div class="row mt" id="slQuick"></div>
+          <ul class="pr-list mt" id="slOrders"></ul>
+          <form class="row" id="slAdd">
+            <label class="field">Product<select id="slProduct"></select></label>
+            <label class="field" style="flex-basis:90px">Price<input id="slPrice" inputmode="decimal" placeholder="25" autocomplete="off"></label>
+            <label class="field" style="flex-basis:90px">Fees<input id="slFee" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+            <label class="field" style="flex-basis:140px">Date<input id="slDate" type="date" value="${D.today()}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Log sale</button>
+          </form>
+        </article>
+        <article class="card s4"><header class="card-h"><h3>Store</h3></header>
+          <dl class="kv" id="slStore"></dl>
+          <form class="row mt" id="slUrlForm"><label class="field" style="flex-basis:100%">Store link<input id="slUrl" placeholder="https://payhip.com/…" autocomplete="off"></label><button class="btn small" type="submit">Save</button><a class="btn small" id="slOpenStore" target="_blank" rel="noopener" hidden>Open store</a></form>
+          <p class="fine mt">Jarvis doesn’t connect to your store. Log each sale here, or once a week from the store’s sales page.</p>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Customer questions</h3><span class="fine" id="slMsg" aria-live="polite"></span></header>
+          <ul class="pr-list" id="slQs"></ul>
+          <form class="row mt" id="slAsk">
+            <label class="field" style="flex-basis:140px">Who<input id="slWho" maxlength="60" placeholder="Name" autocomplete="off"></label>
+            <label class="field" style="flex-basis:320px">What they said<input id="slText" maxlength="600" placeholder="I never got the download link" autocomplete="off"></label>
+            <label class="field" style="flex-basis:170px">About<select id="slKind"><option value="">Guess for me</option>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+          <ul class="pr-list mt" id="slDone"></ul>
+        </article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Money: business money, kept apart from Wallet (personal money).
+ * Income comes in from Sales (each sale) and Deals (sponsor pay marked paid), plus anything you add.
+ * Costs come from Sales (store fees) and Ads (test spend), plus anything you add.
+ * It shows profit and what to set aside for taxes, and exports a CSV for tax time. It never moves money.
+ * Saved in the store under 'money'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'money';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, setAside: 25, income: [], costs: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+  const CATS = { software: 'Software', equipment: 'Equipment', fees: 'Fees', ads: 'Ads', other: 'Other' };
+  const safe = (fn) => {
+    try {
+      return fn() || [];
+    } catch (e) {
+      return [];
+    }
+  };
+
+  /** Every business entry: { date, type:'in'|'out', src, what, amount, id? (yours, so you can delete it) }. */
+  function entries() {
+    const out = [];
+    for (const o of safe(() => CM.sales.orders())) {
+      if (o.refunded) continue;
+      out.push({ date: o.date, type: 'in', src: 'Sales', what: o.product, amount: o.price });
+      if (o.fee) out.push({ date: o.date, type: 'out', src: 'Sales', what: `Store fees: ${o.product}`, amount: o.fee });
+    }
+    for (const p of safe(() => CM.deals.payments())) out.push({ date: p.date, type: 'in', src: 'Deals', what: p.what, amount: p.amount });
+    for (const s of safe(() => CM.ads.spends())) out.push({ date: s.date, type: 'out', src: 'Ads', what: s.what, amount: s.amount });
+    for (const i of st.income) out.push({ date: i.date, type: 'in', src: 'You', what: i.what, amount: i.amount, id: i.id, list: 'income' });
+    for (const c of st.costs) out.push({ date: c.date, type: 'out', src: CATS[c.cat] || 'Other', what: c.what, amount: c.amount, id: c.id, list: 'costs' });
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+
+  // CM.money is the dollar-parsing helper in core.js, so this desk lives at CM.moneyDesk.
+  const M = (CM.moneyDesk = {
+    entries,
+    setAside: () => st.setAside,
+    /** Totals between two day keys (inclusive). */
+    totals(from, to) {
+      let inc = 0;
+      let out = 0;
+      for (const e of entries()) {
+        if ((from && e.date < from) || (to && e.date > to)) continue;
+        if (e.type === 'in') inc += e.amount;
+        else out += e.amount;
+      }
+      const profit = inc - out;
+      return { inc, out, profit, aside: Math.max(0, profit) * (st.setAside / 100) };
+    },
+    add(list, what, amount, date, cat) {
+      amount = CM.money(amount);
+      what = String(what || '').trim().slice(0, 80);
+      if (!what || amount == null || amount <= 0) return null;
+      const e = { id: CM.uid(), date: D.valid(date) ? date : D.today(), what, amount };
+      if (list === 'costs') e.cat = CATS[cat] ? cat : 'other';
+      st[list === 'costs' ? 'costs' : 'income'].push(e);
+      changed();
+      return e;
+    },
+    /** This year's entries as CSV, for you or a tax pro. */
+    csv(year = D.today().slice(0, 4)) {
+      const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+      const rows = entries()
+        .filter((e) => e.date.startsWith(year))
+        .reverse()
+        .map((e) => [e.date, e.type === 'in' ? 'income' : 'cost', q(e.src), q(e.what), e.amount.toFixed(2)].join(','));
+      return ['date,type,source,what,amount', ...rows].join('\n') + '\n';
+    },
+    status() {
+      const y = D.today().slice(0, 4);
+      const t = M.totals(y + '-01-01');
+      if (!entries().length) return 'No business money yet';
+      return `${f.usd0(t.profit)} profit in ${y} · set aside ${f.usd0(t.aside)}`;
+    },
+  });
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const today = D.today();
+    const kv = (t) => `<div><dt>Money in</dt><dd>${f.usd(t.inc)}</dd></div><div><dt>Money out</dt><dd>${f.usd(t.out)}</dd></div><div><dt>Profit</dt><dd>${f.usd(t.profit)}</dd></div><div><dt>Set aside (${st.setAside}%)</dt><dd>${f.usd(t.aside)}</dd></div>`;
+    $('mnMonth').innerHTML = kv(M.totals(today.slice(0, 7) + '-01'));
+    $('mnYear').innerHTML = kv(M.totals(today.slice(0, 4) + '-01-01'));
+    $('mnYearH').textContent = today.slice(0, 4);
+    $('mnPct').value = st.setAside;
+    const list = entries().filter((e) => e.date.startsWith(today.slice(0, 4))).slice(0, 40);
+    $('mnList').innerHTML = list.length
+      ? list
+          .map(
+            (e) => `<li class="w-mail"><div><b>${e.type === 'in' ? '+' : '−'}${f.usd(e.amount)} · ${esc(e.what)}</b><small class="w-src">${esc(D.label(e.date))} · ${esc(e.src)}</small></div>${e.id ? `<button class="icon" type="button" data-del="${e.list}:${e.id}" aria-label="Remove">×</button>` : ''}</li>`
+          )
+          .join('')
+      : '<li class="empty">Nothing this year yet. Sales, paid sponsor deals and ad spend show up here by themselves.</li>';
+    $('mnMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.del) {
+      const [list, id] = b.dataset.del.split(':');
+      if (st[list]) st[list] = st[list].filter((x) => x.id !== id);
+      return changed();
+    }
+    if (b.id === 'mnCsv') {
+      const y = D.today().slice(0, 4);
+      CM.download(`business-money-${y}.csv`, M.csv(y));
+      msg = 'Downloaded this year as a CSV.';
+      render();
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'mnPctForm') {
+      const n = Number($('mnPct').value);
+      if (isFinite(n) && n >= 0 && n <= 60) {
+        st.setAside = Math.round(n);
+        save();
+        msg = `Setting aside ${st.setAside}% of profit.`;
+      } else msg = 'Pick a number from 0 to 60.';
+    } else {
+      const cost = e.target.id === 'mnCost';
+      const x = M.add(cost ? 'costs' : 'income', $(cost ? 'mnCWhat' : 'mnIWhat').value, $(cost ? 'mnCAmt' : 'mnIAmt').value, $(cost ? 'mnCDate' : 'mnIDate').value, cost ? $('mnCat').value : '');
+      msg = x ? `Added ${f.usd(x.amount)}.` : 'Type what it was and the amount.';
+      if (x) {
+        $(cost ? 'mnCWhat' : 'mnIWhat').value = '';
+        $(cost ? 'mnCAmt' : 'mnIAmt').value = '';
+      }
+    }
+    render();
+  }
+
+  CM.panels.money = {
+    eyebrow: 'Money · business money',
+    sub: 'What the business makes and spends, profit, and what to set aside for taxes. Separate from Wallet, and it never moves money.',
+    status: () => M.status(),
+    summary: () => {
+      const t = M.totals(D.today().slice(0, 7) + '-01');
+      return `Business money: ${M.status()}. This month ${f.usd0(t.inc)} in, ${f.usd0(t.out)} out.`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      const today = D.today();
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s6"><header class="card-h"><h3>This month</h3></header><dl class="kv" id="mnMonth"></dl></article>
+        <article class="card s6"><header class="card-h"><h3 id="mnYearH"></h3><button class="btn small" type="button" id="mnCsv">Download CSV</button></header><dl class="kv" id="mnYear"></dl>
+          <form class="row mt" id="mnPctForm"><label class="field" style="flex-basis:120px">Set aside %<input id="mnPct" type="number" min="0" max="60" step="1"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
+          <p class="fine">Nobody takes taxes out of business money for you. Many self-employed people set aside 25 to 30% of profit; a tax pro can give you your number.</p></article>
+        <article class="card s8"><header class="card-h"><h3>Money in and out</h3><span class="fine" id="mnMsg" aria-live="polite"></span></header><ul class="pr-list" id="mnList"></ul></article>
+        <article class="card s4"><header class="card-h"><h3>Add income</h3></header>
+          <form id="mnInc"><label class="field">What<input id="mnIWhat" maxlength="80" placeholder="Creator Rewards payout" autocomplete="off"></label>
+            <div class="row"><label class="field">Amount<input id="mnIAmt" inputmode="decimal" placeholder="40" autocomplete="off"></label><label class="field">Date<input id="mnIDate" type="date" value="${today}"></label></div>
+            <button class="btn mt" type="submit">Add income</button></form>
+          <h3 class="mk-h">Add a cost</h3>
+          <form id="mnCost"><label class="field">What<input id="mnCWhat" maxlength="80" placeholder="Tripod for filming" autocomplete="off"></label>
+            <div class="row"><label class="field">Amount<input id="mnCAmt" inputmode="decimal" placeholder="25" autocomplete="off"></label><label class="field">Kind<select id="mnCat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></div>
+            <label class="field mt">Date<input id="mnCDate" type="date" value="${today}"></label>
+            <button class="btn mt" type="submit">Add cost</button></form></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Deals: sponsorships. A media kit built from your real TikTok numbers, your rate, and every brand
+ * from first idea to paid. Pitch emails are drafted for you to copy; nothing is sent.
+ * Pay marked paid goes to Money. Sponsored posts with a due date show up in Planner.
+ * Saved in the store under 'deals'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'deals';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, rate: null, deals: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const STAGES = { lead: 'Idea', pitched: 'Pitched', talking: 'Talking', signed: 'Signed', posted: 'Posted', paid: 'Paid', no: 'Said no' };
+  const ACTIVE = ['signed', 'posted'];
+  const OPEN = ['lead', 'pitched', 'talking'];
+  const safe = (fn, fb) => {
+    try {
+      const v = fn();
+      return v == null ? fb : v;
+    } catch (e) {
+      return fb;
+    }
+  };
+
+  /** The numbers a brand asks for, all from the other desks. Nothing is made up: missing numbers are left out. */
+  function kit() {
+    const tk = CM.tiktok;
+    const s = safe(() => tk.stats(), {});
+    const top = safe(() => tk.top(), null);
+    const lines = [];
+    const handle = safe(() => tk.handle, '');
+    lines.push(handle ? `@${handle} on TikTok` : 'TikTok');
+    if (s.followers != null) lines.push(`Followers: ${tk.compact(s.followers)}`);
+    if (s.likes != null) lines.push(`Likes: ${tk.compact(s.likes)}`);
+    if (top && top.views) lines.push(`Biggest video: ${tk.compact(top.views)} views`);
+    const target = safe(() => CM.producer.target(), null);
+    if (target) lines.push(`Posting: ${target} times a week`);
+    const aud = safe(() => CM.librarian.voice().audience, '');
+    if (aud) lines.push(`Audience: ${aud}`);
+    const partners = st.deals.filter((d) => ['signed', 'posted', 'paid'].includes(d.stage)).map((d) => d.brand);
+    if (partners.length) lines.push(`Brands I work with: ${[...new Set(partners)].join(', ')}`);
+    if (st.rate) lines.push(`Rate: ${f.usd0(st.rate)} per video`);
+    return lines.join('\n');
+  }
+
+  function pitch(d) {
+    const tk = CM.tiktok;
+    const s = safe(() => tk.stats(), {});
+    const top = safe(() => tk.top(), null);
+    const aud = safe(() => CM.librarian.voice().audience, '');
+    const nums = [s.followers != null ? `${tk.compact(s.followers)} followers` : '', top && top.views ? `my biggest video reached ${tk.compact(top.views)} views` : ''].filter(Boolean).join(', and ');
+    return `Hi ${d.brand} team,\n\nI make lifting videos on TikTok${aud ? ` for ${aud.charAt(0).toLowerCase() + aud.slice(1)}` : ''}.${nums ? ` ${nums.charAt(0).toUpperCase() + nums.slice(1)}.` : ''}\n\nI’d like to work with ${d.brand}: ${d.what || '[what you’d make for them, like one video a month showing how you use their product]'}.\n\n[One line on why ${d.brand} fits you.]\n\n${kit()}\n\nThanks,\n[Your name]`;
+  }
+
+  const X = (CM.deals = {
+    deals: () => st.deals.slice().sort((a, b) => Object.keys(STAGES).indexOf(a.stage) - Object.keys(STAGES).indexOf(b.stage) || (a.due || '9') .localeCompare(b.due || '9')),
+    active: () => st.deals.filter((d) => ACTIVE.includes(d.stage)),
+    pipeline: () => st.deals.filter((d) => OPEN.includes(d.stage)),
+    brands: () => st.deals.filter((d) => d.stage !== 'no').map((d) => d.brand),
+    rate: () => st.rate,
+    kit,
+    pitch,
+    /** Paid deals as income for Money: { date, what, amount }. */
+    payments: () => st.deals.filter((d) => d.stage === 'paid' && d.pay && d.paidOn).map((d) => ({ date: d.paidOn, what: `${d.brand} sponsorship`, amount: d.pay })),
+    /** Sponsored posts due on day k (for Planner). */
+    dueOn: (k) => st.deals.filter((d) => d.due === k && d.stage === 'signed'),
+    add(brand, what, pay, stage) {
+      brand = String(brand || '').trim().slice(0, 60);
+      if (!brand) return null;
+      const d = { id: CM.uid(), brand, what: String(what || '').trim().slice(0, 160), pay: CM.money(pay), stage: STAGES[stage] ? stage : 'lead', code: '', due: '', paidOn: '', note: '', added: D.today() };
+      st.deals.push(d);
+      changed();
+      return d;
+    },
+    setStage(id, stage) {
+      const d = st.deals.find((x) => x.id === id);
+      if (!d || !STAGES[stage]) return;
+      d.stage = stage;
+      if (stage === 'paid' && !d.paidOn) d.paidOn = D.today();
+      if (stage !== 'paid') d.paidOn = '';
+      changed();
+    },
+    /** Studio and Planner checkboxes: tick('posted', id). */
+    tick(kind, id) {
+      const d = st.deals.find((x) => x.id === id);
+      if (kind === 'posted' && d) X.setStage(id, d.stage === 'posted' ? 'signed' : 'posted');
+    },
+    status() {
+      const a = X.active();
+      const p = X.pipeline();
+      if (!st.deals.length) return 'No deals yet';
+      const next = a.filter((d) => d.due && d.stage === 'signed').sort((x, y) => (x.due < y.due ? -1 : 1))[0];
+      return [a.length ? `${a.length} active deal${a.length > 1 ? 's' : ''}` : '', p.length ? `${p.length} in talks` : '', next ? `next post ${D.rel(next.due)}` : ''].filter(Boolean).join(' · ') || `${st.deals.length} deal${st.deals.length > 1 ? 's' : ''}, none active`;
+    },
+  });
+
+  function dealRow(d) {
+    const sel = `<select data-stage="${d.id}" aria-label="Stage">${Object.entries(STAGES).map(([k, v]) => `<option value="${k}"${d.stage === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+    const facts = [d.what, d.pay != null ? `${f.usd0(d.pay)}` : '', d.code ? `code ${d.code}` : '', d.due ? `post due ${D.label(d.due)}` : '', d.paidOn ? `paid ${D.label(d.paidOn)}` : ''].filter(Boolean).join(' · ');
+    const remind = ACTIVE.includes(d.stage) ? '<small class="w-src">Say they sponsor you, #ad on screen and at the start of the caption, paid partnership label on.</small>' : '';
+    return `<li class="w-mail w-card"><div class="w-head"><b>${esc(d.brand)}</b><span class="row" style="margin:0;gap:6px">${sel}<button class="icon" type="button" data-del="${d.id}" aria-label="Remove">×</button></span></div>
+      ${facts ? `<small>${esc(facts)}</small>` : ''}${remind}
+      <div class="row" style="margin:8px 0 0;gap:6px">${OPEN.includes(d.stage) ? `<button class="btn small primary" type="button" data-pitch="${d.id}">Copy pitch email</button>` : ''}
+        <label class="field" style="flex:0 1 120px">Pay<input data-f="pay" data-id="${d.id}" inputmode="decimal" value="${d.pay != null ? d.pay : ''}" placeholder="$"></label>
+        <label class="field" style="flex:0 1 120px">Code<input data-f="code" data-id="${d.id}" maxlength="30" value="${esc(d.code || '')}"></label>
+        <label class="field" style="flex:0 1 150px">Post due<input data-f="due" data-id="${d.id}" type="date" value="${esc(d.due || '')}"></label></div></li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    $('dlKit').textContent = kit();
+    $('dlRate').value = st.rate != null ? st.rate : '';
+    const list = X.deals();
+    $('dlList').innerHTML = list.length ? list.map(dealRow).join('') : '<li class="empty">No brands yet. Add the ones you already use first; they’re the easiest yes.</li>';
+    $('dlMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.del) {
+      st.deals = st.deals.filter((d) => d.id !== b.dataset.del);
+      return changed();
+    }
+    const copy = (text, what) =>
+      CM.copy(text).then((ok) => {
+        msg = ok ? `Copied the ${what}. Fill in anything in [brackets].` : 'Couldn’t copy here. Select the text and copy it.';
+        render();
+      });
+    if (b.dataset.pitch) {
+      const d = st.deals.find((x) => x.id === b.dataset.pitch);
+      if (d) copy(pitch(d), 'pitch email');
+    }
+    if (b.id === 'dlCopyKit') copy(kit(), 'media kit');
+  }
+  function onChange(e) {
+    const t = e.target;
+    if (t.dataset.stage) return X.setStage(t.dataset.stage, t.value);
+    if (t.dataset.f) {
+      const d = st.deals.find((x) => x.id === t.dataset.id);
+      if (!d) return;
+      if (t.dataset.f === 'pay') d.pay = CM.money(t.value);
+      if (t.dataset.f === 'code') d.code = t.value.trim().slice(0, 30);
+      if (t.dataset.f === 'due') d.due = D.valid(t.value) ? t.value : '';
+      changed();
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'dlRateForm') {
+      const n = CM.money($('dlRate').value);
+      st.rate = n && n > 0 ? n : null;
+      save();
+      msg = st.rate ? `Rate saved: ${f.usd0(st.rate)} per video.` : 'Rate cleared.';
+    } else {
+      const d = X.add($('dlBrand').value, $('dlWhat').value, $('dlPay').value);
+      msg = d ? `Added ${d.brand}. Copy the pitch when you’re ready.` : 'Type the brand first.';
+      if (d) ['dlBrand', 'dlWhat', 'dlPay'].forEach((id) => ($(id).value = ''));
+    }
+    render();
+  }
+
+  CM.panels.deals = {
+    eyebrow: 'Deals · sponsorships',
+    sub: 'Your media kit from real numbers, your rate, and every brand from idea to paid. Pitches are drafted for you to send yourself.',
+    status: () => X.status(),
+    summary: () => {
+      const a = X.active().map((d) => `${d.brand} (${STAGES[d.stage].toLowerCase()}${d.due ? `, post due ${D.rel(d.due)}` : ''})`);
+      return `Deals: ${X.status()}.${a.length ? ` Active: ${a.join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s5"><header class="card-h"><h3>Media kit</h3><button class="btn small" type="button" id="dlCopyKit">Copy</button></header>
+          <p class="dr-draft" id="dlKit"></p>
+          <form class="row mt" id="dlRateForm"><label class="field" style="flex-basis:140px">Your rate per video<input id="dlRate" inputmode="decimal" placeholder="$" autocomplete="off"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
+          <p class="fine">Built from Analyst, Producer and Librarian, so it updates as your numbers grow.</p></article>
+        <article class="card s7"><header class="card-h"><h3>Brands</h3><span class="fine" id="dlMsg" aria-live="polite"></span></header>
+          <ul class="pr-list" id="dlList"></ul>
+          <form class="row mt" id="dlAdd">
+            <label class="field" style="flex-basis:140px">Brand<input id="dlBrand" maxlength="60" placeholder="Brand name" autocomplete="off"></label>
+            <label class="field" style="flex-basis:220px">What you’d make<input id="dlWhat" maxlength="160" placeholder="1 video a month" autocomplete="off"></label>
+            <label class="field" style="flex-basis:90px">Pay<input id="dlPay" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Ads: paid ads with hard caps. It plans small tests, refuses any test over your caps, and shows
+ * whether each sale cost less than it made. It never connects to an ad account or spends anything:
+ * you set the same caps in Ads Manager and type the results in. Spend goes to Money as a cost.
+ * Saved in the store under 'ads'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'ads';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, daily: null, total: null, minSales: 10, tests: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+  const STATUS = { planned: 'Planned', running: 'Running', done: 'Done' };
+  const safe = (fn, fb) => {
+    try {
+      const v = fn();
+      return v == null ? fb : v;
+    } catch (e) {
+      return fb;
+    }
+  };
+  const salesCount = () => safe(() => CM.sales.count(), 0);
+  const liveProduct = () => safe(() => CM.sales.live()[0], null);
+  const spentAll = () => st.tests.reduce((s, t) => s + (t.spent || 0), 0);
+
+  const A = (CM.ads = {
+    tests: () => st.tests.slice().sort((a, b) => (a.start < b.start ? 1 : -1)),
+    caps: () => ({ daily: st.daily, total: st.total }),
+    /** Ready means a live product that already sells without ads. */
+    ready: () => !!liveProduct() && salesCount() >= st.minSales,
+    /** Ad spend for Money: { date, what, amount }. */
+    spends: () => st.tests.filter((t) => t.spent > 0).map((t) => ({ date: t.start, what: `Ad test: ${t.what}`, amount: t.spent })),
+    spent: spentAll,
+    /** Plan a test. Refused (returns a reason string) when it would go over a cap. */
+    plan(what, daily, days) {
+      what = String(what || '').trim().slice(0, 100);
+      daily = CM.money(daily);
+      days = Math.round(Number(days));
+      if (!what || !daily || daily <= 0 || !(days >= 1 && days <= 30)) return 'Type which video, a daily budget and 1 to 30 days.';
+      if (st.daily == null || st.total == null) return 'Set your daily and total caps first.';
+      if (daily > st.daily) return `That’s over your daily cap of ${f.usd0(st.daily)}.`;
+      const planned = st.tests.filter((t) => t.status !== 'done').reduce((s, t) => s + t.daily * t.days, 0);
+      if (spentAll() + planned + daily * days > st.total) return `That would take you past your total cap of ${f.usd0(st.total)} (${f.usd0(spentAll() + planned)} already spent or planned).`;
+      st.tests.push({ id: CM.uid(), what, daily, days, start: D.today(), status: 'planned', spent: 0, sales: 0, note: '' });
+      changed();
+      return '';
+    },
+    status() {
+      const run = st.tests.filter((t) => t.status === 'running').length;
+      if (run) return `${run} test${run > 1 ? 's' : ''} running · ${f.usd0(spentAll())} spent`;
+      if (!A.ready()) return liveProduct() ? `Not yet: ${salesCount()} of ${st.minSales} sales without ads` : 'Not yet: no live product';
+      return st.tests.length ? `${f.usd0(spentAll())} spent so far` : 'Ready for a first small test';
+    },
+  });
+
+  function verdict(t) {
+    const p = liveProduct();
+    if (!t.spent) return 'No spend typed in yet.';
+    if (!t.sales) return `${f.usd(t.spent)} spent, no sales from it yet.`;
+    const per = t.spent / t.sales;
+    if (!p || p.price == null) return `Each sale cost ${f.usd(per)} in ads.`;
+    const keep = p.price - per;
+    return keep > 0 ? `Each sale cost ${f.usd(per)} in ads. You keep about ${f.usd(keep)} per ${f.usd0(p.price)} sale before store fees.` : `Each sale cost ${f.usd(per)} in ads, more than the ${f.usd0(p.price)} price. Stop this one.`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const p = liveProduct();
+    const n = salesCount();
+    const row = (ok, text) => `<div><dt>${ok ? '✓' : '·'} ${esc(text)}</dt><dd>${ok ? 'Done' : 'Not yet'}</dd></div>`;
+    $('adReady').innerHTML = row(!!p, p ? `${p.name} is live` : 'A live product') + row(n >= st.minSales, `${n} of ${st.minSales} sales without ads`) + row(st.daily != null && st.total != null, 'Caps set');
+    $('adDaily').value = st.daily != null ? st.daily : '';
+    $('adTotal').value = st.total != null ? st.total : '';
+    const list = A.tests();
+    $('adList').innerHTML = list.length
+      ? list
+          .map(
+            (t) => `<li class="w-mail w-card"><div class="w-head"><b>${esc(t.what)}</b><span class="row" style="margin:0;gap:6px"><select data-status="${t.id}" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${t.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select><button class="icon" type="button" data-del="${t.id}" aria-label="Remove">×</button></span></div>
+        <small>${f.usd0(t.daily)} a day for ${t.days} day${t.days > 1 ? 's' : ''} (up to ${f.usd0(t.daily * t.days)}) · from ${esc(D.label(t.start))}</small>
+        <div class="row" style="margin:8px 0 0;gap:6px"><label class="field" style="flex:0 1 120px">Spent<input data-f="spent" data-id="${t.id}" inputmode="decimal" value="${t.spent || ''}" placeholder="$"></label><label class="field" style="flex:0 1 120px">Sales from it<input data-f="sales" data-id="${t.id}" type="number" min="0" step="1" value="${t.sales || ''}"></label></div>
+        <small class="w-src">${esc(verdict(t))}</small></li>`
+          )
+          .join('')
+      : '<li class="empty">No tests yet.</li>';
+    $('adMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (b && b.dataset.del) {
+      st.tests = st.tests.filter((t) => t.id !== b.dataset.del);
+      changed();
+    }
+  }
+  function onChange(e) {
+    const t = st.tests.find((x) => x.id === (e.target.dataset.status || e.target.dataset.id));
+    if (!t) return;
+    if (e.target.dataset.status) t.status = STATUS[e.target.value] ? e.target.value : t.status;
+    if (e.target.dataset.f === 'spent') t.spent = Math.max(0, CM.money(e.target.value) || 0);
+    if (e.target.dataset.f === 'sales') t.sales = Math.max(0, Math.round(Number(e.target.value) || 0));
+    msg = st.total != null && spentAll() > st.total ? `Spent ${f.usd0(spentAll())}, past your total cap of ${f.usd0(st.total)}. Pause the ads in Ads Manager.` : '';
+    changed();
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'adCaps') {
+      const d = CM.money($('adDaily').value);
+      const t = CM.money($('adTotal').value);
+      if (!d || !t || d <= 0 || t < d) msg = 'Type a daily cap and a total cap at least as big.';
+      else {
+        st.daily = d;
+        st.total = t;
+        save();
+        msg = `Caps saved: ${f.usd0(d)} a day, ${f.usd0(t)} total. Set the same in Ads Manager.`;
+      }
+    } else {
+      const why = A.plan($('adWhat').value, $('adDay').value, $('adDays').value);
+      msg = why || 'Planned. Start it in Ads Manager with the same budget, then set it to Running here.';
+      if (!why) ['adWhat', 'adDay', 'adDays'].forEach((id) => ($(id).value = ''));
+    }
+    render();
+  }
+
+  CM.panels.ads = {
+    eyebrow: 'Ads · paid ads with hard caps',
+    sub: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account or spends anything.',
+    status: () => A.status(),
+    summary: () => `Ads: ${A.status()}.${st.daily != null ? ` Caps ${f.usd0(st.daily)} a day, ${f.usd0(st.total)} total.` : ' No caps set.'}`,
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s6"><header class="card-h"><h3>Ready for ads?</h3></header><dl class="kv" id="adReady"></dl>
+          <p class="fine mt">Ads make something that already sells sell more. If it doesn’t sell from your own videos yet, paying for views won’t fix that.</p></article>
+        <article class="card s6"><header class="card-h"><h3>Your caps</h3></header>
+          <form class="row" id="adCaps"><label class="field">Most per day<input id="adDaily" inputmode="decimal" placeholder="$10" autocomplete="off"></label><label class="field">Most in total<input id="adTotal" inputmode="decimal" placeholder="$100" autocomplete="off"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
+          <p class="fine mt">Jarvis can’t see or change your ad account. Set the same caps in TikTok Ads Manager so they’re enforced there too.</p></article>
+        <article class="card s12"><header class="card-h"><h3>Tests</h3><span class="fine" id="adMsg" aria-live="polite"></span></header>
+          <ul class="pr-list" id="adList"></ul>
+          <form class="row mt" id="adPlan">
+            <label class="field" style="flex-basis:260px">Which video to boost<input id="adWhat" maxlength="100" placeholder="Launch video" autocomplete="off"></label>
+            <label class="field" style="flex-basis:100px">Per day<input id="adDay" inputmode="decimal" placeholder="$5" autocomplete="off"></label>
+            <label class="field" style="flex-basis:80px">Days<input id="adDays" type="number" min="1" max="30" step="1" placeholder="5"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Plan test</button>
+          </form></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Community: comments and DMs worth answering. Jarvis can't read your TikTok comments, so you log the
+ * ones that matter (people asking to buy, for coaching, brands, good questions) and it drafts a reply
+ * in your voice to copy. One tap turns a question into a video idea in Writer or a brand into a lead
+ * in Deals. Nothing is posted or sent.
+ * Saved in the store under 'community'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'community';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, items: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const KINDS = { buyer: 'Wants to buy', coaching: 'Wants coaching', collab: 'Brand or collab', question: 'Question', hater: 'Hater' };
+  function guess(text) {
+    const t = String(text).toLowerCase();
+    if (/collab|brand|partner|sponsor|ambassador|promo|pr package|work with you/.test(t)) return 'collab';
+    if (/coach|train me|online coaching|program for me|write me a/.test(t)) return 'coaching';
+    if (/\bbuy\b|price|how much|cost|\blink\b|where (can|do) i get|selling|your program|the playbook/.test(t)) return 'buyer';
+    if (/fake|\bcap\b|cringe|weak|steroid|juice|natty|\bnatural\?|\blight\b|half rep|high ?hips/.test(t)) return 'hater';
+    return 'question';
+  }
+  const product = () => {
+    try {
+      const all = CM.maker.products();
+      return all.find((p) => p.status === 'live') || all.find((p) => p.status === 'ready') || null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /** A short reply in your voice. Edit before you send it. */
+  function draft(i) {
+    const p = product();
+    const live = p && p.status === 'live';
+    if (i.kind === 'buyer') return live ? `It’s the ${p.name}${p.price != null ? `, ${f.usd0(p.price)}` : ''}. Link’s in my bio.` : p ? `${p.name} drops soon. Follow so you catch it.` : `Nothing for sale yet. It’s coming, so follow and you’ll see it first.`;
+    if (i.kind === 'coaching') return live ? `Not taking clients right now. The ${p.name} is the exact plan I’m running for my own meet. Link’s in my bio.` : `Not taking clients right now. Drop your question here and I might answer it in a video.`;
+    if (i.kind === 'collab') return `Appreciate it. Send me the details: what you have in mind, timing and budget.`;
+    if (i.kind === 'question') return `Good question. Answering this one in a video.`;
+    return '';
+  }
+
+  const C = (CM.community = {
+    items: () => st.items.slice().sort((a, b) => (a.date < b.date ? 1 : -1)),
+    open: () => C.items().filter((i) => i.status === 'open'),
+    draft,
+    add(who, text, where, kind) {
+      text = String(text || '').trim().slice(0, 500);
+      if (!text) return null;
+      const i = { id: CM.uid(), who: String(who || '').trim().replace(/^@/, '').slice(0, 40), text, where: where === 'dm' ? 'dm' : 'comment', kind: KINDS[kind] ? kind : guess(text), status: 'open', date: D.today(), doneOn: '', video: '', deal: '' };
+      st.items.push(i);
+      changed();
+      return i;
+    },
+    done(id) {
+      const i = st.items.find((x) => x.id === id);
+      if (!i) return;
+      i.status = i.status === 'open' ? 'done' : 'open';
+      i.doneOn = i.status === 'done' ? D.today() : '';
+      changed();
+    },
+    /** Turn a comment into a video idea in Writer (a reply video). */
+    toVideo(id) {
+      const i = st.items.find((x) => x.id === id);
+      if (!i || !CM.tiktok) return null;
+      const w = CM.tiktok.addIdea(`Reply: ${i.text.slice(0, 120)}`, i.who ? `@${i.who} asked…` : '');
+      if (w) {
+        i.video = w.id;
+        changed();
+      }
+      return w;
+    },
+    /** Turn a brand message into a lead in Deals. */
+    toDeal(id) {
+      const i = st.items.find((x) => x.id === id);
+      if (!i || !CM.deals) return null;
+      const d = CM.deals.add(i.who || 'New brand', `They reached out: ${i.text.slice(0, 120)}`, null, 'talking');
+      if (d) {
+        i.deal = d.id;
+        changed();
+      }
+      return d;
+    },
+    /** Studio checkboxes: tick('done', id). */
+    tick(kind, id) {
+      if (kind === 'done') C.done(id);
+    },
+    status() {
+      const n = C.open().length;
+      if (!st.items.length) return 'Nothing logged yet';
+      const buy = C.open().filter((i) => i.kind === 'buyer' || i.kind === 'collab').length;
+      return n ? `${n} to answer${buy ? ` · ${buy} from buyers or brands` : ''}` : 'All answered';
+    },
+  });
+
+  function itemRow(i) {
+    const d = draft(i);
+    const acts = [
+      d ? `<button class="btn small primary" type="button" data-copy="${i.id}">Copy reply</button>` : '',
+      (i.kind === 'question' || i.kind === 'hater') && !i.video ? `<button class="btn small" type="button" data-video="${i.id}">Make it a video</button>` : '',
+      i.video ? '<span class="fine" style="margin:0">In Writer</span>' : '',
+      i.kind === 'collab' && !i.deal ? `<button class="btn small" type="button" data-deal="${i.id}">Add to Deals</button>` : '',
+      i.deal ? '<span class="fine" style="margin:0">In Deals</span>' : '',
+      `<button class="btn small" type="button" data-done="${i.id}">${i.status === 'open' ? 'Done' : 'Reopen'}</button>`,
+      `<button class="icon" type="button" data-del="${i.id}" aria-label="Remove">×</button>`,
+    ].join('');
+    return `<li class="w-mail w-card${i.status === 'done' ? ' sx-sent' : ''}"><div class="w-head"><b>${i.who ? `@${esc(i.who)}: ` : ''}“${esc(i.text)}”</b><span class="tag">${esc(KINDS[i.kind])} · ${i.where === 'dm' ? 'DM' : 'comment'}</span></div>
+      ${i.status === 'open' ? (d ? `<p class="dr-draft">${esc(d)}</p>` : '<small class="w-src">Skip it, or stitch it in a video if the argument is worth answering.</small>') : ''}
+      <div class="row" style="margin:8px 0 0;gap:6px">${acts}</div></li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const open = C.open();
+    $('cmOpen').innerHTML = open.length ? open.map(itemRow).join('') : '<li class="empty">Nothing waiting. When a comment or DM is worth answering, add it below.</li>';
+    const done = C.items().filter((i) => i.status === 'done').slice(0, 8);
+    $('cmDone').innerHTML = done.map(itemRow).join('');
+    $('cmDoneH').hidden = !done.length;
+    $('cmMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.done) return C.done(b.dataset.done);
+    if (b.dataset.del) {
+      st.items = st.items.filter((i) => i.id !== b.dataset.del);
+      return changed();
+    }
+    if (b.dataset.video) {
+      msg = C.toVideo(b.dataset.video) ? 'Added to Writer as a reply video.' : 'Writer isn’t loaded, so nothing was added.';
+      return render();
+    }
+    if (b.dataset.deal) {
+      msg = C.toDeal(b.dataset.deal) ? 'Added to Deals as “Talking”.' : 'Deals isn’t loaded, so nothing was added.';
+      return render();
+    }
+    if (b.dataset.copy) {
+      const i = st.items.find((x) => x.id === b.dataset.copy);
+      if (i)
+        CM.copy(draft(i)).then((ok) => {
+          msg = ok ? 'Copied. Paste it into TikTok and change anything that doesn’t sound like you.' : 'Couldn’t copy here. Select the text and copy it.';
+          render();
+        });
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const i = C.add($('cmWho').value, $('cmText').value, $('cmWhere').value, $('cmKind').value);
+    msg = i ? `Added as “${KINDS[i.kind]}”.` : 'Type what they said first.';
+    if (i) {
+      $('cmWho').value = '';
+      $('cmText').value = '';
+      $('cmKind').value = '';
+    }
+    render();
+  }
+
+  CM.panels.community = {
+    eyebrow: 'Community · comments, DMs and collabs',
+    sub: 'The comments and DMs worth answering, with a reply drafted in your voice. Questions become videos and brands become deals with one tap. Nothing is posted or sent.',
+    status: () => C.status(),
+    summary: () => {
+      const open = C.open();
+      return `Community: ${C.status()}.${open.length ? ` Waiting: ${open.slice(0, 3).map((i) => `${i.who ? '@' + i.who : 'someone'} (${KINDS[i.kind].toLowerCase()})`).join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s12"><header class="card-h"><h3>To answer</h3><span class="fine" id="cmMsg" aria-live="polite"></span></header>
+          <ul class="pr-list" id="cmOpen"></ul>
+          <form class="row mt" id="cmAdd">
+            <label class="field" style="flex-basis:130px">Who<input id="cmWho" maxlength="40" placeholder="@handle" autocomplete="off"></label>
+            <label class="field" style="flex-basis:320px">What they said<input id="cmText" maxlength="500" placeholder="Where can I get your program?" autocomplete="off"></label>
+            <label class="field" style="flex-basis:110px">Where<select id="cmWhere"><option value="comment">Comment</option><option value="dm">DM</option></select></label>
+            <label class="field" style="flex-basis:150px">Kind<select id="cmKind"><option value="">Guess for me</option>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+          <p class="fine mt">Jarvis can’t read your TikTok comments, so add the ones worth answering: people asking to buy or for coaching, brands, and questions that would make a good video.</p></article>
+        <article class="card s12" id="cmDoneH"><header class="card-h"><h3>Answered</h3></header><ul class="pr-list" id="cmDone"></ul></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Reviewer: reads a script or caption before you post it. It checks it against your real numbers
+ * (lifts, followers, views), the voice guide's "never" list, sponsor rules (#ad, the paid partnership
+ * label, licensed music), blanks left in [brackets], and claims that get videos pulled or buyers upset.
+ * The checks are plain rules, so it works without Claude. It only reads; it changes nothing.
+ * Saved in the store under 'reviewer' (your numbers and the last few checks).
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'reviewer';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, nums: { squat: null, bench: null, deadlift: null, bw: null }, last: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let result = null;
+  const LIFTS = { squat: 'squat', bench: 'bench', deadlift: 'deadlift' };
+  const safe = (fn, fb) => {
+    try {
+      const v = fn();
+      return v == null ? fb : v;
+    } catch (e) {
+      return fb;
+    }
+  };
+  // '2.3M', '40k', '1,200', '2 million' as a number.
+  const amount = (n, unit) => {
+    const v = parseFloat(String(n).replace(/,/g, ''));
+    const u = String(unit || '').toLowerCase();
+    return v * (u === 'k' || u === 'thousand' ? 1e3 : u === 'm' || u === 'million' ? 1e6 : 1);
+  };
+
+  /** Check a draft. Returns { fix: [..], check: [..], words, seconds }. */
+  function check(text, opts = {}) {
+    text = String(text || '');
+    const low = text.toLowerCase();
+    const fix = [];
+    const chk = [];
+    const words = (text.match(/\S+/g) || []).length;
+    const seconds = Math.round(words / 2.5);
+
+    // Sponsors and #ad
+    const brands = safe(() => CM.deals.brands(), []).filter((b) => b && b.length > 2);
+    const brandHit = brands.find((b) => low.includes(b.toLowerCase()));
+    const sponsorWords = /\b(sponsor(ed|s)?|discount|promo ?code|my code|use code|code [a-z0-9]{3,}|% ?off|affiliate|gifted|paid partner(ship)?)\b/i.test(text);
+    const sponsored = !!(opts.sponsored || brandHit || sponsorWords);
+    const adAt = text.search(/#ad\b|#sponsored\b/i);
+    if (sponsored && adAt < 0) fix.push(`This reads as sponsored${brandHit ? ` (${brandHit})` : ''} but has no #ad. Put #ad on screen and at the start of the caption, and turn on TikTok’s paid partnership label.`);
+    else if (sponsored && adAt > 100) chk.push('#ad is far down. Move it to the start of the caption, where people see it before “more”.');
+    if (sponsored) chk.push('Sponsored: use a sound from TikTok’s Commercial Music Library or your own audio, not a regular trending song.');
+
+    // Blanks
+    const blanks = [...new Set((text.match(/\[[^\]\n]{1,40}\]/g) || []).concat(text.match(/\b(TODO|TBD|XXX+)\b/g) || []))];
+    if (blanks.length) fix.push(`Fill in before posting: ${blanks.slice(0, 6).join(', ')}${blanks.length > 6 ? '…' : ''}`);
+
+    // Lift numbers against your real ones
+    const said = [];
+    const re1 = /(\d{2,4})\s*(?:lbs?|pounds)?\s*(squat|bench|deadlift|dead|pull)/gi;
+    const re2 = /(squat|bench|deadlift|pull(?:ed)?)\w*\s*(?:of|at|is|was|for)?\s*(\d{2,4})/gi;
+    let m;
+    while ((m = re1.exec(text))) said.push([m[2], Number(m[1])]);
+    while ((m = re2.exec(text))) said.push([m[1], Number(m[2])]);
+    const seen = new Set();
+    for (const [w, n] of said) {
+      const lift = /squat/i.test(w) ? 'squat' : /bench/i.test(w) ? 'bench' : 'deadlift';
+      const best = st.nums[lift];
+      const k = lift + n;
+      if (seen.has(k) || best == null || n < 100) continue;
+      seen.add(k);
+      if (n > best) fix.push(`You say ${n} ${lift}, but your best on record is ${best}. If that’s a new PR, update your numbers below.`);
+    }
+    const bw = /(?:weigh|weighing|bodyweight|body weight)\D{0,12}(\d{2,3})/i.exec(text);
+    if (bw && st.nums.bw && Math.abs(Number(bw[1]) - st.nums.bw) > 5) chk.push(`You say you weigh ${bw[1]}; your numbers say ${st.nums.bw}.`);
+
+    // Followers and views against Analyst
+    const tk = CM.tiktok;
+    const stats = safe(() => tk.stats(), {});
+    const top = safe(() => tk.top(), null);
+    const re3 = /(\d[\d,.]*)\s*(k|m|thousand|million)?\s*(followers|views)/gi;
+    while ((m = re3.exec(text))) {
+      const v = amount(m[1], m[2]);
+      if (m[3].toLowerCase() === 'followers' && stats.followers && v > stats.followers * 1.15) fix.push(`You say ${m[0]}, but you have ${tk.compact(stats.followers)} followers.`);
+      if (m[3].toLowerCase() === 'views' && top && top.views && v > top.views * 1.15) fix.push(`You say ${m[0]}, but your biggest video has ${tk.compact(top.views)} views.`);
+    }
+
+    // Claims
+    const claim = text.match(/\b(guarantee[ds]?|cures?|cured|clinically|proven to|scientifically proven|lose \d+ ?(?:lbs?|pounds) in|burns? fat fast|detox|get rich|passive income|100% (?:results|guaranteed))\b/i);
+    if (claim) fix.push(`“${claim[0]}” is a promise people (and TikTok) can hold you to. Say what happened to you instead.`);
+
+    // Voice guide
+    const never = safe(() => CM.librarian.voice().never, '');
+    for (const w of String(never).split(/[,\n;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.length >= 3)) {
+      if (low.includes(w)) fix.push(`Your voice guide says never: “${w}”.`);
+    }
+
+    // Shape
+    const first = (text.trim().split(/[.!?](?:\s|$)|\n/)[0] || '').trim();
+    const fw = (first.match(/\S+/g) || []).length;
+    if (fw > 14) chk.push(`The first line is ${fw} words. Hooks that land are usually under 10.`);
+    const tags = (text.match(/#\w+/g) || []).length;
+    if (tags > 5) chk.push(`${tags} hashtags. Three to five is plenty.`);
+    if (seconds > 75) chk.push(`About ${seconds} seconds spoken. Long for one video; cut it or make it a part 2.`);
+
+    return { fix, check: chk, words, seconds, sponsored };
+  }
+
+  const R = (CM.reviewer = {
+    check,
+    nums: () => ({ ...st.nums }),
+    last: () => st.last.slice(),
+    /** Check and remember the result (title and counts only, not the text). */
+    review(text, opts) {
+      const r = check(text, opts);
+      const title = String(text).trim().split('\n')[0].slice(0, 70) || 'Draft';
+      st.last.unshift({ id: CM.uid(), date: D.today(), title, fix: r.fix.length, check: r.check.length });
+      st.last = st.last.slice(0, 12);
+      save();
+      return r;
+    },
+    status() {
+      const l = st.last[0];
+      if (!l) return 'Paste a draft to check';
+      return l.fix ? `Last draft: ${l.fix} to fix` : 'Last draft: nothing to fix';
+    },
+  });
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    for (const k of ['squat', 'bench', 'deadlift', 'bw']) $('rvN' + k).value = st.nums[k] != null ? st.nums[k] : '';
+    if (result) {
+      const li = (cls, t) => `<li class="w-mail"><div><b><span class="rv-dot ${cls}" aria-hidden="true"></span>${esc(t)}</b></div></li>`;
+      $('rvOut').innerHTML =
+        (result.fix.length ? result.fix.map((t) => li('fix', t)).join('') : li('ok', 'Nothing to fix.')) +
+        result.check.map((t) => li('chk', t)).join('');
+      $('rvMeta').textContent = `${result.words} words · about ${result.seconds} seconds spoken${result.sponsored ? ' · reads as sponsored' : ''}`;
+    } else {
+      $('rvOut').innerHTML = '<li class="empty">Paste a script or caption and press Check.</li>';
+      $('rvMeta').textContent = '';
+    }
+    $('rvLast').innerHTML = st.last.length
+      ? st.last.slice(0, 6).map((l) => `<li class="w-mail"><div><b>${esc(l.title)}</b><small class="w-src">${esc(D.label(l.date))} · ${l.fix ? `${l.fix} to fix` : 'nothing to fix'}${l.check ? ` · ${l.check} to check` : ''}</small></div></li>`).join('')
+      : '<li class="empty">No drafts checked yet.</li>';
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'rvNums') {
+      for (const k of ['squat', 'bench', 'deadlift', 'bw']) {
+        const n = Number($('rvN' + k).value);
+        st.nums[k] = $('rvN' + k).value.trim() && n > 0 ? n : null;
+      }
+      save();
+    } else {
+      const text = $('rvText').value;
+      result = text.trim() ? R.review(text, { sponsored: $('rvSp').checked }) : null;
+    }
+    render();
+  }
+
+  CM.panels.reviewer = {
+    eyebrow: 'Reviewer · checks drafts first',
+    sub: 'Paste a script or caption. It checks your numbers, the #ad rules, blanks left in [brackets], risky claims and your voice guide before anything goes out.',
+    status: () => R.status(),
+    summary: () => {
+      const l = st.last[0];
+      return `Reviewer: ${R.status()}.${l ? ` That was “${l.title}”.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s7"><header class="card-h"><h3>Check a draft</h3><span class="fine" id="rvMeta"></span></header>
+          <form id="rvForm"><label class="field">Script or caption<textarea id="rvText" rows="8" placeholder="Paste what you’ll say, the on-screen text and the caption"></textarea></label>
+            <div class="row"><label class="co-habit" style="flex:1 1 auto"><input type="checkbox" id="rvSp"><span>This is a sponsored post</span></label><button class="btn primary" type="submit">Check</button></div></form>
+          <ul class="pr-list mt" id="rvOut"></ul></article>
+        <article class="card s5"><header class="card-h"><h3>Your real numbers</h3></header>
+          <form class="row" id="rvNums">
+            <label class="field">Squat<input id="rvNsquat" type="number" min="0" step="0.5"></label>
+            <label class="field">Bench<input id="rvNbench" type="number" min="0" step="0.5"></label>
+            <label class="field">Deadlift<input id="rvNdeadlift" type="number" min="0" step="0.5"></label>
+            <label class="field">Bodyweight<input id="rvNbw" type="number" min="0" step="0.5"></label>
+            <button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
+          <p class="fine">Followers and views come from Analyst; the “never” list from Librarian; sponsor names from Deals.</p>
+          <h3 class="mk-h">Recent checks</h3><ul class="pr-list" id="rvLast"></ul></article>
+      </div>`;
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) root.removeEventListener('submit', onSubmit);
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Newsletter: an email list you own, so losing an app can't take your audience.
+ * A setup checklist, your signup link, a subscriber count you log, and each week's email drafted from
+ * what you posted, trained and launched. You copy it into your email tool and send it yourself;
+ * Jarvis never sends email. On your send day, Planner reminds you until you mark the week sent.
+ * Saved in the store under 'newsletter'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const f = CM.fmt;
+  const KEY = 'newsletter';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, signup: '', day: 0, steps: {}, counts: [], sent: [] };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  let msg = '';
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const STEPS = [
+    ['tool', 'Pick a free email tool', 'Kit, beehiiv, MailerLite and Buttondown all have free plans for small lists.'],
+    ['page', 'Make a signup page', 'Every tool makes one. Paste its link below.'],
+    ['bio', 'Put the signup link in your bio', 'Next to your product link, so people who like the videos can follow you off TikTok.'],
+    ['first', 'Send your first email', 'Short is fine: who you are, what you’re training for, and what they’ll get each week.'],
+  ];
+  const safe = (fn, fb) => {
+    try {
+      const v = fn();
+      return v == null ? fb : v;
+    } catch (e) {
+      return fb;
+    }
+  };
+  const week = (k = D.today()) => D.weekStart(k);
+
+  /** This week's email, built from the other desks. [Brackets] are yours to fill in. */
+  function draft() {
+    const ws = week();
+    const posted = safe(() => CM.producer.posts().filter((p) => p.date >= ws && p.date <= D.add(ws, 6) && p.posted).map((p) => p.title), []);
+    const planned = safe(() => CM.producer.posts().filter((p) => p.date >= ws && p.date <= D.add(ws, 6) && !p.posted).map((p) => p.title), []);
+    const trained = safe(() => CM.coach.trainedThisWeek(), null);
+    const live = safe(() => CM.sales.live()[0], null);
+    const store = safe(() => CM.sales.storeUrl(), '');
+    const subject = posted[0] || planned[0] ? `This week: ${(posted[0] || planned[0]).toLowerCase()}` : 'This week in training';
+    const lines = ['Hey,', '', 'Here’s the week.', ''];
+    const vids = posted.length ? posted : planned;
+    if (vids.length) lines.push(posted.length ? 'What I posted:' : 'What’s coming on TikTok:', ...vids.map((t) => `- ${t}`), '');
+    if (trained) lines.push(`Training: in the gym ${trained} of the last 7 days. [How it went, one line.]`, '');
+    lines.push('One thing to try this week:', '[Your tip.]', '');
+    if (live) lines.push(`If you’re prepping for a meet, the ${live.name} is what I’m running${store ? `: ${store}` : '. Link’s in my bio.'}`, '');
+    lines.push('See you next week.', '[Your name]');
+    return { subject: subject.charAt(0).toUpperCase() + subject.slice(1), body: lines.join('\n') };
+  }
+
+  const N = (CM.newsletter = {
+    draft,
+    subscribers: () => (st.counts.length ? st.counts[st.counts.length - 1].n : null),
+    sentThisWeek: () => st.sent.some((s) => s.week === week()),
+    sendDay: () => st.day,
+    /** Planner asks: is this the day to send, and not sent yet? */
+    dueOn: (k) => !!(st.signup || st.steps.first) && new Date(D.parse(k)).getDay() === st.day && !st.sent.some((s) => s.week === week(k)) && k >= D.today(),
+    status() {
+      const n = N.subscribers();
+      const done = STEPS.filter(([id]) => st.steps[id]).length;
+      if (!st.signup && done < 2) return done ? `Setting up: ${done} of ${STEPS.length} steps` : 'No list yet';
+      return `${n != null ? `${n.toLocaleString('en-US')} subscriber${n === 1 ? '' : 's'} · ` : ''}${N.sentThisWeek() ? 'this week sent' : 'this week’s email not sent'}`;
+    },
+  });
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    $('nlSteps').innerHTML = STEPS.map(([id, t, why]) => `<label class="co-habit"><input type="checkbox" data-step="${id}"${st.steps[id] ? ' checked' : ''}><span>${esc(t)}<small class="fine" style="display:block;margin:2px 0 0">${esc(why)}</small></span></label>`).join('');
+    $('nlUrl').value = st.signup || '';
+    $('nlOpen').hidden = !st.signup;
+    if (st.signup) $('nlOpen').href = st.signup;
+    $('nlDay').value = String(st.day);
+    const d = draft();
+    $('nlSubject').textContent = d.subject;
+    $('nlBody').textContent = d.body;
+    $('nlSent').textContent = N.sentThisWeek() ? 'Undo sent' : 'Mark this week sent';
+    const c = st.counts.slice(-6).reverse();
+    $('nlCounts').innerHTML = c.length ? c.map((x, i) => {
+      const prev = st.counts[st.counts.length - 2 - i];
+      const dlt = prev ? x.n - prev.n : null;
+      return `<div><dt>${esc(D.label(x.date))}</dt><dd>${x.n.toLocaleString('en-US')}${dlt ? ` (${dlt > 0 ? '+' : ''}${dlt})` : ''}</dd></div>`;
+    }).join('') : '<div><dt>Subscribers</dt><dd>None logged yet</dd></div>';
+    $('nlMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = draft();
+    const copy = (t, what) =>
+      CM.copy(t).then((ok) => {
+        msg = ok ? `Copied the ${what}.` : 'Couldn’t copy here. Select the text and copy it.';
+        render();
+      });
+    if (b.id === 'nlCopySubj') copy(d.subject, 'subject');
+    if (b.id === 'nlCopyBody') copy(d.body, 'email. Fill in the [brackets], then send it from your email tool');
+    if (b.id === 'nlSent') {
+      const w = week();
+      if (st.sent.some((s) => s.week === w)) st.sent = st.sent.filter((s) => s.week !== w);
+      else st.sent.push({ week: w, date: D.today(), subject: d.subject });
+      st.sent = st.sent.slice(-52);
+      if (!st.steps.first) st.steps.first = D.today();
+      changed();
+    }
+  }
+  function onChange(e) {
+    const t = e.target;
+    if (t.dataset.step) {
+      if (t.checked) st.steps[t.dataset.step] = D.today();
+      else delete st.steps[t.dataset.step];
+      changed();
+    }
+    if (t.id === 'nlDay') {
+      st.day = Math.max(0, Math.min(6, Number(t.value) || 0));
+      changed();
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    if (e.target.id === 'nlUrlForm') {
+      const u = CM.https($('nlUrl').value);
+      if ($('nlUrl').value.trim() && !u) msg = 'Use the full https:// link.';
+      else {
+        st.signup = u;
+        if (u) st.steps.page = st.steps.page || D.today();
+        msg = u ? 'Saved your signup link.' : 'Removed the signup link.';
+        save();
+      }
+    } else {
+      const n = Math.round(Number($('nlCount').value));
+      if (!(n >= 0) || $('nlCount').value.trim() === '') msg = 'Type the number from your email tool.';
+      else {
+        st.counts = st.counts.filter((x) => x.date !== D.today()).concat({ date: D.today(), n }).slice(-60);
+        $('nlCount').value = '';
+        msg = 'Logged.';
+        save();
+      }
+    }
+    render();
+  }
+
+  CM.panels.newsletter = {
+    eyebrow: 'Newsletter · a list you own',
+    sub: 'An email list so no app can take your audience. Each week’s email is drafted from what you posted and trained; you send it from your email tool.',
+    status: () => N.status(),
+    summary: () => `Newsletter: ${N.status()}. Send day is ${DAYS[st.day]}.`,
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s5"><header class="card-h"><h3>Set up</h3></header>
+          <div class="co-habits" id="nlSteps"></div>
+          <form class="row mt" id="nlUrlForm"><label class="field" style="flex-basis:100%">Signup link<input id="nlUrl" placeholder="https://…" autocomplete="off"></label><button class="btn small" type="submit">Save</button><a class="btn small" id="nlOpen" target="_blank" rel="noopener" hidden>Open</a></form>
+          <h3 class="mk-h">Subscribers</h3><dl class="kv" id="nlCounts"></dl>
+          <form class="row" id="nlCountForm"><label class="field">Count today<input id="nlCount" type="number" min="0" step="1"></label><button class="btn small" type="submit" style="align-self:flex-end">Log</button></form></article>
+        <article class="card s7"><header class="card-h"><h3>This week’s email</h3><span class="fine" id="nlMsg" aria-live="polite"></span></header>
+          <p class="fine" style="margin:0 0 4px">Subject</p><p class="dr-draft" id="nlSubject"></p>
+          <p class="fine" style="margin:10px 0 4px">Email</p><p class="dr-draft" id="nlBody"></p>
+          <div class="row mt"><button class="btn small" type="button" id="nlCopySubj">Copy subject</button><button class="btn small primary" type="button" id="nlCopyBody">Copy email</button><button class="btn small" type="button" id="nlSent"></button>
+            <label class="field" style="flex:0 1 150px">Send day<select id="nlDay">${DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select></label></div>
+          <p class="fine mt">Jarvis never sends email. Copy this into your email tool, fill in the [brackets], and send it from there.</p></article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Rules: the business setup checklist. Taxes and records, posting rules (sponsor disclosure,
+ * music on paid posts, no fake engagement), and selling rules (disclaimer, refunds, sales tax, claims).
+ * Plain-language reminders to tick off, not legal or tax advice: the items that need a pro say so.
+ * Saved in the store under 'rules'.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'rules';
+
+  let st = CM.store.get(KEY, null);
+  if (!st || st.v !== 1) st = { v: 1, done: {}, skip: {} };
+  const save = () => CM.store.set(KEY, st);
+  let root = null;
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  const ITEMS = [
+    ['Money and taxes', 'records', 'Keep a record of every business dollar', 'Sales, sponsor pay and creator payouts all count as income for taxes, even small amounts and even when no tax form shows up. Money keeps the record.', 'money'],
+    ['Money and taxes', 'aside', 'Set money aside for taxes', 'Nobody takes taxes out of business money for you. Money shows what to set aside; a tax pro can give you the right percentage.', 'money'],
+    ['Money and taxes', 'ein', 'Get a free EIN (optional)', 'Lets you give brands a business number instead of your Social Security number on a W-9. It’s free at irs.gov; never pay a website for one.', ''],
+    ['Money and taxes', 'forms', 'Keep W-9s and 1099s together', 'Brands that pay you usually ask for a W-9 and may send a 1099 early in the year. Keep them for tax time.', ''],
+    ['Money and taxes', 'llc', 'Decide on an LLC later', 'You don’t need one to start selling. It costs a state filing fee plus a yearly fee, so most people wait until the business makes steady money, then ask a pro.', ''],
+    ['Posting', 'disclose', 'Disclose every sponsored post', 'Say the brand sponsors you, put #ad on screen and at the start of the caption, and turn on TikTok’s paid partnership label. The FTC wants it easy to notice; the label alone may not be enough.', 'deals'],
+    ['Posting', 'music', 'Licensed music on sponsored posts', 'Paid posts shouldn’t use regular trending songs. Pick from TikTok’s Commercial Music Library or use your own audio.', ''],
+    ['Posting', 'fake', 'No bought followers or engagement groups', 'TikTok removes fake engagement, and brands check for it before they pay.', ''],
+    ['Posting', 'contracts', 'Read sponsor contracts before you sign', 'Check how long they can use your videos, whether you can’t work with other brands, exactly what you must post, and when you get paid.', 'deals'],
+    ['Selling', 'disclaimer', 'Put a health disclaimer in the product', 'One line is enough: not medical advice; check with a doctor before starting a training program.', 'maker'],
+    ['Selling', 'refunds', 'Write a refund policy', 'Say what happens if someone wants their money back, and put it on the listing so nobody is surprised.', 'sales'],
+    ['Selling', 'salestax', 'Check sales tax on digital products', 'If you sell on Payhip, it handles EU and UK VAT for you. In the US, whether downloads are taxed depends on the state, so check your state’s rule.', ''],
+    ['Selling', 'claims', 'Only promise what you can back up', 'No “guaranteed PR” or “add 50 lb in 12 weeks”. Say what the program is and what it did for you. Reviewer flags these.', 'reviewer'],
+  ].map(([group, id, title, why, open]) => ({ group, id, title, why, open }));
+
+  const R = (CM.rules = {
+    items: () => ITEMS.map((i) => ({ ...i, done: !!st.done[i.id], skip: !!st.skip[i.id] })),
+    todo: () => R.items().filter((i) => !i.done && !i.skip),
+    toggle(id) {
+      if (!ITEMS.some((i) => i.id === id)) return;
+      if (st.done[id]) delete st.done[id];
+      else st.done[id] = D.today();
+      changed();
+    },
+    /** Studio checkboxes: tick('done', id). */
+    tick(kind, id) {
+      if (kind === 'done') R.toggle(id);
+    },
+    status() {
+      const n = R.items().filter((i) => i.done || i.skip).length;
+      return n === ITEMS.length ? 'All set' : `${n} of ${ITEMS.length} done`;
+    },
+  });
+
+  function render() {
+    if (!root) return;
+    const groups = [...new Set(ITEMS.map((i) => i.group))];
+    root.querySelector('#ruList').innerHTML = groups
+      .map(
+        (g) => `<h3 class="mk-h">${esc(g)}</h3><div class="co-habits">${R.items()
+          .filter((i) => i.group === g)
+          .map(
+            (i) => `<div class="co-habit ru-item${i.skip ? ' ru-skip' : ''}"><input type="checkbox" data-done="${i.id}" aria-label="${esc(i.title)}"${i.done ? ' checked' : ''}${i.skip ? ' disabled' : ''}><span>${esc(i.title)}<small class="fine" style="display:block;margin:2px 0 0">${esc(i.why)}</small></span>
+            <span class="row" style="margin:0 0 0 auto;gap:6px;flex-wrap:nowrap">${i.open ? `<button class="btn small" type="button" data-open="${i.open}">Open</button>` : ''}<button class="btn small" type="button" data-skip="${i.id}">${i.skip ? 'Undo' : 'Not for me'}</button></span></div>`
+          )
+          .join('')}</div>`
+      )
+      .join('');
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.open && CM.app) return CM.app.open(b.dataset.open);
+    if (b.dataset.skip) {
+      if (st.skip[b.dataset.skip]) delete st.skip[b.dataset.skip];
+      else st.skip[b.dataset.skip] = true;
+      changed();
+    }
+  }
+  function onChange(e) {
+    if (e.target.dataset.done) R.toggle(e.target.dataset.done);
+  }
+
+  CM.panels.rules = {
+    eyebrow: 'Rules · business setup',
+    sub: 'Taxes and records, posting rules and selling rules, in plain words. Reminders to tick off, not legal or tax advice; the ones that need a pro say so.',
+    status: () => R.status(),
+    summary: () => {
+      const next = R.todo().slice(0, 3).map((i) => i.title);
+      return `Rules: ${R.status()}.${next.length ? ` Next: ${next.join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `<div class="grid"><article class="card s12" id="ruList"></article></div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
  * Planner: one list for today and the next 7 days, pulled from every desk:
  * work shifts and to-dos you add here, School due dates and study sessions, the Coach check-in,
  * Producer's planned posts and Wallet's bills. Ticking an item here ticks it on its own desk.
@@ -4341,7 +5948,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const esc = CM.esc;
   const D = CM.day;
   const KEY = 'planner';
-  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a' };
+  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a', deals: '#ffd98f', newsletter: '#9fd3ff' };
 
   let st = CM.store.get(KEY, null);
   if (!st || st.v !== 1) st = { v: 1, todos: [], shifts: [] };
@@ -4382,6 +5989,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (Pr) for (const p of Pr.on(k)) out.push({ key: 'p' + p.id, src: 'producer', title: `Post: ${p.title}`, sub: `${p.shots.filter((s) => s.done).length} of ${p.shots.length} shots filmed`, done: false, check: `producer|post|${p.id}` });
     const W = CM.wallet;
     if (W) for (const b of W.billsOn(k)) out.push({ key: 'b' + b.id + k, src: 'wallet', title: `Pay ${b.name}`, sub: `${money(b.amount)} · ${b.kind === 'sub' ? 'subscription' : 'bill'}`, done: false, check: `wallet|bill|${b.id}|${k}` });
+    if (CM.deals) for (const d of CM.deals.dueOn(k)) out.push({ key: 'd' + d.id, src: 'deals', title: `Sponsored post: ${d.brand}`, sub: '#ad on screen and in the caption · paid partnership label on', done: false, check: `deals|posted|${d.id}` });
+    if (CM.newsletter && CM.newsletter.dueOn(k)) out.push({ key: 'nl' + k, src: 'newsletter', title: 'Send this week’s email', sub: 'drafted in Newsletter', open: 'newsletter' });
     if (k === D.today() && CM.coach) {
       const t = CM.coach.today();
       out.push({ key: 'coach', src: 'coach', title: t.train ? `Checked in: ${t.train === 'trained' ? 'trained' : 'rest day'}` : 'Check in: trained or rest', sub: CM.coach.status(), done: !!t.train, open: 'coach' });
@@ -4659,6 +6268,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     // The life desks answer from their own records first.
     const notOpen = !/^(open|show|go to|launch|take me to)\b/.test(l) && !/\b(bots?|coins?|trading|trader|copy|forex|crypto|price action|po)\b/.test(l);
+    if (notOpen && CM.panels.money && /\b(business money|profit|revenue|set aside|taxes?)\b/.test(l)) return say(CM.panels.money.summary());
+    if (notOpen && CM.panels.deals && /\b(deals?|sponsors?|sponsorships?|sponsored|media kit|brands?)\b/.test(l)) return say(CM.panels.deals.summary());
+    if (notOpen && CM.panels.sales && /\b(sales|orders?|customers?|support)\b/.test(l)) return say(CM.panels.sales.summary());
+    if (notOpen && CM.panels.community && /\b(comments?|dms?|collabs?|community|replies)\b/.test(l)) return say(CM.panels.community.summary());
+    if (notOpen && CM.panels.reviewer && /\b(reviewer|review|drafts?)\b/.test(l)) return say(CM.panels.reviewer.summary());
+    if (notOpen && CM.panels.newsletter && /\b(newsletter|email list|subscribers?|weekly email)\b/.test(l)) return say(CM.panels.newsletter.summary());
+    if (notOpen && CM.panels.rules && /\b(rules|llc|ein|disclosures?|legal)\b/.test(l)) return say(CM.panels.rules.summary());
+    if (notOpen && CM.panels.ads && /\b(ads|ad budget|ad spend|paid ads)\b/.test(l)) return say(CM.panels.ads.summary());
     if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
     if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());
     if (notOpen && CM.panels.school && /\b(school|class|classes|homework|assignments?|exams?|quiz|quizzes|tests?|study)\b/.test(l)) return say(CM.panels.school.summary());
@@ -4795,12 +6412,13 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 <script>
 /*
  * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. Thirteen desks work today and read real data from their own pages:
+ * Business side. All twenty-one desks work and read real data from their own pages:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
- *   Producer (posting plan), Maker (what you sell), Librarian (voice guide and memory),
- *   Watchdog (bot health).
- * The other desks are planned and shown dimmed until they are built. Nothing here invents numbers.
+ *   Producer (posting plan), Reviewer (checks drafts), Community (comments and DMs),
+ *   Maker (what you sell), Sales & Support, Money (business money), Deals (sponsors),
+ *   Newsletter, Rules (business setup), Ads (capped tests), Librarian (voice guide and memory),
+ *   Watchdog (bot health). Nothing here invents numbers, and nothing posts, sends, sells or spends.
  *
  * CM.studio.init({ open, talk }) builds the room; app.js calls refresh() every second.
  */
@@ -4824,26 +6442,26 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
-    { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', job: 'Will flag comments and DMs from people asking to buy or for coaching, and draft replies for you to approve.', needs: 'Posting 3 or more times a week' },
+    { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
     { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
-    { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', job: 'Will watch the store and orders, and draft answers to customer emails.', needs: 'A product that is live' },
-    { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', job: 'Will track business revenue, costs and what to set aside for taxes, kept separate from Wallet.', needs: 'Your first sale' },
+    { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', live: true, open: 'sales', job: 'Every sale and customer question, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.' },
+    { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', live: true, open: 'money', job: 'Business income and costs (sales, sponsor pay, ad spend come in by themselves), profit, and what to set aside for taxes. Separate from Wallet.' },
     { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots and the server and flags anything that stops or breaks.' },
-    { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', job: 'Will read every draft before it reaches you: wrong numbers, off-voice lines, made-up claims, missing #ad tags.', needs: 'Writer drafting scripts' },
+    { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', live: true, open: 'reviewer', job: 'Paste a script or caption: it flags wrong numbers, missing #ad, blanks left in [brackets], risky claims and anything your voice guide says never to post.' },
     { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, live: true, open: 'librarian', job: 'Your voice guide, what worked and the decisions you’ve made, in one place so every desk starts from the same page.' },
-    { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', hire: true, job: 'Media kit, rates and outreach to supplement, apparel and equipment brands.', needs: 'Steady views' },
-    { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', hire: true, job: 'An email list and a weekly email, so a TikTok ban can’t take your audience.', needs: 'A product launch' },
-    { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', hire: true, job: 'LLC, sales tax, platform rules, music rights and sponsor disclosures.', needs: 'Your first sale' },
-    { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', hire: true, job: 'TikTok and Meta ads with a hard daily budget.', needs: 'Selling without ads first' },
+    { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', live: true, open: 'deals', job: 'A media kit from your real numbers, your rate, and every brand from idea to paid. Pitch emails are drafted for you to send.' },
+    { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', live: true, open: 'newsletter', job: 'An email list so no app can take your audience, with each week’s email drafted from what you posted and trained. You send it yourself.' },
+    { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', live: true, open: 'rules', job: 'Taxes and records, sponsor disclosure, music on paid posts, refunds and sales tax, as a checklist in plain words.' },
+    { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'producer', 'analyst', 'maker', 'librarian', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
@@ -4903,6 +6521,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
     by.maker.head = safe(() => CM.maker.status(), 'No products yet');
     by.librarian.head = safe(() => CM.librarian.status(), 'Voice guide');
+    by.reviewer.head = safe(() => CM.reviewer.status(), 'Paste a draft to check');
+    by.community.head = safe(() => CM.community.status(), 'Nothing logged yet');
+    by.sales.head = safe(() => CM.sales.status(), 'Not selling yet');
+    by.money.head = safe(() => CM.moneyDesk.status(), 'No business money yet');
+    by.deals.head = safe(() => CM.deals.status(), 'No deals yet');
+    by.newsletter.head = safe(() => CM.newsletter.status(), 'No list yet');
+    by.rules.head = safe(() => CM.rules.status(), 'Business setup');
+    by.ads.head = safe(() => CM.ads.status(), 'Not yet');
     by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -4925,7 +6551,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const card = (a) => `<button class="st-card ${a.st}${sel === a.id ? ' sel' : ''}" type="button" data-id="${a.id}" style="--c:${a.col}"><span class="cn"><i></i>${esc(a.name)}</span><span class="ch">${esc(a.head)}</span></button>`;
     const html =
       ORDER.map((id) => card(by[id])).join('') +
-      `<span class="st-sep" aria-hidden="true"></span><button class="st-card later${panelMode === 'later' ? ' sel' : ''}" type="button" data-id="later" style="--c:#8b8a85"><span class="cn"><i></i>Coming later</span><span class="ch">${LATER.length + HIRE.length} desks to build</span></button>`;
+      (LATER.length + HIRE.length
+        ? `<span class="st-sep" aria-hidden="true"></span><button class="st-card later${panelMode === 'later' ? ' sel' : ''}" type="button" data-id="later" style="--c:#8b8a85"><span class="cn"><i></i>Coming later</span><span class="ch">${LATER.length + HIRE.length} desks to build</span></button>`
+        : '');
     if (html !== lastStrip) {
       $('st-strip').innerHTML = html;
       lastStrip = html;
@@ -4933,7 +6561,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('st-waitN').textContent = items.length;
     $('st-waitN').classList.toggle('zero', !items.length);
     const need = AG.filter((a) => a.st === 'wait').length;
-    const counts = `${LIVE.length} working${need ? ` · ${need} need${need > 1 ? '' : 's'} you` : ''}<span class="st-later"> · ${LATER.length + HIRE.length} coming later</span>`;
+    const later = LATER.length + HIRE.length;
+    const counts = `${LIVE.length} working${need ? ` · ${need} need${need > 1 ? '' : 's'} you` : ''}${later ? `<span class="st-later"> · ${later} coming later</span>` : ''}`;
     if ($('st-counts').innerHTML !== counts) $('st-counts').innerHTML = counts;
   }
 
@@ -5018,6 +6647,50 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const miss = L.missing();
       const recent = L.notes().slice(0, 3);
       return `<p>${esc(a.job)}</p><dl class="st-kv">${v.tone ? `<dt>Voice</dt><dd>${esc(v.tone)}</dd>` : ''}${v.audience ? `<dt>For</dt><dd>${esc(v.audience)}</dd>` : ''}${miss.length ? `<dt>To fill in</dt><dd>${esc(miss.join(', '))}</dd>` : ''}</dl>${recent.length ? `<h3>Remembered</h3>${recent.map((n) => plain(n.text, D.label(n.date), 'librarian')).join('')}` : ''}<div class="st-acts">${open('librarian', 'Open Librarian')}</div>`;
+    }
+    if (a.id === 'reviewer' && CM.reviewer) {
+      const last = CM.reviewer.last().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${last.length ? `<h3>Recent checks</h3>${last.map((l) => plain(l.title, `${D.label(l.date)} · ${l.fix ? `${l.fix} to fix` : 'nothing to fix'}`, 'reviewer')).join('')}` : ''}<div class="st-acts"><button class="st-btn pri" type="button" data-open="reviewer">Check a draft</button></div>`;
+    }
+    if (a.id === 'community' && CM.community) {
+      const waiting = CM.community.open().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${waiting.map((i) => tick(`community|done|${i.id}`, false, `${i.who ? '@' + i.who + ': ' : ''}${i.text}`, CM.community.draft(i) || 'skip it or answer in a video', a.col)).join('') || '<p class="st-empty">Nothing waiting. Add comments and DMs worth answering.</p>'}<div class="st-acts">${open('community', 'Open Community')}</div>`;
+    }
+    if (a.id === 'sales' && CM.sales) {
+      const S = CM.sales;
+      const f = CM.fmt;
+      const m = D.today().slice(0, 7) + '-01';
+      const qs = S.open().slice(0, 3);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This month</dt><dd>${S.count(m)} sale${S.count(m) === 1 ? '' : 's'} · ${f.usd0(S.gross(m))}</dd><dt>All time</dt><dd>${S.count()} · ${f.usd0(S.gross())}</dd></dl>${qs.length ? `<h3>Customer questions</h3>${qs.map((q) => tick(`sales|answered|${q.id}`, false, `${q.who || 'A customer'}: ${q.text}`, 'tick when answered', a.col)).join('')}` : ''}<div class="st-acts">${open('sales', 'Open Sales')}</div>`;
+    }
+    if (a.id === 'money' && CM.moneyDesk) {
+      const M = CM.moneyDesk;
+      const f = CM.fmt;
+      const t = M.totals(D.today().slice(0, 7) + '-01');
+      const y = M.totals(D.today().slice(0, 4) + '-01-01');
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This month</dt><dd>${f.usd0(t.inc)} in · ${f.usd0(t.out)} out</dd><dt>This year</dt><dd>${f.usd0(y.profit)} profit</dd><dt>Set aside</dt><dd>${f.usd0(y.aside)} (${M.setAside()}%)</dd></dl><div class="st-acts">${open('money', 'Open Money')}</div>`;
+    }
+    if (a.id === 'deals' && CM.deals) {
+      const X = CM.deals;
+      const f = CM.fmt;
+      const act = X.active();
+      const due = act.filter((d) => d.stage === 'signed' && d.due).sort((p, q) => (p.due < q.due ? -1 : 1));
+      return `<p>${esc(a.job)}</p>${act.length ? `<h3>Active</h3>${act.map((d) => (d.stage === 'signed' && d.due ? tick(`deals|posted|${d.id}`, false, `Post for ${d.brand}`, `due ${D.rel(d.due)} · #ad and the paid partnership label`, a.col) : plain(d.brand, [d.what, d.pay != null ? f.usd0(d.pay) : '', d.stage === 'posted' ? 'posted, not paid yet' : ''].filter(Boolean).join(' · '), 'deals'))).join('')}` : ''}${X.pipeline().length ? `<dl class="st-kv"><dt>In talks</dt><dd>${esc(X.pipeline().map((d) => d.brand).join(', '))}</dd></dl>` : ''}${!act.length && !X.pipeline().length && !due.length ? '<p class="st-empty">No brands yet.</p>' : ''}<div class="st-acts">${open('deals', 'Media kit and brands')}</div>`;
+    }
+    if (a.id === 'newsletter' && CM.newsletter) {
+      const N = CM.newsletter;
+      const n = N.subscribers();
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Subscribers</dt><dd>${n != null ? n.toLocaleString('en-US') : 'None logged yet'}</dd><dt>This week</dt><dd>${N.sentThisWeek() ? 'Sent' : 'Not sent yet'}</dd></dl><div class="st-acts">${open('newsletter', N.status() === 'No list yet' ? 'Set it up' : 'This week’s email')}</div>`;
+    }
+    if (a.id === 'rules' && CM.rules) {
+      const next = CM.rules.todo().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${next.map((i) => tick(`rules|done|${i.id}`, false, i.title, i.group, a.col)).join('') || '<p class="st-empty">Everything on the list is done.</p>'}<div class="st-acts">${open('rules', 'See all')}</div>`;
+    }
+    if (a.id === 'ads' && CM.ads) {
+      const A = CM.ads;
+      const f = CM.fmt;
+      const c = A.caps();
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${A.ready() ? 'Yes' : 'Not yet: sell without ads first'}</dd><dt>Caps</dt><dd>${c.daily != null ? `${f.usd0(c.daily)} a day · ${f.usd0(c.total)} total` : 'Not set'}</dd><dt>Spent</dt><dd>${f.usd0(A.spent())}</dd></dl><div class="st-acts">${open('ads', 'Open Ads')}</div>`;
     }
     if (a.id === 'jarvis') {
       const voice = CM.voice && CM.voice.canSpeak ? `<button class="st-btn" type="button" data-act="voice">${CM.voice.enabled ? 'Voice on' : 'Voice off'}</button>` : '';
@@ -5760,6 +7433,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'scout', name: 'Scout', pos: [17, -41], color: '#4fc3ff', aliases: ['research', 'trends', 'ranked ideas', 'video ideas'] },
     { id: 'maker', name: 'Maker', pos: [2, -50], color: '#e3b8ff', aliases: ['product', 'products', 'playbook', 'meet prep playbook', 'launch', 'store'] },
     { id: 'librarian', name: 'Librarian', pos: [21, -27], color: '#9ff0ff', aliases: ['library', 'memory', 'voice guide', 'my voice', 'decisions'] },
+    { id: 'reviewer', name: 'Reviewer', pos: [-5, -39], color: '#c9b8ff', aliases: ['review', 'check my script', 'check a script', 'check my caption', 'drafts'] },
+    { id: 'community', name: 'Community', pos: [-20, -51], color: '#ffa36c', aliases: ['comments', 'dms', 'dm', 'collabs', 'replies'] },
+    { id: 'sales', name: 'Sales & Support', pos: [12, -52], color: '#f7c873', aliases: ['sales', 'orders', 'customers', 'support', 'customer questions'] },
+    { id: 'money', name: 'Business Money', pos: [24, -50], color: '#3ddc84', aliases: ['money desk', 'business money', 'profit', 'revenue', 'set aside', 'taxes'] },
+    { id: 'deals', name: 'Deals', pos: [28, -38], color: '#ffd98f', aliases: ['sponsors', 'sponsorships', 'sponsorship', 'media kit', 'brands', 'brand deals'] },
+    { id: 'newsletter', name: 'Newsletter', pos: [-32, -46], color: '#9fd3ff', aliases: ['email list', 'subscribers', 'weekly email'] },
+    { id: 'rules', name: 'Rules', pos: [-34, -20], color: '#d8d2c4', aliases: ['business setup', 'llc', 'ein', 'disclosures', 'legal'] },
+    { id: 'ads', name: 'Ads', pos: [30, -25], color: '#ff9e6d', aliases: ['paid ads', 'ad budget', 'ad spend', 'ad tests'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },

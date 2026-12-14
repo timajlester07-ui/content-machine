@@ -115,6 +115,30 @@
     },
   };
   CM.uid = () => Math.random().toString(36).slice(2, 9);
+  /** Copy text to the clipboard. Resolves true when it worked. */
+  CM.copy = (text) =>
+    navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(String(text)).then(() => true, () => false) : Promise.resolve(false);
+  /** Save text as a file on this device (for CSV exports). */
+  CM.download = (name, text, type = 'text/csv') => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  /** A dollar amount typed by hand ('$1,200.50', '25') as a number, or null. */
+  CM.money = (v) => {
+    const n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, ''));
+    return isFinite(n) ? Math.round(n * 100) / 100 : null;
+  };
+  /** The link if it is a plain https:// address, else ''. */
+  CM.https = (u) => {
+    u = String(u || '').trim();
+    return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+  };
 
   CM.gauss = () => {
     let u = 0;

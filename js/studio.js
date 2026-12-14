@@ -1,11 +1,12 @@
 /*
  * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. Thirteen desks work today and read real data from their own pages:
+ * Business side. All twenty-one desks work and read real data from their own pages:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
- *   Producer (posting plan), Maker (what you sell), Librarian (voice guide and memory),
- *   Watchdog (bot health).
- * The other desks are planned and shown dimmed until they are built. Nothing here invents numbers.
+ *   Producer (posting plan), Reviewer (checks drafts), Community (comments and DMs),
+ *   Maker (what you sell), Sales & Support, Money (business money), Deals (sponsors),
+ *   Newsletter, Rules (business setup), Ads (capped tests), Librarian (voice guide and memory),
+ *   Watchdog (bot health). Nothing here invents numbers, and nothing posts, sends, sells or spends.
  *
  * CM.studio.init({ open, talk }) builds the room; app.js calls refresh() every second.
  */
@@ -29,26 +30,26 @@
     { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
-    { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', job: 'Will flag comments and DMs from people asking to buy or for coaching, and draft replies for you to approve.', needs: 'Posting 3 or more times a week' },
+    { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
     { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
-    { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', job: 'Will watch the store and orders, and draft answers to customer emails.', needs: 'A product that is live' },
-    { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', job: 'Will track business revenue, costs and what to set aside for taxes, kept separate from Wallet.', needs: 'Your first sale' },
+    { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', live: true, open: 'sales', job: 'Every sale and customer question, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.' },
+    { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', live: true, open: 'money', job: 'Business income and costs (sales, sponsor pay, ad spend come in by themselves), profit, and what to set aside for taxes. Separate from Wallet.' },
     { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots and the server and flags anything that stops or breaks.' },
-    { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', job: 'Will read every draft before it reaches you: wrong numbers, off-voice lines, made-up claims, missing #ad tags.', needs: 'Writer drafting scripts' },
+    { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', live: true, open: 'reviewer', job: 'Paste a script or caption: it flags wrong numbers, missing #ad, blanks left in [brackets], risky claims and anything your voice guide says never to post.' },
     { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, live: true, open: 'librarian', job: 'Your voice guide, what worked and the decisions you’ve made, in one place so every desk starts from the same page.' },
-    { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', hire: true, job: 'Media kit, rates and outreach to supplement, apparel and equipment brands.', needs: 'Steady views' },
-    { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', hire: true, job: 'An email list and a weekly email, so a TikTok ban can’t take your audience.', needs: 'A product launch' },
-    { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', hire: true, job: 'LLC, sales tax, platform rules, music rights and sponsor disclosures.', needs: 'Your first sale' },
-    { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', hire: true, job: 'TikTok and Meta ads with a hard daily budget.', needs: 'Selling without ads first' },
+    { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', live: true, open: 'deals', job: 'A media kit from your real numbers, your rate, and every brand from idea to paid. Pitch emails are drafted for you to send.' },
+    { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', live: true, open: 'newsletter', job: 'An email list so no app can take your audience, with each week’s email drafted from what you posted and trained. You send it yourself.' },
+    { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', live: true, open: 'rules', job: 'Taxes and records, sponsor disclosure, music on paid posts, refunds and sales tax, as a checklist in plain words.' },
+    { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'producer', 'analyst', 'maker', 'librarian', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
@@ -108,6 +109,14 @@
     by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
     by.maker.head = safe(() => CM.maker.status(), 'No products yet');
     by.librarian.head = safe(() => CM.librarian.status(), 'Voice guide');
+    by.reviewer.head = safe(() => CM.reviewer.status(), 'Paste a draft to check');
+    by.community.head = safe(() => CM.community.status(), 'Nothing logged yet');
+    by.sales.head = safe(() => CM.sales.status(), 'Not selling yet');
+    by.money.head = safe(() => CM.moneyDesk.status(), 'No business money yet');
+    by.deals.head = safe(() => CM.deals.status(), 'No deals yet');
+    by.newsletter.head = safe(() => CM.newsletter.status(), 'No list yet');
+    by.rules.head = safe(() => CM.rules.status(), 'Business setup');
+    by.ads.head = safe(() => CM.ads.status(), 'Not yet');
     by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -130,7 +139,9 @@
     const card = (a) => `<button class="st-card ${a.st}${sel === a.id ? ' sel' : ''}" type="button" data-id="${a.id}" style="--c:${a.col}"><span class="cn"><i></i>${esc(a.name)}</span><span class="ch">${esc(a.head)}</span></button>`;
     const html =
       ORDER.map((id) => card(by[id])).join('') +
-      `<span class="st-sep" aria-hidden="true"></span><button class="st-card later${panelMode === 'later' ? ' sel' : ''}" type="button" data-id="later" style="--c:#8b8a85"><span class="cn"><i></i>Coming later</span><span class="ch">${LATER.length + HIRE.length} desks to build</span></button>`;
+      (LATER.length + HIRE.length
+        ? `<span class="st-sep" aria-hidden="true"></span><button class="st-card later${panelMode === 'later' ? ' sel' : ''}" type="button" data-id="later" style="--c:#8b8a85"><span class="cn"><i></i>Coming later</span><span class="ch">${LATER.length + HIRE.length} desks to build</span></button>`
+        : '');
     if (html !== lastStrip) {
       $('st-strip').innerHTML = html;
       lastStrip = html;
@@ -138,7 +149,8 @@
     $('st-waitN').textContent = items.length;
     $('st-waitN').classList.toggle('zero', !items.length);
     const need = AG.filter((a) => a.st === 'wait').length;
-    const counts = `${LIVE.length} working${need ? ` · ${need} need${need > 1 ? '' : 's'} you` : ''}<span class="st-later"> · ${LATER.length + HIRE.length} coming later</span>`;
+    const later = LATER.length + HIRE.length;
+    const counts = `${LIVE.length} working${need ? ` · ${need} need${need > 1 ? '' : 's'} you` : ''}${later ? `<span class="st-later"> · ${later} coming later</span>` : ''}`;
     if ($('st-counts').innerHTML !== counts) $('st-counts').innerHTML = counts;
   }
 
@@ -223,6 +235,50 @@
       const miss = L.missing();
       const recent = L.notes().slice(0, 3);
       return `<p>${esc(a.job)}</p><dl class="st-kv">${v.tone ? `<dt>Voice</dt><dd>${esc(v.tone)}</dd>` : ''}${v.audience ? `<dt>For</dt><dd>${esc(v.audience)}</dd>` : ''}${miss.length ? `<dt>To fill in</dt><dd>${esc(miss.join(', '))}</dd>` : ''}</dl>${recent.length ? `<h3>Remembered</h3>${recent.map((n) => plain(n.text, D.label(n.date), 'librarian')).join('')}` : ''}<div class="st-acts">${open('librarian', 'Open Librarian')}</div>`;
+    }
+    if (a.id === 'reviewer' && CM.reviewer) {
+      const last = CM.reviewer.last().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${last.length ? `<h3>Recent checks</h3>${last.map((l) => plain(l.title, `${D.label(l.date)} · ${l.fix ? `${l.fix} to fix` : 'nothing to fix'}`, 'reviewer')).join('')}` : ''}<div class="st-acts"><button class="st-btn pri" type="button" data-open="reviewer">Check a draft</button></div>`;
+    }
+    if (a.id === 'community' && CM.community) {
+      const waiting = CM.community.open().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${waiting.map((i) => tick(`community|done|${i.id}`, false, `${i.who ? '@' + i.who + ': ' : ''}${i.text}`, CM.community.draft(i) || 'skip it or answer in a video', a.col)).join('') || '<p class="st-empty">Nothing waiting. Add comments and DMs worth answering.</p>'}<div class="st-acts">${open('community', 'Open Community')}</div>`;
+    }
+    if (a.id === 'sales' && CM.sales) {
+      const S = CM.sales;
+      const f = CM.fmt;
+      const m = D.today().slice(0, 7) + '-01';
+      const qs = S.open().slice(0, 3);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This month</dt><dd>${S.count(m)} sale${S.count(m) === 1 ? '' : 's'} · ${f.usd0(S.gross(m))}</dd><dt>All time</dt><dd>${S.count()} · ${f.usd0(S.gross())}</dd></dl>${qs.length ? `<h3>Customer questions</h3>${qs.map((q) => tick(`sales|answered|${q.id}`, false, `${q.who || 'A customer'}: ${q.text}`, 'tick when answered', a.col)).join('')}` : ''}<div class="st-acts">${open('sales', 'Open Sales')}</div>`;
+    }
+    if (a.id === 'money' && CM.moneyDesk) {
+      const M = CM.moneyDesk;
+      const f = CM.fmt;
+      const t = M.totals(D.today().slice(0, 7) + '-01');
+      const y = M.totals(D.today().slice(0, 4) + '-01-01');
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This month</dt><dd>${f.usd0(t.inc)} in · ${f.usd0(t.out)} out</dd><dt>This year</dt><dd>${f.usd0(y.profit)} profit</dd><dt>Set aside</dt><dd>${f.usd0(y.aside)} (${M.setAside()}%)</dd></dl><div class="st-acts">${open('money', 'Open Money')}</div>`;
+    }
+    if (a.id === 'deals' && CM.deals) {
+      const X = CM.deals;
+      const f = CM.fmt;
+      const act = X.active();
+      const due = act.filter((d) => d.stage === 'signed' && d.due).sort((p, q) => (p.due < q.due ? -1 : 1));
+      return `<p>${esc(a.job)}</p>${act.length ? `<h3>Active</h3>${act.map((d) => (d.stage === 'signed' && d.due ? tick(`deals|posted|${d.id}`, false, `Post for ${d.brand}`, `due ${D.rel(d.due)} · #ad and the paid partnership label`, a.col) : plain(d.brand, [d.what, d.pay != null ? f.usd0(d.pay) : '', d.stage === 'posted' ? 'posted, not paid yet' : ''].filter(Boolean).join(' · '), 'deals'))).join('')}` : ''}${X.pipeline().length ? `<dl class="st-kv"><dt>In talks</dt><dd>${esc(X.pipeline().map((d) => d.brand).join(', '))}</dd></dl>` : ''}${!act.length && !X.pipeline().length && !due.length ? '<p class="st-empty">No brands yet.</p>' : ''}<div class="st-acts">${open('deals', 'Media kit and brands')}</div>`;
+    }
+    if (a.id === 'newsletter' && CM.newsletter) {
+      const N = CM.newsletter;
+      const n = N.subscribers();
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Subscribers</dt><dd>${n != null ? n.toLocaleString('en-US') : 'None logged yet'}</dd><dt>This week</dt><dd>${N.sentThisWeek() ? 'Sent' : 'Not sent yet'}</dd></dl><div class="st-acts">${open('newsletter', N.status() === 'No list yet' ? 'Set it up' : 'This week’s email')}</div>`;
+    }
+    if (a.id === 'rules' && CM.rules) {
+      const next = CM.rules.todo().slice(0, 4);
+      return `<p>${esc(a.job)}</p>${next.map((i) => tick(`rules|done|${i.id}`, false, i.title, i.group, a.col)).join('') || '<p class="st-empty">Everything on the list is done.</p>'}<div class="st-acts">${open('rules', 'See all')}</div>`;
+    }
+    if (a.id === 'ads' && CM.ads) {
+      const A = CM.ads;
+      const f = CM.fmt;
+      const c = A.caps();
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${A.ready() ? 'Yes' : 'Not yet: sell without ads first'}</dd><dt>Caps</dt><dd>${c.daily != null ? `${f.usd0(c.daily)} a day · ${f.usd0(c.total)} total` : 'Not set'}</dd><dt>Spent</dt><dd>${f.usd0(A.spent())}</dd></dl><div class="st-acts">${open('ads', 'Open Ads')}</div>`;
     }
     if (a.id === 'jarvis') {
       const voice = CM.voice && CM.voice.canSpeak ? `<button class="st-btn" type="button" data-act="voice">${CM.voice.enabled ? 'Voice on' : 'Voice off'}</button>` : '';

@@ -216,6 +216,7 @@
     /** Posted pipeline items (stage 3), with `posted` as the time they were moved there. */
     posted: () => st.items.filter((i) => i.stage === 3),
     idea: (id) => st.items.find((i) => i.id === id) || null,
+    handle: HANDLE,
     /** Scout sends a ranked idea here. The same title twice returns the idea that is already in the pipeline. */
     addIdea(title, hook) {
       title = String(title || '').trim().slice(0, 140);

@@ -415,6 +415,19 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .mk-prod .co-habit:has(input:checked) { border-color: rgba(227, 184, 255, 0.45); background: rgba(227, 184, 255, 0.06); }
 .lb-voice { display: grid; gap: 10px; }
 .lb-voice .field { flex-basis: auto; }
+
+/* Sales, Money, Deals, Ads, Community, Reviewer, Newsletter, Rules */
+.dr-draft { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(236, 232, 223, 0.04); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--dim); }
+.rv-dot.fix { background: var(--down); } .rv-dot.chk { background: var(--warn); } .rv-dot.ok { background: var(--up); }
+.w-mail.w-card { display: block; }
+.w-mail.w-card > .w-head { display: flex; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.w-mail.w-card > .w-head > b { flex: 1 1 240px; min-width: 0; }
+.w-card > small { display: block; margin-top: 4px; }
+.w-card select { padding: 4px 8px; font-size: 12.5px; }
+.ru-item { cursor: default; align-items: flex-start; flex-wrap: wrap; }
+.ru-item input { margin-top: 2px; accent-color: #d8d2c4; }
+.ru-skip { opacity: 0.5; }
 .co-day.pl { border-color: rgba(255, 79, 123, 0.4); }
 .co-day.pl b { color: #ff4f7b; }
 .pr-week .co-day.tr { border-color: rgba(255, 79, 123, 0.6); background: rgba(255, 79, 123, 0.1); }

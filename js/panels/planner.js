@@ -10,7 +10,7 @@
   const esc = CM.esc;
   const D = CM.day;
   const KEY = 'planner';
-  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a' };
+  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a', deals: '#ffd98f', newsletter: '#9fd3ff' };
 
   let st = CM.store.get(KEY, null);
   if (!st || st.v !== 1) st = { v: 1, todos: [], shifts: [] };
@@ -51,6 +51,8 @@
     if (Pr) for (const p of Pr.on(k)) out.push({ key: 'p' + p.id, src: 'producer', title: `Post: ${p.title}`, sub: `${p.shots.filter((s) => s.done).length} of ${p.shots.length} shots filmed`, done: false, check: `producer|post|${p.id}` });
     const W = CM.wallet;
     if (W) for (const b of W.billsOn(k)) out.push({ key: 'b' + b.id + k, src: 'wallet', title: `Pay ${b.name}`, sub: `${money(b.amount)} · ${b.kind === 'sub' ? 'subscription' : 'bill'}`, done: false, check: `wallet|bill|${b.id}|${k}` });
+    if (CM.deals) for (const d of CM.deals.dueOn(k)) out.push({ key: 'd' + d.id, src: 'deals', title: `Sponsored post: ${d.brand}`, sub: '#ad on screen and in the caption · paid partnership label on', done: false, check: `deals|posted|${d.id}` });
+    if (CM.newsletter && CM.newsletter.dueOn(k)) out.push({ key: 'nl' + k, src: 'newsletter', title: 'Send this week’s email', sub: 'drafted in Newsletter', open: 'newsletter' });
     if (k === D.today() && CM.coach) {
       const t = CM.coach.today();
       out.push({ key: 'coach', src: 'coach', title: t.train ? `Checked in: ${t.train === 'trained' ? 'trained' : 'rest day'}` : 'Check in: trained or rest', sub: CM.coach.status(), done: !!t.train, open: 'coach' });
