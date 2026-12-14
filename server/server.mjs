@@ -52,10 +52,20 @@ async function writeJSON(name, value) {
   if (frozen) return;
   return saveFile(name, value);
 }
-async function saveFile(name, value) {
+// Saves of the same file run one after another. Two at once (say, Scout and Writer saving
+// together) used to share one .tmp file: the second rename failed and returned a 500.
+const saving = new Map();
+function saveFile(name, value) {
   const file = path.join(DATA, name);
-  await writeFile(file + '.tmp', JSON.stringify(value, null, 2));
-  await rename(file + '.tmp', file);
+  const text = JSON.stringify(value, null, 2);
+  const run = (saving.get(file) || Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      await writeFile(file + '.tmp', text);
+      await rename(file + '.tmp', file);
+    });
+  saving.set(file, run);
+  return run;
 }
 let store = await readJSON('store.json', {});
 

@@ -1,8 +1,9 @@
 /*
  * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. Ten desks work today and read real data from their own pages:
+ * Business side. Thirteen desks work today and read real data from their own pages:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
- *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Producer (posting plan),
+ *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
+ *   Producer (posting plan), Maker (what you sell), Librarian (voice guide and memory),
  *   Watchdog (bot health).
  * The other desks are planned and shown dimmed until they are built. Nothing here invents numbers.
  *
@@ -26,16 +27,16 @@
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
-    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', job: 'Will read what powerlifting people ask about and what similar accounts post, then rank ideas for Writer.', needs: 'Claude on the server' },
+    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', job: 'Will flag comments and DMs from people asking to buy or for coaching, and draft replies for you to approve.', needs: 'Posting 3 or more times a week' },
     { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
-    { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', job: 'Will build what you sell, like a program spreadsheet or a meet-prep guide, and draft the store listing.', needs: 'Picking your first product' },
+    { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', job: 'Will watch the store and orders, and draft answers to customer emails.', needs: 'A product that is live' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', job: 'Will track business revenue, costs and what to set aside for taxes, kept separate from Wallet.', needs: 'Your first sale' },
     { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots and the server and flags anything that stops or breaks.' },
     { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', job: 'Will read every draft before it reaches you: wrong numbers, off-voice lines, made-up claims, missing #ad tags.', needs: 'Writer drafting scripts' },
-    { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, job: 'Will hold your voice guide, what worked, past scripts and decisions, so no desk starts from zero.', needs: 'Claude on the server' },
+    { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, live: true, open: 'librarian', job: 'Your voice guide, what worked and the decisions you’ve made, in one place so every desk starts from the same page.' },
     { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', hire: true, job: 'Media kit, rates and outreach to supplement, apparel and equipment brands.', needs: 'Steady views' },
     { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', hire: true, job: 'An email list and a weekly email, so a TikTok ban can’t take your audience.', needs: 'A product launch' },
     { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', hire: true, job: 'LLC, sales tax, platform rules, music rights and sponsor disclosures.', needs: 'Your first sale' },
@@ -43,7 +44,7 @@
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'producer', 'analyst', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'producer', 'analyst', 'maker', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
@@ -104,6 +105,9 @@
     by.school.head = safe(() => CM.school.status(), 'Add your classes');
     by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
     by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
+    by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
+    by.maker.head = safe(() => CM.maker.status(), 'No products yet');
+    by.librarian.head = safe(() => CM.librarian.status(), 'Voice guide');
     by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -199,6 +203,26 @@
       const soon = P.posts().filter((p) => !p.posted && p.date >= D.add(D.today(), -2) && p.date <= D.add(D.today(), 6)).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 4);
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${P.doneThisWeek()} of ${P.target()} posted · ${P.plannedThisWeek()} more planned</dd></dl>${soon.map((p) => tick(`producer|post|${p.id}`, false, p.title, `${D.label(p.date)}${p.date < D.today() ? ' · missed' : ''} · tick when posted`, a.col)).join('')}
         <div class="st-acts"><button class="st-btn pri" type="button" data-act="plan-week">Plan this week</button>${open('producer', 'Shot lists')}</div>`;
+    }
+    if (a.id === 'scout' && CM.scout) {
+      const S = CM.scout;
+      const list = S.ideas().slice(0, 5);
+      const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
+      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. Ask Claude to run Scout.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
+    }
+    if (a.id === 'maker' && CM.maker) {
+      const M = CM.maker;
+      const p = M.current();
+      if (!p) return `<p>${esc(a.job)}</p><p class="st-empty">No products yet.</p><div class="st-acts">${open('maker', 'Add a product')}</div>`;
+      const left = p.steps.filter((s) => !s.done).slice(0, 4);
+      return `<p>${esc(a.job)}</p><h3>${esc(p.name)}</h3>${left.map((s) => tick(`maker|step|${p.id}:${s.id}`, false, s.title, '', a.col)).join('') || '<p class="st-empty">Every launch step is done.</p>'}<div class="st-acts">${open('maker', 'Open Maker')}</div>`;
+    }
+    if (a.id === 'librarian' && CM.librarian) {
+      const L = CM.librarian;
+      const v = L.voice();
+      const miss = L.missing();
+      const recent = L.notes().slice(0, 3);
+      return `<p>${esc(a.job)}</p><dl class="st-kv">${v.tone ? `<dt>Voice</dt><dd>${esc(v.tone)}</dd>` : ''}${v.audience ? `<dt>For</dt><dd>${esc(v.audience)}</dd>` : ''}${miss.length ? `<dt>To fill in</dt><dd>${esc(miss.join(', '))}</dd>` : ''}</dl>${recent.length ? `<h3>Remembered</h3>${recent.map((n) => plain(n.text, D.label(n.date), 'librarian')).join('')}` : ''}<div class="st-acts">${open('librarian', 'Open Librarian')}</div>`;
     }
     if (a.id === 'jarvis') {
       const voice = CM.voice && CM.voice.canSpeak ? `<button class="st-btn" type="button" data-act="voice">${CM.voice.enabled ? 'Voice on' : 'Voice off'}</button>` : '';
@@ -321,6 +345,10 @@
       else if (act === 'wait') select('wait');
       else if (act === 'plan-week' && CM.producer) {
         CM.producer.planWeek();
+        refresh();
+      }
+      else if (act === 'scout-send' && CM.scout) {
+        CM.scout.sendAll();
         refresh();
       }
       else if (act === 'voice') {

@@ -113,6 +113,9 @@
     if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());
     if (notOpen && CM.panels.school && /\b(school|class|classes|homework|assignments?|exams?|quiz|quizzes|tests?|study)\b/.test(l)) return say(CM.panels.school.summary());
     if (notOpen && CM.panels.wallet && /\b(budget|bills?|spent|spending|money|wallet|subscriptions?|savings?)\b/.test(l)) return say(CM.panels.wallet.summary());
+    if (notOpen && CM.panels.scout && /\b(scout|ideas?|research|trends?|trending)\b/.test(l)) return say(CM.panels.scout.summary());
+    if (notOpen && CM.panels.maker && /\b(maker|products?|playbook|launch|selling)\b/.test(l)) return say(CM.panels.maker.summary());
+    if (notOpen && CM.panels.librarian && /\b(librarian|voice guide|my voice|remember|decisions?)\b/.test(l)) return say(CM.panels.librarian.summary());
     if (CM.tiktok && /\b(tiktok|followers|likes|views|content)\b/.test(l) && !/^open/.test(l)) {
       return say(CM.tiktok.describe());
     }

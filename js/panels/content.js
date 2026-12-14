@@ -216,6 +216,18 @@
     /** Posted pipeline items (stage 3), with `posted` as the time they were moved there. */
     posted: () => st.items.filter((i) => i.stage === 3),
     idea: (id) => st.items.find((i) => i.id === id) || null,
+    /** Scout sends a ranked idea here. The same title twice returns the idea that is already in the pipeline. */
+    addIdea(title, hook) {
+      title = String(title || '').trim().slice(0, 140);
+      if (!title) return null;
+      const same = st.items.find((i) => i.title.toLowerCase() === title.toLowerCase());
+      if (same) return same;
+      const it = { id: uid(), title, hook: String(hook || '').trim().slice(0, 200), stage: 0, created: Date.now() };
+      st.items.push(it);
+      save();
+      render();
+      return it;
+    },
     /** Producer moves an idea along when you film or post it. */
     setStage(id, stage) {
       const it = st.items.find((i) => i.id === id);

@@ -407,6 +407,14 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .pr-post .co-habit input { accent-color: #ff4f7b; }
 .pr-post .co-habit:has(input:checked) { border-color: rgba(255, 79, 123, 0.45); background: rgba(255, 79, 123, 0.06); }
 .pr-week { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+/* Scout, Maker, Librarian */
+.sx-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: rgba(79, 195, 255, 0.14); color: #4fc3ff; font-size: 12px; }
+.w-mail.sx-sent b { color: var(--dim); }
+.mk-h { margin: 16px 0 8px; font: 500 12px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); }
+.mk-prod .co-habit input { accent-color: #e3b8ff; }
+.mk-prod .co-habit:has(input:checked) { border-color: rgba(227, 184, 255, 0.45); background: rgba(227, 184, 255, 0.06); }
+.lb-voice { display: grid; gap: 10px; }
+.lb-voice .field { flex-basis: auto; }
 .co-day.pl { border-color: rgba(255, 79, 123, 0.4); }
 .co-day.pl b { color: #ff4f7b; }
 .pr-week .co-day.tr { border-color: rgba(255, 79, 123, 0.6); background: rgba(255, 79, 123, 0.1); }
