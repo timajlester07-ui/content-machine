@@ -14,6 +14,7 @@
     { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
     { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
     { id: 'editor', name: 'Editor', pos: [-6, -56], color: '#ff7ad9', aliases: ['edit', 'editing', 'edits', 'clips', 'my clips', 'video edits', 'edit queue', 'ready to post'] },
+    { id: 'writer', name: 'Writer', pos: [-16, -61], color: '#ff8fb1', aliases: ['scripts', 'script', 'my scripts', 'full scripts', 'write a script', 'writer desk'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'scout', name: 'Scout', pos: [17, -41], color: '#4fc3ff', aliases: ['research', 'trends', 'ranked ideas', 'video ideas'] },
     { id: 'maker', name: 'Maker', pos: [2, -50], color: '#e3b8ff', aliases: ['product', 'products', 'playbook', 'meet prep playbook', 'launch', 'store'] },

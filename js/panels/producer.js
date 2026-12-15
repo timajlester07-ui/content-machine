@@ -50,13 +50,15 @@
     },
     plannedThisWeek: () => st.posts.filter((p) => !p.posted && inWeek(p.date) && p.date >= D.today()).length,
     overdue: () => st.posts.filter((p) => !p.posted && p.date < D.today()).sort(sortPosts),
-    add({ date, title, idea }) {
+    /** shots: the script's own shot list (Writer passes it); otherwise the standard one. */
+    add({ date, title, idea, shots }) {
       if (!D.valid(date)) return null;
       const t = tk();
       const i = idea && t ? t.idea(idea) : null;
       title = String((i && i.title) || title || '').trim().slice(0, 120);
       if (!title) return null;
-      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: SHOTS.map((s) => ({ t: s, done: false })), posted: false };
+      const list = Array.isArray(shots) && shots.length ? shots.slice(0, 10).map((s) => String(s).slice(0, 200)) : SHOTS;
+      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: list.map((s) => ({ t: s, done: false })), posted: false };
       st.posts.push(p);
       changed();
       return p;
@@ -117,7 +119,7 @@
   function postCard(p) {
     const filmed = p.shots.filter((s) => s.done).length;
     const late = !p.posted && p.date < D.today();
-    const edit = !p.posted && CM.editor ? CM.editor.statusOf(p.id) : '';
+    const edit = [!p.posted && CM.writer ? CM.writer.statusOf(p) : '', !p.posted && CM.editor ? CM.editor.statusOf(p.id) : ''].filter(Boolean).join(' · ');
     return `<li class="pr-post${p.posted ? ' done' : ''}">
       <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}${edit ? ` · ${esc(edit)}` : ''}</small></span></label>
       <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>

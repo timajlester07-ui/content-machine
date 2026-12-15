@@ -73,8 +73,9 @@ let store = await readJSON('store.json', {});
 // A scheduled job reads your email (read-only) and posts new bills, cancellations, payments and
 // due dates here. Nothing changes your bills or Planner until you tap Add in Wallet.
 // The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
-// (a read-only summary for writing next week's scripts) and POST /api/scout (adds ideas and notes to
-// Scout, never removes anything), and nothing else.
+// (a read-only summary for writing next week's scripts), POST /api/scout (adds ideas and notes to
+// Scout, never removes anything) and POST /api/scripts (adds or fills in Writer's scripts, never
+// changes one you approved or edited, never deletes), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
 // sale, question and brand show up in Sales and Deals instead of Wallet.
 const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand'];
@@ -223,7 +224,95 @@ async function brief() {
     scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ title: i.title, added: i.added, inWriter: !!i.sent })),
     products: arr(s.maker && s.maker.products).map((p) => ({ name: p.name, status: p.status, price: p.price })),
     sponsors: arr(s.deals && s.deals.deals).filter((d) => ['signed', 'posted', 'paid'].includes(d.stage)).map((d) => ({ brand: d.brand, what: d.what, stage: d.stage, due: d.due, code: d.code })),
+    // Scripts he asked Writer for (write these and send them back with `for` set to the id), and the ones already written.
+    scriptRequests: scriptItems().filter((i) => i.status === 'asked').map((i) => ({ id: i.id, title: i.title, ask: i.ask, date: i.date, hook: i.ideaId ? ideaHook(i.ideaId) : '' })),
+    scripts: scriptItems().filter((i) => i.status !== 'asked').map((i) => ({ title: i.title, date: i.date, approved: i.status === 'ok' })),
   };
+}
+
+// ---- Writer's full scripts ----
+// Saved under 'scripts': { v: 1, items: [{ id, title, date, postId, ideaId, status, ask, onScreen, say, shots, caption, notes, length, ad, by, asked, written, edited }] }.
+// status: 'asked' (he asked for it, not written yet), 'draft' (written), 'ok' (he approved it).
+// The weekly run and the script run send scripts here with the job token. The page changes them here too
+// (never with a whole-key PUT), so a page left open can't wipe scripts a run added.
+const scriptItems = () => (store.scripts && store.scripts.v === 1 ? arr(store.scripts.items) : []);
+const ideaHook = (id) => clip((arr(store.content && store.content.items).find((i) => i.id === id) || {}).hook, 200);
+/** Like clip, but keeps line breaks (a spoken script reads better in short lines). */
+const clipLines = (x, n) => String(x ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
+const clipList = (x, max, n) => arr(x).slice(0, max).map((s) => clip(s, n)).filter(Boolean);
+function scriptBody(x) {
+  return { onScreen: clip(x.onScreen, 200), say: clipLines(x.say, 3000), shots: clipList(x.shots, 8, 200), caption: clip(x.caption, 600), notes: clipList(x.notes, 8, 300), length: clip(x.length, 20), ad: x.ad === true };
+}
+
+async function scriptsPost(body, job) {
+  const items = scriptItems();
+  const today = nyDay();
+  const rid = () => crypto.randomBytes(6).toString('base64url').slice(0, 7);
+  const find = (id) => items.find((i) => i.id === id);
+  let added = 0;
+  let updated = 0;
+  let filled = 0;
+  let skipped = 0;
+  let err = '';
+
+  for (const x of arr(body.scripts).slice(0, 14)) {
+    const title = clip(x && x.title, 140);
+    const b = x ? scriptBody(x) : null;
+    if (!title || !b || !b.say) {
+      skipped++;
+      continue;
+    }
+    const date = isDate(x.date) ? x.date : '';
+    const postId = clip(x.postId, 20);
+    const asked = x.for ? find(clip(x.for, 20)) : null;
+    const same = asked || items.find((i) => i.status !== 'asked' && ((postId && i.postId === postId) || (i.title.toLowerCase() === title.toLowerCase() && i.date === date)));
+    if (same && same.status !== 'asked' && (same.status === 'ok' || same.edited)) {
+      skipped++; // never write over one he approved or changed
+      continue;
+    }
+    if (same) {
+      Object.assign(same, b, { title, status: 'draft', written: today, by: job ? 'claude' : 'you' });
+      if (date) same.date = date;
+      if (postId) same.postId = postId;
+      asked ? filled++ : updated++;
+    } else {
+      items.push({ id: rid(), title, date, postId, ideaId: clip(x.ideaId, 20), status: 'draft', ask: '', ...b, by: job ? 'claude' : 'you', asked: '', written: today, edited: '' });
+      added++;
+    }
+  }
+
+  // The page's own changes. The job token can only add and fill scripts.
+  const op = !job && body.op;
+  const it = op && body.id ? find(clip(body.id, 20)) : null;
+  if (op === 'ask') {
+    const title = clip(body.title, 140);
+    const ideaId = clip(body.ideaId, 20);
+    const dupe = items.find((i) => (ideaId && i.ideaId === ideaId) || i.title.toLowerCase() === title.toLowerCase());
+    if (!title) err = 'Say what the video is about.';
+    else if (dupe) err = dupe.status === 'asked' ? 'Already asked for.' : 'There’s already a script for that.';
+    else if (items.filter((i) => i.status === 'asked').length >= 10) err = 'Ten are already waiting. Give the script run a few hours.';
+    else {
+      items.push({ id: rid(), title, date: isDate(body.date) ? body.date : '', postId: '', ideaId, status: 'asked', ask: clip(body.ask, 300), onScreen: '', say: '', shots: [], caption: '', notes: [], length: '', ad: false, by: '', asked: today, written: '', edited: '' });
+      added++;
+    }
+  } else if (op === 'ok' && it && it.status !== 'asked') {
+    it.status = body.on === false ? 'draft' : 'ok';
+    if (body.postId) it.postId = clip(body.postId, 20); // the Producer post approving it planned
+  } else if (op === 'edit' && it && it.status !== 'asked') {
+    if (typeof body.onScreen === 'string') it.onScreen = clip(body.onScreen, 200);
+    if (typeof body.say === 'string') it.say = clipLines(body.say, 3000);
+    if (typeof body.caption === 'string') it.caption = clip(body.caption, 600);
+    it.edited = today;
+  } else if (op === 'del' && it) items.splice(items.indexOf(it), 1);
+  else if (op && op !== 'ask') err = it ? 'That one isn’t written yet.' : 'That script is gone. Reload the page.';
+
+  // Keep three weeks back; undated ones go 30 days after they were written or asked for.
+  const keepDated = nyDay(new Date(Date.now() - 21 * 864e5));
+  const keepUndated = nyDay(new Date(Date.now() - 30 * 864e5));
+  const kept = items.filter((i) => (i.date ? i.date >= keepDated : (i.written || i.asked || today) >= keepUndated)).slice(-80);
+  store.scripts = { v: 1, items: kept };
+  await writeJSON('store.json', store);
+  return { ok: !err, error: err || undefined, added, updated, filled, skipped, scripts: store.scripts };
 }
 
 /** New research goes on top of Scout's list. Repeats (same title) are skipped; nothing is removed but the oldest extras. */
@@ -478,13 +567,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { 'set-cookie': `jarvis=${encodeURIComponent(PASSCODE)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: '/' });
       return res.end();
     }
-    // The scheduled jobs' token opens only /api/inbox, GET /api/brief and POST /api/scout; everything else needs the passcode cookie.
-    const job = (p === '/api/inbox' || (p === '/api/brief' && req.method === 'GET') || (p === '/api/scout' && req.method === 'POST')) && inboxAuthed(req);
+    // The scheduled jobs' token opens only /api/inbox, GET /api/brief, POST /api/scout and POST /api/scripts; everything else needs the passcode cookie.
+    const job = (p === '/api/inbox' || (p === '/api/brief' && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());
     if (p === '/api/scout' && req.method === 'POST') return send(res, 200, await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}')));
+    if (p === '/api/scripts' && req.method === 'POST') return send(res, 200, await scriptsPost(JSON.parse((await readBody(req, 200_000)) || '{}'), job));
     // Read one store key (so an open page can pick up what a scheduled job wrote).
     if (p.startsWith('/api/kv/') && req.method === 'GET') {
       const key = decodeURIComponent(p.slice(8));

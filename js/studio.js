@@ -27,7 +27,7 @@
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
-    { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
+    { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The Sunday run writes the week’s 7; ask for one on any idea and it’s written within half a day. Reviewer checks each one, and you approve it before you film.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
@@ -119,7 +119,7 @@
     by.newsletter.head = safe(() => CM.newsletter.status(), 'No list yet');
     by.rules.head = safe(() => CM.rules.status(), 'Business setup');
     by.ads.head = safe(() => CM.ads.status(), 'Not yet');
-    by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
+    by.writer.head = safe(() => CM.writer.status(), `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`);
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
     for (const a of AG) {
@@ -319,10 +319,14 @@
         <dl class="st-kv" style="margin-top:12px"><dt>This week</dt><dd>Trained ${C.trainedThisWeek()} of the last 7 days</dd><dt>Streak</dt><dd>${streak} day${streak === 1 ? '' : 's'} checked in</dd></dl>
         <div class="st-acts">${open('coach', 'History and habits')}</div>`;
     }
-    if (a.id === 'writer') {
-      const tk = CM.tiktok;
-      const list = tk ? tk.ideas().slice(0, 5) : [];
-      return `<p>${esc(a.job)}</p>${list.length ? `<ul class="st-ideas">${list.map((i) => `<li><span>${esc(i.title)}</span><small>${esc(tk.stage(i))}</small></li>`).join('')}</ul>` : '<p class="st-empty">No ideas in the pipeline yet.</p>'}<div class="st-acts">${open('content', 'Open TikTok')}</div>`;
+    if (a.id === 'writer' && CM.writer) {
+      const W = CM.writer;
+      const n = W.counts();
+      const from = D.add(D.today(), -1);
+      const soon = W.items().filter((s) => s.status !== 'asked' && (!s.date || s.date >= from)).sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : 1)).slice(0, 5);
+      const label = { ok: 'Ready to film', draft: 'Draft' };
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ok} to film</dd><dt>Drafts</dt><dd>${n.draft} to read</dd><dt>Asked</dt><dd>${n.asked} waiting</dd></dl>${soon.map((s) => plain(s.title, [s.date ? D.label(s.date) : '', label[s.status]].filter(Boolean).join(' · '), 'writer')).join('')}${soon.length ? '' : `<p class="st-empty">No scripts yet. ${W.unscripted().length ? 'Ask for one on any idea.' : 'The Sunday run writes the week’s 7.'}</p>`}
+        <div class="st-acts">${open('writer', 'Open scripts')}${open('content', 'Ideas board')}</div>`;
     }
     if (a.id === 'analyst') {
       const tk = CM.tiktok;

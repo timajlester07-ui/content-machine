@@ -117,6 +117,7 @@
     if (notOpen && CM.panels.newsletter && /\b(newsletter|email list|subscribers?|weekly email)\b/.test(l)) return say(CM.panels.newsletter.summary());
     if (notOpen && CM.panels.rules && /\b(rules|llc|ein|disclosures?|legal)\b/.test(l)) return say(CM.panels.rules.summary());
     if (notOpen && CM.panels.ads && /\b(ads|ad budget|ad spend|paid ads)\b/.test(l)) return say(CM.panels.ads.summary());
+    if (notOpen && CM.panels.writer && /\b(writer|scripts?)\b/.test(l)) return say(CM.panels.writer.summary());
     if (notOpen && CM.panels.editor && /\b(editor|edit|edits|editing|edited|clips?|ready to post|schedule (my |the )?(posts?|videos?))\b/.test(l)) return say(CM.panels.editor.summary());
     if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
     if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());

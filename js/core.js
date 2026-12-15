@@ -55,16 +55,22 @@
         .then((r) => (r.ok ? r.json() : null))
         .then((v) => {
           if (v == null || pushTimers[key] || (edits[key] || 0) !== at) return null;
-          SERVER.data = SERVER.data || {};
-          SERVER.data[key] = v;
-          try {
-            localStorage.setItem('cm:' + key, JSON.stringify(v));
-          } catch (e) {
-            /* storage unavailable */
-          }
+          CM.store.keep(key, v);
           return v;
         })
         .catch(() => null);
+    },
+    /** Remember a copy the server sent back, without sending it again (for keys the server owns). */
+    keep(key, v) {
+      if (SERVER) {
+        SERVER.data = SERVER.data || {};
+        SERVER.data[key] = v;
+      }
+      try {
+        localStorage.setItem('cm:' + key, JSON.stringify(v));
+      } catch (e) {
+        /* storage unavailable */
+      }
     },
   };
 

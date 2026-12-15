@@ -77,7 +77,7 @@
       title: p ? p.title : String(c.title || ''),
       date: p ? p.date : String(c.date || ''),
       status: STATUSES.includes(c.status) ? c.status : 'wait',
-      caption: String(c.caption || ''),
+      caption: String(c.caption || (p && CM.writer ? CM.writer.captionFor(id) : '') || ''), // the script's caption until you write your own
       time: TIME.test(c.time || '') ? c.time : TIME.test(st.time || '') ? st.time : '18:00',
       file: String(c.file || ''),
       thumb: THUMB.test(c.thumb || '') && c.thumb.length < 80000 ? c.thumb : '',
