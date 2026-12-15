@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timaj Lester · Powerlifting</title>
+<meta name="description" content="181 lb class powerlifter. 585 squat, 340 bench, 575 deadlift. Meet prep every day until July 8.">
+<meta property="og:title" content="Timaj Lester · Powerlifting">
+<meta property="og:description" content="585 / 340 / 575 at 180 lb. My Meet Prep Playbook and my RAW Nutrition code.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff4a3d'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%230a0a0b'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --card: #141416;
+    --line: #26262b;
+    --ink: #f3efe7;
+    --dim: #a19c92;
+    --accent: #ff4a3d;
+    --accent-ink: #160604;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 440px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .hero { text-align: center; }
+  .plate {
+    width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: radial-gradient(circle, var(--bg) 0 30%, var(--accent) 31% 100%);
+    box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--line);
+    font-weight: 800; font-size: 15px; letter-spacing: 0.04em; color: var(--ink);
+  }
+  h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+  .tag { margin: 4px 0 0; color: var(--dim); font-size: 15px; }
+
+  .lifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 24px 0 8px; }
+  .lifts div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 8px 10px; text-align: center; }
+  .lifts b { display: block; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .lifts span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .total { margin: 0; text-align: center; font-size: 13px; color: var(--dim); }
+  .meet {
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    margin: 14px auto 26px; padding: 8px 14px; width: fit-content; max-width: 100%;
+    border: 1px solid var(--line); border-radius: 999px; font-size: 14px; text-align: center;
+  }
+  .meet::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+  .meet b { font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 12px; }
+  .kicker { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  h2 { margin: 0 0 6px; font-size: 21px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
+  .card > p { margin: 0 0 14px; color: #d6d1c7; font-size: 15px; }
+  .price { font-size: 15px; font-weight: 700; color: var(--ink) !important; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; min-height: 52px; width: 100%;
+    border-radius: 14px; background: var(--accent); color: var(--accent-ink);
+    font-weight: 800; font-size: 16px; text-decoration: none; text-align: center; padding: 12px 16px;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.off { background: transparent; color: var(--dim); border: 1px dashed #3a3a40; font-weight: 600; }
+  .code {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; cursor: pointer;
+    background: transparent; color: var(--ink); border: 1px dashed #4a4a52; font: inherit; font-size: 15px; text-align: left;
+  }
+  .code b { font-size: 17px; letter-spacing: 0.01em; }
+  .code em { font-style: normal; min-width: 0; overflow-wrap: anywhere; }
+  .code span { font-size: 13px; font-weight: 700; color: var(--accent); flex: none; }
+  .note { margin: 10px 0 0 !important; font-size: 13px !important; color: var(--dim) !important; text-align: center; }
+
+  .tt { display: block; margin: 18px 0 0; padding: 14px; text-align: center; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; font-weight: 600; font-size: 15px; }
+  footer { margin-top: 26px; text-align: center; font-size: 12px; color: #6d6961; }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="plate" aria-hidden="true">TL</div>
+    <h1>Timaj Lester</h1>
+    <p class="tag">Make powerlifting fly. 181 lb class.</p>
+  </header>
+
+  <section class="lifts" aria-label="Best lifts in pounds">
+    <div><b>585</b><span>Squat</span></div>
+    <div><b>340</b><span>Bench</span></div>
+    <div><b>575</b><span>Deadlift</span></div>
+  </section>
+  <p class="total">1,500 lb total at 180 lb bodyweight</p>
+  <p class="meet" id="meet"><span id="meetText">Next meet July 8, 2027</span></p>
+
+  <section class="card">
+    <p class="kicker">My program</p>
+    <h2>Meet Prep Playbook</h2>
+    <p>12 weeks to the platform. The training plan, a calculator that sets every weight from your maxes, your attempts and warm-ups, and everything nobody tells you about meet day.</p>
+    <p class="price">$25</p>
+    <!--PLAYBOOK-->
+  </section>
+
+  <section class="card">
+    <p class="kicker">#ad · RAW Nutrition ambassador</p>
+    <h2>RAW Nutrition</h2>
+    <p>Shop RAW with my code. The button below adds it at checkout for you.</p>
+    <button class="code" type="button" data-copy="TimajLester" data-tap="raw"><em>Code <b>TimajLester</b></em><span>Copy</span></button>
+    <a class="btn" href="https://getrawnutrition.com/discount/TimajLester" data-tap="raw">Shop RAW with my code</a>
+    <p class="note">I'm a RAW Nutrition ambassador. Using my code supports me.</p>
+  </section>
+
+  <a class="tt" href="https://www.tiktok.com/@timajlester" data-tap="tiktok">Daily meet prep on TikTok · @timajlester</a>
+  <footer>Timaj Lester</footer>
+</main>
+<script>
+  (function () {
+    // Days until the meet, counted in Eastern time.
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()).split('-');
+    var days = Math.round((Date.UTC(2027, 6, 8) - Date.UTC(+p[0], +p[1] - 1, +p[2])) / 864e5);
+    var meet = document.getElementById('meet');
+    var text = document.getElementById('meetText');
+    if (days > 1) text.innerHTML = 'Next meet July 8, 2027 · <b>' + days + '</b> days out';
+    else if (days === 1) text.textContent = 'Meet day is tomorrow';
+    else if (days === 0) text.textContent = 'Meet day is today';
+    else meet.hidden = true;
+
+    function copy(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+      var t = document.createElement('textarea');
+      t.value = text;
+      t.setAttribute('readonly', '');
+      t.style.position = 'fixed';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      t.remove();
+      return ok ? Promise.resolve() : Promise.reject();
+    }
+    document.addEventListener('click', function (e) {
+      var tap = e.target.closest('[data-tap]');
+      if (tap && navigator.sendBeacon) navigator.sendBeacon('/t', tap.getAttribute('data-tap'));
+      var c = e.target.closest('[data-copy]');
+      if (!c) return;
+      var label = c.querySelector('span');
+      copy(c.getAttribute('data-copy')).then(
+        function () { label.textContent = 'Copied'; },
+        function () { label.textContent = 'Hold to copy'; }
+      );
+      setTimeout(function () { label.textContent = 'Copy'; }, 2000);
+    });
+  })();
+</script>
+</body>
+</html>

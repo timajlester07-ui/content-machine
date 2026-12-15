@@ -81,6 +81,39 @@ const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 
 const TOPICS = ['download', 'refund', 'howto', 'other'];
 let inbox = await readJSON('inbox.json', { v: 1, items: [], keys: [], lastRun: null });
 
+// ---- Link page taps: your public link-in-bio page (the links/ service) counts visits and taps ----
+// and sends the totals here with its own key (LINKS_KEY), which opens POST /api/taps and nothing else.
+// Saved in the store under 'taps': { v: 1, days: { 'YYYY-MM-DD': { view, raw, playbook, tiktok } } }.
+const LINKS_KEY = process.env.LINKS_KEY || '';
+const TAP_NAMES = ['view', 'raw', 'playbook', 'tiktok'];
+function bearerIs(req, secret) {
+  if (secret.length < 24) return false;
+  const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
+  if (!m) return false;
+  const hash = (x) => crypto.createHash('sha256').update(x).digest();
+  return crypto.timingSafeEqual(hash(m[1]), hash(secret));
+}
+async function tapsAdd(body) {
+  const t = store.taps && store.taps.v === 1 && store.taps.days && typeof store.taps.days === 'object' ? store.taps : { v: 1, days: {} };
+  let added = 0;
+  for (const [day, counts] of Object.entries((body && body.days) || {}).slice(0, 10)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !counts || typeof counts !== 'object') continue;
+    const row = (t.days[day] = t.days[day] || {});
+    for (const k of TAP_NAMES) {
+      const n = Math.floor(Number(counts[k]));
+      if (n > 0 && n <= 100000) {
+        row[k] = (row[k] || 0) + n;
+        added += n;
+      }
+    }
+  }
+  const keep = Object.keys(t.days).sort().slice(-180);
+  t.days = Object.fromEntries(keep.map((k) => [k, t.days[k]]));
+  store.taps = t;
+  if (added) await writeJSON('store.json', store);
+  return { ok: true, added };
+}
+
 function inboxAuthed(req) {
   if (INBOX_TOKEN.length < 24) return false;
   const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
@@ -447,6 +480,7 @@ const server = http.createServer(async (req, res) => {
     }
     // The scheduled jobs' token opens only /api/inbox, GET /api/brief and POST /api/scout; everything else needs the passcode cookie.
     const job = (p === '/api/inbox' || (p === '/api/brief' && req.method === 'GET') || (p === '/api/scout' && req.method === 'POST')) && inboxAuthed(req);
+    if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());

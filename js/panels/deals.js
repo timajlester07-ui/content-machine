@@ -23,6 +23,24 @@
     if (root) render();
   };
 
+  /** Visits and taps on your public link page. The links/ service sends them to the server (POST /api/taps). */
+  let taps = CM.store.get('taps', null);
+  const tapSum = (n) => {
+    const out = { view: 0, raw: 0, playbook: 0, tiktok: 0 };
+    const from = D.add(D.today(), -(n - 1));
+    for (const [k, row] of Object.entries((taps && taps.days) || {})) if (k >= from && row) for (const x in out) out[x] += Number(row[x]) || 0;
+    return out;
+  };
+  CM.taps = { sum: tapSum };
+  function pullTaps() {
+    if (!CM.store.pull) return;
+    CM.store.pull('taps').then((v) => {
+      if (!v || v.v !== 1) return;
+      taps = v;
+      if (root) render();
+    });
+  }
+
   /** Brand emails the daily check found (see CM.inbox in wallet.js). */
   const mail = () => (CM.inbox ? CM.inbox.items('deals') : []);
   let unwatch = null;
@@ -146,6 +164,9 @@
     $('dlMailCard').hidden = !inbox.length;
     $('dlMail').innerHTML = inbox.map(mailRow).join('');
     $('dlKit').textContent = kit();
+    const w = tapSum(7);
+    const m = tapSum(30);
+    $('dlTaps').innerHTML = [['view', 'visits'], ['raw', 'RAW code taps'], ['playbook', 'Playbook taps']].map(([k, t]) => `<div class="ed-count"><b class="num">${m[k]}</b><span>${t} · ${w[k]} this week</span></div>`).join('');
     $('dlRate').value = st.rate != null ? st.rate : '';
     const list = X.deals();
     $('dlList').innerHTML = list.length ? list.map(dealRow).join('') : '<li class="empty">No brands yet. Add the ones you already use first; they’re the easiest yes.</li>';
@@ -235,6 +256,9 @@
         <article class="card s12" id="dlMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine">Nothing is added until you tap</span></header>
           <ul class="pr-list" id="dlMail"></ul>
         </article>
+        <article class="card s12"><header class="card-h"><h3>Your link page</h3><span class="fine">last 30 days</span></header>
+          <div class="ed-counts dl-taps" id="dlTaps"></div>
+          <p class="fine">People who opened the link in your TikTok bio, and how many tapped your RAW code or the Playbook. Good numbers to show a brand.</p></article>
         <article class="card s5"><header class="card-h"><h3>Media kit</h3><button class="btn small" type="button" id="dlCopyKit">Copy</button></header>
           <p class="dr-draft" id="dlKit"></p>
           <form class="row mt" id="dlRateForm"><label class="field" style="flex-basis:140px">Your rate per video<input id="dlRate" inputmode="decimal" placeholder="$" autocomplete="off"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
@@ -252,6 +276,7 @@
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
       render();
+      pullTaps();
       if (CM.inbox) {
         unwatch = CM.inbox.watch(render);
         CM.inbox.refresh();
