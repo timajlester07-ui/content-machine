@@ -32,6 +32,7 @@
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
     { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
+    { id: 'editor', name: 'Editor', role: 'Clips to finished videos', col: '#ff7ad9', live: true, open: 'editor', job: 'Every planned post from raw clips to a finished video. AirDrop your clips to the Mac, Claude edits them in your style, and each video waits here with its caption and time for you to schedule in TikTok Studio. Nothing posts by itself.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', live: true, open: 'sales', job: 'Every sale and customer question, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', live: true, open: 'money', job: 'Business income and costs (sales, sponsor pay, ad spend come in by themselves), profit, and what to set aside for taxes. Separate from Wallet.' },
@@ -45,18 +46,18 @@
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'editor', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
   const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
   // Working desks sit at the front of each side, where the camera arrives.
   ['trader', 'coach', 'planner', 'school', 'wallet'].forEach((id, i) => seat(by[id], -42 - i * 27, 14));
-  ['writer', 'analyst', 'producer', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
+  ['writer', 'analyst', 'producer', 'editor', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 15.5, 14));
   ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
   seat(by.reviewer, -6, 9.5);
   seat(by.watchdog, -172, 22);
@@ -106,6 +107,7 @@
     by.school.head = safe(() => CM.school.status(), 'Add your classes');
     by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
     by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
+    by.editor.head = safe(() => CM.editor.status(), 'No posts planned');
     by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
     by.maker.head = safe(() => CM.maker.status(), 'No products yet');
     by.librarian.head = safe(() => CM.librarian.status(), 'Voice guide');
@@ -215,6 +217,15 @@
       const soon = P.posts().filter((p) => !p.posted && p.date >= D.add(D.today(), -2) && p.date <= D.add(D.today(), 6)).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 4);
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${P.doneThisWeek()} of ${P.target()} posted · ${P.plannedThisWeek()} more planned</dd></dl>${soon.map((p) => tick(`producer|post|${p.id}`, false, p.title, `${D.label(p.date)}${p.date < D.today() ? ' · missed' : ''} · tick when posted`, a.col)).join('')}
         <div class="st-acts"><button class="st-btn pri" type="button" data-act="plan-week">Plan this week</button>${open('producer', 'Shot lists')}</div>`;
+    }
+    if (a.id === 'editor' && CM.editor) {
+      const E = CM.editor;
+      const rs = E.rows();
+      const n = E.counts();
+      const ready = rs.filter((r) => r.status === 'ready').slice(0, 4);
+      const rest = rs.filter((r) => r.status === 'edit' || r.status === 'wait').slice(0, Math.max(0, 4 - ready.length));
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ready} to schedule</dd><dt>Editing</dt><dd>${n.edit}</dd><dt>Waiting</dt><dd>${n.wait} for clips</dd><dt>Scheduled</dt><dd>${n.sched}</dd></dl>${ready.map((r) => tick(`editor|sched|${r.id}`, false, r.title, `${D.label(r.date)} · ${E.timeLabel(r.time)} · tick once it’s scheduled in TikTok`, a.col)).join('')}${rest.map((r) => plain(r.title, `${E.label(r.status)} · ${D.label(r.date)}`, 'editor')).join('')}${rs.length ? '' : '<p class="st-empty">No posts planned this week or next. Plan them in Producer first.</p>'}
+        <div class="st-acts">${open('editor', 'Open Editor')}</div>`;
     }
     if (a.id === 'scout' && CM.scout) {
       const S = CM.scout;

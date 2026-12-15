@@ -13,6 +13,7 @@
     { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
     { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
     { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
+    { id: 'editor', name: 'Editor', pos: [-6, -56], color: '#ff7ad9', aliases: ['edit', 'editing', 'edits', 'clips', 'my clips', 'video edits', 'edit queue', 'ready to post'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'scout', name: 'Scout', pos: [17, -41], color: '#4fc3ff', aliases: ['research', 'trends', 'ranked ideas', 'video ideas'] },
     { id: 'maker', name: 'Maker', pos: [2, -50], color: '#e3b8ff', aliases: ['product', 'products', 'playbook', 'meet prep playbook', 'launch', 'store'] },

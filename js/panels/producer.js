@@ -117,8 +117,9 @@
   function postCard(p) {
     const filmed = p.shots.filter((s) => s.done).length;
     const late = !p.posted && p.date < D.today();
+    const edit = !p.posted && CM.editor ? CM.editor.statusOf(p.id) : '';
     return `<li class="pr-post${p.posted ? ' done' : ''}">
-      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}</small></span></label>
+      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}${edit ? ` · ${esc(edit)}` : ''}</small></span></label>
       <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
       ${p.posted ? '' : `<details><summary>Shot list</summary><div class="co-habits">${p.shots.map((s, n) => `<label class="co-habit"><input type="checkbox" data-shot="${p.id}|${n}"${s.done ? ' checked' : ''}><span>${esc(s.t)}</span></label>`).join('')}</div></details>`}
     </li>`;
