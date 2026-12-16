@@ -208,6 +208,8 @@ Crosses and currency strength (owner, Dec 11; `scripts/fx-jump-research2.mjs`, `
 
 Combinations (owner, Dec 11; `scripts/fx-jump-combos.mjs`, reads the saved history, no downloads; `data/review/po-jump-combos-365.txt`): still going + best hours + one currency driving it won 64.0% at 15 minutes on all 28 pairs (63.1% / 64.8% halves, 2,460 jumps, about 9 a weekday) and is now the bold version on the card (`bestOne`). Within the best hours, market-wide moves won 61.7% vs 65.2-65.5% when one currency drove the jump. The owner chose to skip the 3 weakest crosses (`JUMP_RULES.skipPairs`: CAD/CHF, GBP/JPY, EUR/CHF): without them the combination was 65.5% (65.2% / 65.7%), but the fair check (worst 3 pairs picked on one half, tested on the other) improved the other half by only 0.1-0.2 points, and those pairs still won about 58.6% there, so most of that extra is hindsight. Their jumps are still recorded in a "skipped pairs" comparison row and left out of every other version.
 
+Weekly report (owner, Dec 16): every Friday after the market closes, a scheduled run reads `GET /api/fx/week` (results only, readable with the scheduled jobs' token) and sends a short summary to the owner's phone: each jump version live, this week and last year, day by day, how many separate moves the jumps came from (one currency moving hits several pairs in the same minute), and the rule sets against break-even.
+
 The earlier stop/target bot (trend pullback, London breakout; `server/fxbot.mjs`, `scripts/fx-backtest.mjs`) lost money in its backtest and is not started.
 
 ## Removed systems

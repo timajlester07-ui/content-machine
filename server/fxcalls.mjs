@@ -682,7 +682,55 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     };
   }
 
+  /**
+   * The Friday phone report (GET /api/fx/week, readable with the scheduled jobs' token): each jump version
+   * live, this week and last year at every expiry; the jump test day by day; the rule sets; and how many
+   * separate moves the jumps came from (one currency moving hits several pairs in the same minute).
+   * Results only: no prices, no settings beyond stake and payout.
+   */
+  function weekly() {
+    const now = Date.now();
+    const from = now - 7 * 864e5;
+    const day = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(t));
+    const r = (sc) => ({ w: sc.w, l: sc.l, rate: sc.rate == null ? null : Math.round(sc.rate * 1000) / 10, pnl: Math.round(sc.pnl) });
+    const byExp = (l) => Object.fromEntries(EXPIRIES.map((e) => [e, r(score(l, e, cfg))]));
+    const jumps = s.signals.filter((x) => x.book === 'jumpFade');
+    const hist = seed.filter((x) => x.book === 'jumpFade');
+    const inG = (l, id) => l.filter((x) => jumpGroups(x).includes(id));
+    const week = jumps.filter((x) => x.t >= from);
+    const moves = (l) => new Set(l.map((x) => Math.floor(x.barT / 60000))).size;
+    const taken = s.signals.filter((x) => x.book === 'mine' && !x.skip);
+    return {
+      asOf: new Date(now).toISOString(),
+      running: s.running,
+      lastError,
+      paper: { stake: cfg.stake, payout: cfg.payout, breakEven: Math.round(cfg.breakEven * 1000) / 10 },
+      liveSince: jumps.length ? new Date(Math.min(...jumps.map((x) => x.t))).toISOString() : null,
+      jumpVersions: JUMP_GROUPS.map((g) => ({
+        id: g.id,
+        name: g.name,
+        live: byExp(inG(jumps, g.id)),
+        thisWeek: byExp(inG(week, g.id)),
+        lastYear15: r(score(g.id === 'all' ? inG(hist, g.id) : inG(hist.filter((x) => x.features && x.features.pull != null), g.id), 15, cfg)),
+        separateMoves: moves(inG(jumps, g.id)),
+      })),
+      jumpByDay: [...new Set(week.map((x) => day(x.t)))].sort().map((d) => {
+        const l = week.filter((x) => day(x.t) === d);
+        return { day: d, ...Object.fromEntries(['all', 'still', 'best', 'bestOne'].map((id) => [id, r(score(inG(l, id), 15, cfg))])) };
+      }),
+      rules: Object.entries(BOOKS)
+        .filter(([id]) => id !== 'jumpFade')
+        .map(([id, b]) => {
+          const l = s.signals.filter((x) => x.book === id && !x.skip);
+          return { id, name: b.name, live15: r(score(l, 15, cfg)), live60: r(score(l, 60, cfg)), lastYear15: r(score(seed.filter((x) => x.book === id), 15, cfg)) };
+        }),
+      yourRulesByChart: CHARTS.map((c) => ({ chart: c.id, m15: r(score(taken.filter((x) => x.chart === c.id), 15, cfg)) })),
+      warnings: (s.proposals || []).map((p) => p.text).slice(0, 6),
+    };
+  }
+
   return {
+    weekly: () => (s && configured && practiceOnly ? weekly() : { configured: false }),
     async start() {
       s = (await readJSON('fxcalls.json', null)) || fresh();
       if (s.v !== 1) s = fresh();

@@ -74,8 +74,9 @@ let store = await readJSON('store.json', {});
 // due dates here. Nothing changes your bills or Planner until you tap Add in Wallet.
 // The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
 // (a read-only summary for writing next week's scripts), POST /api/scout (adds ideas and notes to
-// Scout, never removes anything) and POST /api/scripts (adds or fills in Writer's scripts, never
-// changes one you approved or edited, never deletes), and nothing else.
+// Scout, never removes anything), POST /api/scripts (adds or fills in Writer's scripts, never
+// changes one you approved or edited, never deletes) and GET /api/fx/week (the PO Bot's weekly
+// results for the Friday phone report, read-only), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
 // sale, question and brand show up in Sales and Deals instead of Wallet.
 const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand'];
@@ -567,8 +568,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { 'set-cookie': `jarvis=${encodeURIComponent(PASSCODE)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: '/' });
       return res.end();
     }
-    // The scheduled jobs' token opens only /api/inbox, GET /api/brief, POST /api/scout and POST /api/scripts; everything else needs the passcode cookie.
-    const job = (p === '/api/inbox' || (p === '/api/brief' && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts') && req.method === 'POST')) && inboxAuthed(req);
+    // The scheduled jobs' token opens only /api/inbox, GET /api/brief, GET /api/fx/week (the PO Bot's weekly results, read-only),
+    // POST /api/scout and POST /api/scripts; everything else needs the passcode cookie.
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -638,6 +640,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, paBot.state());
     }
     if (p === '/api/fx') return send(res, 200, fxBot.state());
+    if (p === '/api/fx/week' && req.method === 'GET') return send(res, 200, fxBot.weekly());
     if (p === '/api/fx/running' && req.method === 'POST') {
       fxBot.setRunning(JSON.parse(await readBody(req)).running);
       return send(res, 200, fxBot.state());
