@@ -210,6 +210,8 @@ Combinations (owner, Dec 11; `scripts/fx-jump-combos.mjs`, reads the saved histo
 
 Weekly report (owner, Dec 16): every Friday after the market closes, a scheduled run reads `GET /api/fx/week` (results only, readable with the scheduled jobs' token) and sends a short summary to the owner's phone: each jump version live, this week and last year, day by day, how many separate moves the jumps came from (one currency moving hits several pairs in the same minute), and the rule sets against break-even.
 
+OANDA check (owner, Dec 17): Pocket Option doesn't take US residents and has no official API, so the jump idea is being checked as ordinary OANDA trades (CFTC/NFA regulated, official API, 1-unit minimum). Spot trades win or lose by how far price moves, minus the bid/ask spread, not a fixed payout, so a good "higher or lower" record can still lose money. `scripts/fx-jump-spot.mjs` replays last year's jumps with real bid/ask fills, exits at 5/15/30/60 minutes and a 15-minute exit with a stop one jump-size away, and reports pips per trade after the spread for every version, both halves of the year. Run: `node --env-file=.env scripts/fx-jump-spot.mjs 365 > data/review/oanda-jump-spot-365.txt`. Nothing trades: the bot stays paper-only. If a version holds after the spread, the next step is letting the bot trade the OANDA practice account (fake money, real fills); real money stays the owner's decision.
+
 The earlier stop/target bot (trend pullback, London breakout; `server/fxbot.mjs`, `scripts/fx-backtest.mjs`) lost money in its backtest and is not started.
 
 ## Removed systems
