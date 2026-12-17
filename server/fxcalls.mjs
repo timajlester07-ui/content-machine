@@ -20,7 +20,7 @@
 
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
-import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, perAlert, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
+import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, perAlert, asBet, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -785,9 +785,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
           histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(histAll, e, cfg)])),
           // The pickier versions, side by side (live, and last year where the history has the pullback)
           groups: JUMP_GROUPS.map((g) => {
-            const l = perAlert(jumps, (x) => gOf(x).includes(g.id), gOf);
-            const h = perAlert(jumpHist, (x) => (g.id === 'all' || (x.features && x.features.pull != null)) && gOf(x).includes(g.id), gOf);
-            return { id: g.id, name: g.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
+            const l = asBet(g, perAlert(jumps, (x) => gOf(x).includes(g.id), gOf));
+            const h = asBet(g, perAlert(jumpHist, (x) => (g.id === 'all' || (x.features && x.features.pull != null)) && gOf(x).includes(g.id), gOf));
+            return { id: g.id, name: g.name, trial: !!g.trial, flip: !!g.flip, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
           }),
           recent: jumps.slice(-20).reverse().map((x) => ({ ...x, groups: gOf(x) })), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
         };
@@ -830,9 +830,10 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       jumpVersions: JUMP_GROUPS.map((g) => ({
         id: g.id,
         name: g.name,
-        live: byExp(inG(jumps, g.id)),
-        thisWeek: byExp(inG(week, g.id)),
-        lastYear15: r(score(g.id === 'all' ? inG(hist, g.id) : inG(hist.filter((x) => x.features && x.features.pull != null), g.id), 15, cfg)),
+        trial: !!g.trial,
+        live: byExp(asBet(g, inG(jumps, g.id))),
+        thisWeek: byExp(asBet(g, inG(week, g.id))),
+        lastYear15: r(score(asBet(g, g.id === 'all' ? inG(hist, g.id) : inG(hist.filter((x) => x.features && x.features.pull != null), g.id)), 15, cfg)),
         separateMoves: moves(inG(jumps, g.id)),
       })),
       jumpByDay: [...new Set(week.map((x) => day(x.t)))].sort().map((d) => {

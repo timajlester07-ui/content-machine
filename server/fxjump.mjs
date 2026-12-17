@@ -53,7 +53,20 @@ export const JUMP_GROUPS = [
   // 65.5% without the 3 skipped pairs, but most of that extra is hindsight.
   { id: 'bestOne', name: 'Still going + best hours + one currency driving it', test: (f, h, pair) => !skipped(pair) && still(f) && goodHours(h) && oneCur(f) },
   { id: 'skipped', name: 'Skipped pairs, still going (CAD/CHF, GBP/JPY, EUR/CHF): for comparison', test: (f, h, pair) => skipped(pair) && still(f) },
+  // Paper tests for more trades a day (owner, Dec 17). Never alerted (not in ALERT_GROUPS); turned on
+  // only if they hold up live. Last year, one per alert, 15 minutes:
+  //   evening: still going 7 PM-12 AM Mon-Thu, 57.8% (59.1 / 56.7 halves, about 1.6 a weekday);
+  //            the 7-8 PM hour alone was 50.5%.
+  //   snap:    the entry minute already gave back half the jump or more, 5:15-6 PM: bet the JUMP'S way
+  //            (flip: results count the other side). 60.3% (59.6 / 61.1, about 0.7 a weekday); at all
+  //            hours only 53.6%, so the window was picked from the data and needs live proof.
+  { id: 'evening', trial: true, name: 'Test: still going, 7 PM–12 AM New York, Mon–Thu', test: (f, h, pair, z) => !skipped(pair) && still(f) && h >= 19 && !!z && ['Mon', 'Tue', 'Wed', 'Thu'].includes(z.weekday) },
+  { id: 'snap', trial: true, flip: true, name: 'Test: gave back half or more, 5:15–6 PM New York, bet the jump\'s way', test: (f, h, pair, z) => f.pull != null && f.pull >= 0.5 && !!z && z.weekday !== 'Sat' && z.weekday !== 'Sun' && z.minutes >= 1035 && z.minutes < 1080 },
 ];
+
+/** For a flipped version: the same jumps scored as the opposite bet (a win becomes a loss; ties stay ties). */
+export const flipRes = (x) => ({ ...x, side: x.side === 'put' ? 'call' : 'put', res: Object.fromEntries(Object.entries(x.res || {}).map(([e, v]) => [e, v && typeof v.r === 'number' ? { ...v, r: -v.r } : v])) });
+export const asBet = (g, list) => (g && g.flip ? list.map(flipRes) : list);
 
 /* ---------- more pairs and currency strength (Dec 11) ---------- */
 // The 8 major currencies in OANDA's order; every pair of them is an OANDA instrument (7 dollar pairs
