@@ -887,6 +887,14 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (ALERT_GROUPS.includes(body.group)) a.group = body.group;
       save();
     },
+    /** Every live jump with its exit prices, for the owner's reviews (passcode only, read-only). */
+    jumpsExport() {
+      if (!s) return { jumps: [] };
+      const list = s.signals
+        .filter((x) => x.book === 'jumpFade')
+        .map((x) => ({ pair: x.pair, side: x.side, barT: x.barT, t: x.t, entry: x.entry, groups: x.groups, features: x.features, news: x.news, res: x.res }));
+      return { at: Date.now(), payout: cfg.payout, expiries: EXPIRIES, jumps: list };
+    },
     async testAlert() {
       if (!s) return { ok: false, error: 'The PO Bot is still starting.' };
       try {
