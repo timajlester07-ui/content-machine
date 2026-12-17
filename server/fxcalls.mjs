@@ -50,6 +50,44 @@ export const EXPIRIES = BINARY_RULES.expiries;
 const TZ = BINARY_RULES.tz;
 const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
 
+/* ---------- phone alerts (owner, Dec 17) ----------
+ * The owner trades the jump bets by hand on Pocket Option. When a jump passes the chosen version, the
+ * server pushes a phone notification through ntfy (free app; NTFY_TOPIC is a long random topic name
+ * kept in the server's settings, never in the code). Nothing is placed anywhere. Several pairs jumping
+ * in the same minute are one move, so they come as one alert: the best one first, the others listed. */
+export const ALERT_GROUPS = ['still', 'best', 'oneCur', 'bestOne'];
+const ALERT_RANK = ['bestOne', 'best', 'oneCur', 'still'];
+const ALERT_NAME = { bestOne: 'pickiest (still going, best hours, one currency driving it)', best: 'still going, in the best hours', oneCur: 'still going, one currency driving it', still: 'still going' };
+const alertRank = (rec) => {
+  const i = ALERT_RANK.findIndex((g) => (rec.groups || []).includes(g));
+  return i < 0 ? ALERT_RANK.length : i;
+};
+/** The notification for one minute's jumps (all passed the chosen version). */
+export function jumpAlert(recs, { breakEven, payout, tz = 'America/New_York' } = {}) {
+  const list = [...recs].sort((a, b) => alertRank(a) - alertRank(b) || ((b.features || {}).jumpX || 0) - ((a.features || {}).jumpX || 0));
+  const top = list[0];
+  const f = top.features || {};
+  const nice = (p) => p.replace('_', '/');
+  const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  const px = (pair, x) => Number(x).toFixed(pair.includes('JPY') ? 3 : 5);
+  const version = ALERT_RANK.find((g) => (top.groups || []).includes(g));
+  const lines = [
+    `${nice(top.pair)} jumped ${top.side === 'put' ? 'up' : 'down'} ${f.jumpX}x its usual size at ${clock(top.barT - 60000)} and ${f.pull != null && f.pull < 0 ? 'kept going' : Math.round((f.pull || 0) * 100) < 1 ? 'held there' : `gave back only ${Math.round(f.pull * 100)}%`}.`,
+    `Bet it comes back: ${top.side.toUpperCase()}, 15-minute expiry (about ${clock(top.t + 15 * 60000)}). Price was ${px(top.pair, top.entry)}.`,
+    'The test entered right away at that price. If a few minutes have passed, skip it.',
+    `Version: ${ALERT_NAME[version] || 'every jump'}.`,
+  ];
+  if (list.length > 1) lines.push(`Same minute: ${list.slice(1).map((x) => nice(x.pair)).join(', ')}. One move, so take one trade.`);
+  if (top.news) lines.push(`News nearby: ${top.news.join('; ')}.`);
+  if (breakEven) lines.push(`Check the payout first: break-even is ${(breakEven * 100).toFixed(1)}% at ${Math.round(payout * 100)}%.`);
+  return {
+    title: `${top.side.toUpperCase()} ${nice(top.pair)} · 15 min`,
+    message: lines.join('\n'),
+    priority: version === 'bestOne' ? 5 : 4,
+    tags: [top.side === 'put' ? 'chart_with_downwards_trend' : 'chart_with_upwards_trend'],
+  };
+}
+
 export function callsConfig() {
   const payout = Number(env('FX_PAYOUT', 0.85));
   return {
@@ -319,6 +357,44 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   const pxFmt = (pair, x) => Number(x).toFixed(pair.includes('JPY') ? 3 : 5);
   const etClock = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
+  /* ---------- phone alerts ---------- */
+  const NTFY = { url: env('NTFY_URL', 'https://ntfy.sh').replace(/\/$/, ''), topic: env('NTFY_TOPIC', ''), click: env('PUBLIC_URL', '') };
+  let alertError = '';
+  const alertedMin = new Map(); // jump minute -> when its alert went out (a late pair in the same minute is the same move)
+  const alertsOf = () => (s.alerts ||= { on: true, group: 'still', sent: 0, log: [] });
+  async function push(msg) {
+    if (!NTFY.topic) throw new Error('NTFY_TOPIC is not set on the server');
+    const body = { topic: NTFY.topic, title: msg.title, message: msg.message, priority: msg.priority, tags: msg.tags };
+    if (/^https:\/\//.test(NTFY.click)) body.click = NTFY.click;
+    const r = await doFetch(NTFY.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`ntfy answered ${r.status}`);
+  }
+  async function sendJumpAlerts(recs, now) {
+    const a = alertsOf();
+    if (!a.on || !NTFY.topic) return;
+    for (const [m, at] of alertedMin) if (now - at > 3600e3) alertedMin.delete(m);
+    const byMin = new Map();
+    for (const x of recs) {
+      if (!(x.groups || []).includes(a.group) || now - x.t > 90000 || alertedMin.has(x.barT)) continue;
+      if (!byMin.has(x.barT)) byMin.set(x.barT, []);
+      byMin.get(x.barT).push(x);
+    }
+    for (const [m, list] of byMin) {
+      alertedMin.set(m, now);
+      const msg = jumpAlert(list, { breakEven: cfg.breakEven, payout: cfg.payout, tz: TZ });
+      try {
+        await push(msg);
+        a.sent++;
+        a.log.push({ t: now, title: msg.title, n: list.length });
+        if (a.log.length > 20) a.log.splice(0, a.log.length - 20);
+        alertError = '';
+      } catch (e) {
+        alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
+      }
+      dirty = true;
+    }
+  }
+
   async function api(path) {
     const r = await doFetch(C.base + path, { headers: { authorization: `Bearer ${C.token}`, 'accept-datetime-format': 'RFC3339' }, signal: AbortSignal.timeout(20000) });
     const text = await r.text();
@@ -512,6 +588,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     }
     if (fetched) strength = { at: now, list: strengthMeter(jumpBars, 60) };
     // 2. A jump in the candle before the last one, on any pair
+    const made = [];
     for (const pair of fresh) {
       const bars = jumpBars[pair];
       const last = bars[bars.length - 1];
@@ -539,6 +616,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       };
       rec.groups = jumpGroups(rec);
       s.signals.push(rec);
+      made.push(rec);
       dirty = true;
       const how = pull < 0 ? 'price kept going the jump\'s way' : `price already gave back ${Math.round(pull * 100)}%`;
       const grade = JUMP_RULES.skipPairs.includes(pair)
@@ -549,6 +627,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
       think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. Strength: ${driverText(pair, st.driver)}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
+    if (made.length) await sendJumpAlerts(made, now);
   }
 
   async function settle(now, px) {
@@ -663,6 +742,10 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       news: { at: s.news.at, error: s.news.error, upcoming: today.slice(0, 20) },
       recent: mine.slice(-40).reverse(),
       strength,
+      alerts: (() => {
+        const a = alertsOf();
+        return { ready: !!NTFY.topic, on: a.on, group: a.group, groups: ALERT_GROUPS, sent: a.sent, log: a.log.slice(-10).reverse(), error: alertError, topic: NTFY.topic || null, server: NTFY.url };
+      })(),
       jumps: {
         pairs: JUMP_PAIRS,
         skipPairs: JUMP_RULES.skipPairs,
@@ -789,10 +872,31 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     },
     reset() {
       const news = s ? s.news : undefined;
+      const alerts = s ? s.alerts : undefined;
       s = fresh();
       if (news) s.news = news;
+      if (alerts) s.alerts = alerts;
       think('Reset the record.');
       save();
+    },
+    /** Phone alerts: { on, group } from the owner's dashboard. */
+    setAlerts(body = {}) {
+      if (!s) return;
+      const a = alertsOf();
+      if (body.on != null) a.on = !!body.on;
+      if (ALERT_GROUPS.includes(body.group)) a.group = body.group;
+      save();
+    },
+    async testAlert() {
+      if (!s) return { ok: false, error: 'The PO Bot is still starting.' };
+      try {
+        await push({ title: 'Jarvis test alert', message: 'Phone alerts work. A jump alert looks like "PUT EUR/JPY · 15 min" with the price, the expiry time and the version it passed.', priority: 4, tags: ['white_check_mark'] });
+        alertError = '';
+        return { ok: true };
+      } catch (e) {
+        alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
+        return { ok: false, error: alertError };
+      }
     },
   };
 }

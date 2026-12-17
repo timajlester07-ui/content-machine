@@ -649,6 +649,12 @@ const server = http.createServer(async (req, res) => {
       fxBot.reset();
       return send(res, 200, fxBot.state());
     }
+    // Phone alerts for the jump bets (owner, Dec 17): on/off and which version, plus a test push.
+    if (p === '/api/fx/alerts' && req.method === 'POST') {
+      fxBot.setAlerts(JSON.parse((await readBody(req)) || '{}'));
+      return send(res, 200, fxBot.state());
+    }
+    if (p === '/api/fx/alerts/test' && req.method === 'POST') return send(res, 200, await fxBot.testAlert());
 
     // Moving to a new computer: replace the saved records with the old computer's, then restart
     // so every bot loads them. Needs the passcode like everything else.

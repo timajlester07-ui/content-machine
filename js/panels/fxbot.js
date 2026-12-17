@@ -227,6 +227,40 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       .map((t) => `<li><time class="num">${when(t.t)}</time><span>${esc(t.msg)}</span></li>`)
       .join('');
     $('fxRules').innerHTML = rulesCard(st.rules);
+    renderAlerts();
+  }
+
+  function renderAlerts() {
+    const A = st.alerts;
+    const card = $('fxAlerts');
+    card.hidden = !A;
+    if (!A) return;
+    const state = $('fxAlertState');
+    state.textContent = !A.ready ? 'Not set up' : A.on ? 'On' : 'Off';
+    state.className = 'pill ' + (!A.ready ? 'is-warn' : A.on ? 'is-on' : '');
+    const sel = $('fxAlertGroup');
+    if (document.activeElement !== sel) sel.value = A.group;
+    $('fxAlertOn').textContent = A.on ? 'Turn off' : 'Turn on';
+    $('fxAlertOn').disabled = $('fxAlertTest').disabled = !A.ready;
+    // Rebuilt only when it changes, so an opened or closed "Set up your phone" stays that way between polls.
+    const setupKey = `${A.ready}|${A.topic}|${!!A.sent}`;
+    const setup = $('fxAlertSetup');
+    if (setup.dataset.key !== setupKey) {
+      setup.dataset.key = setupKey;
+      setup.innerHTML = A.ready
+        ? `<details class="fine"${A.sent ? '' : ' open'}><summary>Set up your phone (once)</summary><ol>
+          <li>Install <b>ntfy</b> from the App Store (free).</li>
+          <li>In ntfy, tap <b>+</b> and paste this topic: <code id="fxTopic" style="word-break:break-all">${esc(A.topic)}</code> <button class="link" id="fxCopyTopic" type="button">Copy</button></li>
+          <li>Tap <b>Send a test</b> above. In iPhone Settings, let ntfy show alerts on the lock screen with sound.</li>
+        </ol><p>Keep the topic private: anyone who has it can see your alerts. Tell Jarvis in chat if you want a new one.</p></details>`
+        : '<p class="fine">The server needs its alert topic first. Ask Jarvis in chat to set up phone alerts.</p>';
+    }
+    const log = A.log || [];
+    $('fxAlertLog').innerHTML = `${A.error ? `<p class="fine down">Last alert failed: ${esc(A.error)}</p>` : ''}${
+      log.length
+        ? `<table class="tbl"><tbody>${log.map((x) => `<tr><td class="num">${etDay(x.t)} ${etTime(x.t)}</td><td>${esc(x.title)}${x.n > 1 ? ` <small class="fine">+${x.n - 1} same minute</small>` : ''}</td></tr>`).join('')}</tbody></table>`
+        : `<p class="fine">${A.sent ? '' : 'No alerts sent yet.'}</p>`
+    }<p class="fine">${A.sent} alert${A.sent === 1 ? '' : 's'} sent so far. Alerts come only while the bot is running and the market is open (Sunday evening to Friday afternoon, New York).</p>`;
   }
 
   function build() {
@@ -251,6 +285,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
         <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
         <article class="card s12"><header class="card-h"><h3>Test: bet against big jumps</h3><span class="fine">separate from your rules · paper</span></header><div class="tbl-wrap" id="fxJumps"></div></article>
+        <article class="card s12" id="fxAlerts">
+          <header class="card-h"><h3>Phone alerts</h3><span class="pills"><span class="pill" id="fxAlertState"></span></span></header>
+          <p class="fine">When a jump passes the version you pick, your phone gets the pair, PUT or CALL, the price and the 15-minute expiry time. Pairs that jump in the same minute are one move, so they come as one alert. Nothing is placed for you: you check the payout and trade it yourself.</p>
+          <div class="row">
+            <label class="fine" for="fxAlertGroup">Alert me for</label>
+            <select id="fxAlertGroup">
+              <option value="still">Still going (most alerts)</option>
+              <option value="best">Best hours only</option>
+              <option value="oneCur">One currency driving it</option>
+              <option value="bestOne">Pickiest: both (fewest)</option>
+            </select>
+            <button class="btn" id="fxAlertOn" type="button"></button>
+            <button class="btn primary" id="fxAlertTest" type="button">Send a test</button>
+            <span class="fine" id="fxAlertMsg" role="status"></span>
+          </div>
+          <div id="fxAlertSetup"></div>
+          <div class="tbl-wrap" id="fxAlertLog"></div>
+        </article>
         <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
         <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">live · last year in grey</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
@@ -268,6 +320,28 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         render();
       });
     }
+    // Phone alerts. The test returns { ok, error }, not the bot's state, so it has its own fetch.
+    $('fxAlertGroup').addEventListener('change', (e) => post('/api/fx/alerts', { group: e.target.value }));
+    $('fxAlertOn').addEventListener('click', () => post('/api/fx/alerts', { on: !(st && st.alerts && st.alerts.on) }));
+    $('fxAlertTest').addEventListener('click', async () => {
+      const msg = $('fxAlertMsg');
+      msg.textContent = 'Sending…';
+      try {
+        const r = await (await fetch('/api/fx/alerts/test', { method: 'POST' })).json();
+        msg.textContent = r.ok ? 'Sent. Check your phone.' : `Didn't send: ${r.error || 'unknown error'}`;
+      } catch (e) {
+        msg.textContent = "Can't reach the Jarvis server.";
+      }
+      pull();
+    });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('#fxCopyTopic')) return;
+      const topic = st && st.alerts && st.alerts.topic;
+      if (!topic) return;
+      const done = (ok) => ($('fxAlertMsg').textContent = ok ? 'Topic copied. Paste it in ntfy.' : 'Copy failed: select the topic and copy it.');
+      if (navigator.clipboard) navigator.clipboard.writeText(topic).then(() => done(true), () => done(false));
+      else done(false);
+    });
     $('fxReset').addEventListener('click', () => ($('fxConfirm').hidden = false));
     $('fxNo').addEventListener('click', () => ($('fxConfirm').hidden = true));
     $('fxYes').addEventListener('click', () => {
