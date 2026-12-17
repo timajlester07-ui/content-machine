@@ -38,6 +38,11 @@ const goodHours = (h) => (h >= 3 && h < 8) || (h >= 12 && h < 19);
 const oneCur = (f) => f.driver != null && f.driver !== 'both';
 export const JUMP_GROUPS = [
   { id: 'all', name: 'Every 8x jump', test: (f, h, pair) => !skipped(pair) },
+  // Prime (owner, Dec 17; data/review/po-deep-review.txt): still going, 12-6 PM New York, Monday-Friday
+  // (not Sunday's market open). Counted one per alert, last year 66.7% at 15 minutes (67.8 / 65.6
+  // halves, about 2.5 alerts a weekday, most 5:15-6 PM); 6-7 PM was a coin flip (50.3%), mornings and
+  // nights 57-58%, Sunday's open 58% vs 66% on other evenings. This is the version the owner trades.
+  { id: 'prime', name: 'Prime: still going, 12–6 PM New York, Mon–Fri', test: (f, h, pair, z) => !skipped(pair) && still(f) && h >= 12 && h < 18 && (!z || z.weekday !== 'Sun') },
   { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f, h, pair) => !skipped(pair) && still(f) },
   { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h, pair) => !skipped(pair) && still(f) && goodHours(h) },
   // Currency strength (Dec 11, scripts/fx-jump-research2.mjs): still-going jumps where BOTH currencies
@@ -129,9 +134,27 @@ export function strengthMeter(barsByPair, mins = 60) {
 }
 /** Which groups a jump record belongs to. */
 export function jumpGroups(rec, R = JUMP_RULES) {
-  const h = Math.floor(zoned(rec.t, R.tz).minutes / 60);
+  const z = zoned(rec.t, R.tz);
+  const h = Math.floor(z.minutes / 60);
   const f = rec.features || {};
-  return JUMP_GROUPS.filter((g) => g.test(f, h, rec.pair)).map((g) => g.id);
+  return JUMP_GROUPS.filter((g) => g.test(f, h, rec.pair, z)).map((g) => g.id);
+}
+
+/**
+ * One result per alert (owner, Dec 17): pairs that jump in the same minute are one move and one phone
+ * alert, so they count once, as the jump the alert would name (the pickiest version it passes, then the
+ * biggest). `inGroup(x)` picks the version; without it every jump counts.
+ */
+const PICK = ['bestOne', 'best', 'oneCur', 'prime', 'still', 'all'];
+export function perAlert(list, inGroup = () => true, groupsOf = (x) => x.groups || jumpGroups(x)) {
+  const rank = (x) => { const g = groupsOf(x); const i = PICK.findIndex((id) => g.includes(id)); return i < 0 ? PICK.length : i; };
+  const byMin = new Map();
+  for (const x of list) {
+    if (!inGroup(x)) continue;
+    const cur = byMin.get(x.barT);
+    if (!cur || rank(x) < rank(cur) || (rank(x) === rank(cur) && ((x.features || {}).jumpX || 0) > ((cur.features || {}).jumpX || 0))) byMin.set(x.barT, x);
+  }
+  return [...byMin.values()].sort((a, b) => a.t - b.t);
 }
 
 /**

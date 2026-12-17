@@ -20,7 +20,7 @@
 
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
-import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
+import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, perAlert, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -54,36 +54,25 @@ const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
  * The owner trades the jump bets by hand on Pocket Option. When a jump passes the chosen version, the
  * server pushes a phone notification through ntfy (free app; NTFY_TOPIC is a long random topic name
  * kept in the server's settings, never in the code). Nothing is placed anywhere. Several pairs jumping
- * in the same minute are one move, so they come as one alert: the best one first, the others listed. */
-export const ALERT_GROUPS = ['still', 'best', 'oneCur', 'bestOne'];
-const ALERT_RANK = ['bestOne', 'best', 'oneCur', 'still'];
-const ALERT_NAME = { bestOne: 'pickiest (still going, best hours, one currency driving it)', best: 'still going, in the best hours', oneCur: 'still going, one currency driving it', still: 'still going' };
+ * in the same minute are one move, so they come as one alert, for the pickiest of them. Kept short on
+ * the owner's request: PUT or CALL, the pair and the price (the trade is always a 15-minute expiry).
+ * Alerts for other pairs keep coming while a trade runs; the same pair can't jump again for 15 minutes
+ * (JUMP_RULES.gapMin). */
+export const ALERT_GROUPS = ['prime', 'still', 'best', 'oneCur', 'bestOne'];
+const ALERT_RANK = ['bestOne', 'best', 'oneCur', 'prime', 'still'];
 const alertRank = (rec) => {
   const i = ALERT_RANK.findIndex((g) => (rec.groups || []).includes(g));
   return i < 0 ? ALERT_RANK.length : i;
 };
-/** The notification for one minute's jumps (all passed the chosen version). */
-export function jumpAlert(recs, { breakEven, payout, tz = 'America/New_York' } = {}) {
-  const list = [...recs].sort((a, b) => alertRank(a) - alertRank(b) || ((b.features || {}).jumpX || 0) - ((a.features || {}).jumpX || 0));
-  const top = list[0];
-  const f = top.features || {};
-  const nice = (p) => p.replace('_', '/');
-  const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
-  const px = (pair, x) => Number(x).toFixed(pair.includes('JPY') ? 3 : 5);
-  const version = ALERT_RANK.find((g) => (top.groups || []).includes(g));
-  const lines = [
-    `${nice(top.pair)} jumped ${top.side === 'put' ? 'up' : 'down'} ${f.jumpX}x its usual size at ${clock(top.barT - 60000)} and ${f.pull != null && f.pull < 0 ? 'kept going' : Math.round((f.pull || 0) * 100) < 1 ? 'held there' : `gave back only ${Math.round(f.pull * 100)}%`}.`,
-    `Bet it comes back: ${top.side.toUpperCase()}, 15-minute expiry (about ${clock(top.t + 15 * 60000)}). Price was ${px(top.pair, top.entry)}.`,
-    'The test entered right away at that price. If a few minutes have passed, skip it.',
-    `Version: ${ALERT_NAME[version] || 'every jump'}.`,
-  ];
-  if (list.length > 1) lines.push(`Same minute: ${list.slice(1).map((x) => nice(x.pair)).join(', ')}. One move, so take one trade.`);
-  if (top.news) lines.push(`News nearby: ${top.news.join('; ')}.`);
-  if (breakEven) lines.push(`Check the payout first: break-even is ${(breakEven * 100).toFixed(1)}% at ${Math.round(payout * 100)}%.`);
+/** The notification for one minute's jumps (all passed the chosen version): the pickiest, then the biggest. */
+export function jumpAlert(recs) {
+  const top = [...recs].sort((a, b) => alertRank(a) - alertRank(b) || ((b.features || {}).jumpX || 0) - ((a.features || {}).jumpX || 0))[0];
+  const px = Number(top.entry).toFixed(top.pair.includes('JPY') ? 3 : 5);
   return {
-    title: `${top.side.toUpperCase()} ${nice(top.pair)} · 15 min`,
-    message: lines.join('\n'),
-    priority: version === 'bestOne' ? 5 : 4,
+    top,
+    title: `${top.side.toUpperCase()} ${top.pair.replace('_', '/')}`,
+    message: `Price ${px}`,
+    priority: 4,
     tags: [top.side === 'put' ? 'chart_with_downwards_trend' : 'chart_with_upwards_trend'],
   };
 }
@@ -361,7 +350,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   const NTFY = { url: env('NTFY_URL', 'https://ntfy.sh').replace(/\/$/, ''), topic: env('NTFY_TOPIC', ''), click: env('PUBLIC_URL', '') };
   let alertError = '';
   const alertedMin = new Map(); // jump minute -> when its alert went out (a late pair in the same minute is the same move)
-  const alertsOf = () => (s.alerts ||= { on: true, group: 'still', sent: 0, log: [] });
+  const alertsOf = () => (s.alerts ||= { on: true, group: 'prime', sent: 0, log: [] });
   async function push(msg) {
     if (!NTFY.topic) throw new Error('NTFY_TOPIC is not set on the server');
     const body = { topic: NTFY.topic, title: msg.title, message: msg.message, priority: msg.priority, tags: msg.tags };
@@ -381,11 +370,13 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     }
     for (const [m, list] of byMin) {
       alertedMin.set(m, now);
-      const msg = jumpAlert(list, { breakEven: cfg.breakEven, payout: cfg.payout, tz: TZ });
+      const msg = jumpAlert(list);
       try {
         await push(msg);
+        const sentAt = Date.now();
         a.sent++;
-        a.log.push({ t: now, title: msg.title, n: list.length });
+        // lag: seconds from the moment the bet became known (the entry minute's close) to the push
+        a.log.push({ t: sentAt, title: msg.title, n: list.length, lag: Math.round((sentAt - msg.top.t) / 1000) });
         if (a.log.length > 20) a.log.splice(0, a.log.length - 20);
         alertError = '';
       } catch (e) {
@@ -563,20 +554,37 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
   async function scanJumps(now) {
     const due = Math.floor(now / 60000) * 60000;
     // 1. This minute's 1-minute candles for all 28 pairs (7 dollar pairs + 21 crosses)
+    // Fetched 7 at a time and retried every few seconds until the minute's candle is final, so an alert
+    // goes out within seconds of the minute closing (owner, Dec 17: entering 15-45 s late kept about 70%,
+    // a minute late about 66%).
     const fresh = [];
     let fetched = 0;
-    for (const pair of JUMP_PAIRS) {
+    let failed = null;
+    const todo = JUMP_PAIRS.filter((pair) => {
       const key = `${pair}|jump`;
-      if ((lastEnd[key] || 0) >= due) continue;
-      if (triedAt[key] && now - triedAt[key] < 15000) continue;
+      if ((lastEnd[key] || 0) >= due) return false;
+      if (triedAt[key] && now - triedAt[key] < 2500) return false;
       triedAt[key] = now;
-      let bars;
-      try {
-        bars = await candles(pair, 'M1', 1, JUMP_RULES.lookback + 70);
-      } catch (e) {
-        if (C.pairs.includes(pair)) throw e; // a dollar pair failing is an OANDA problem; a cross is skipped this minute
-        continue;
+      return true;
+    });
+    const got = new Array(todo.length);
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(7, todo.length) }, async () => {
+      while (next < todo.length) {
+        const k = next++;
+        try {
+          got[k] = await candles(todo[k], 'M1', 1, JUMP_RULES.lookback + 70);
+        } catch (e) {
+          got[k] = null;
+          if (C.pairs.includes(todo[k]) && !failed) failed = e; // a dollar pair failing is an OANDA problem; a cross is skipped this minute
+        }
       }
+    }));
+    for (let k = 0; k < todo.length; k++) {
+      const pair = todo[k];
+      const key = `${pair}|jump`;
+      const bars = got[k];
+      if (!bars) continue;
       fetched++;
       const last = bars[bars.length - 1];
       if (!last) continue;
@@ -596,7 +604,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (!prev || last.t !== prev.end || !inWindow(last.end)) continue;
       const j = findJumps(bars).find((x) => x.i === bars.length - 2);
       if (!j) continue;
-      if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && x.barT === prev.end)) continue;
+      // Never the same pair twice within 15 minutes, even across a restart (findJumps already does this on the candles)
+      if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && prev.end - x.barT < JUMP_RULES.gapMin * 60000 && x.barT <= prev.end)) continue;
       const near = newsNear(s.news.events, pair, last.end, cfg);
       const pull = pullbackOf(prev, last);
       // Currency strength in the jump minute: one pair, one currency, or the whole market?
@@ -627,7 +636,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         : 'Fails the "still going" check: the move already came back, so the pickier tests skip it.';
       think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. Strength: ${driverText(pair, st.driver)}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
-    if (made.length) await sendJumpAlerts(made, now);
+    if (made.length) await sendJumpAlerts(made, Date.now());
+    if (failed) throw failed;
   }
 
   async function settle(now, px) {
@@ -685,10 +695,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (nearWindow || !s.news.events.length) await refreshNews(now);
       if (open || pending) {
         const px = await prices();
-        if (open && s.running) {
-          for (const ch of CHARTS) await scanChart(ch, now, px);
-          await scanJumps(now);
-        }
+        if (open && s.running) for (const ch of CHARTS) await scanChart(ch, now, px);
         await enterPending(now, px);
         await settle(now, px);
         learn();
@@ -705,6 +712,24 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     }
     busy = false;
     if (dirty) await save();
+  }
+
+  /** The jump test on its own quick loop (every 3 s), so a slow chart scan never delays a phone alert. */
+  let jumpBusy = false;
+  let jumpTimer = null;
+  async function jumpTick() {
+    if (jumpBusy || !s || !configured || !practiceOnly || !s.running) return;
+    const now = Date.now();
+    if (!inWindow(now)) return;
+    jumpBusy = true;
+    try {
+      await scanJumps(now);
+    } catch (e) {
+      const msg = e.name === 'TimeoutError' ? 'OANDA timed out' : e.message;
+      if (!lastError) lastError = msg;
+    }
+    jumpBusy = false;
+    if (dirty && !busy) await save();
   }
 
   function view() {
@@ -746,19 +771,27 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         const a = alertsOf();
         return { ready: !!NTFY.topic, on: a.on, group: a.group, groups: ALERT_GROUPS, sent: a.sent, log: a.log.slice(-10).reverse(), error: alertError, topic: NTFY.topic || null, server: NTFY.url };
       })(),
-      jumps: {
-        pairs: JUMP_PAIRS,
-        skipPairs: JUMP_RULES.skipPairs,
-        n: jumps.filter(kept).length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumps.filter(kept), e, cfg)])), hist: jumpHist.filter(kept).length,
-        histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(jumpHist.filter(kept), e, cfg)])),
-        // The pickier versions, side by side (live, and last year where the history has the pullback)
-        groups: JUMP_GROUPS.map((g) => {
-          const l = jumps.filter((x) => jumpGroups(x).includes(g.id));
-          const h = jumpHist.filter((x) => (g.id === 'all' || (x.features && x.features.pull != null)) && jumpGroups(x).includes(g.id));
-          return { id: g.id, name: g.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
-        }),
-        recent: jumps.slice(-20).reverse().map((x) => ({ ...x, groups: jumpGroups(x) })), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
-      },
+      jumps: (() => {
+        // Counted one per alert (owner, Dec 17): pairs jumping in the same minute are one move.
+        const G = new Map();
+        const gOf = (x) => { let g = G.get(x); if (!g) G.set(x, (g = jumpGroups(x))); return g; };
+        const liveAll = perAlert(jumps, kept, gOf);
+        const histAll = perAlert(jumpHist, kept, gOf);
+        return {
+          pairs: JUMP_PAIRS,
+          skipPairs: JUMP_RULES.skipPairs,
+          perAlert: true,
+          n: liveAll.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(liveAll, e, cfg)])), hist: histAll.length,
+          histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(histAll, e, cfg)])),
+          // The pickier versions, side by side (live, and last year where the history has the pullback)
+          groups: JUMP_GROUPS.map((g) => {
+            const l = perAlert(jumps, (x) => gOf(x).includes(g.id), gOf);
+            const h = perAlert(jumpHist, (x) => (g.id === 'all' || (x.features && x.features.pull != null)) && gOf(x).includes(g.id), gOf);
+            return { id: g.id, name: g.name, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
+          }),
+          recent: jumps.slice(-20).reverse().map((x) => ({ ...x, groups: gOf(x) })), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
+        };
+      })(),
       variants: s.signals.filter((x) => x.book !== 'mine').slice(-30).reverse(),
       thoughts: s.thoughts.slice(-40),
       rules: { pairs: C.pairs, charts: CHARTS.map((c) => c.id), expiries: EXPIRIES, waitMin: WAIT_MIN, session: BINARY_RULES.session, rolloverFrom: BINARY_RULES.rolloverFrom, rolloverTo: BINARY_RULES.rolloverTo, fridayEnd: BINARY_RULES.fridayEnd, newsBeforeMin: cfg.newsBeforeMin, newsAfterMin: cfg.newsAfterMin },
@@ -779,9 +812,12 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     const byExp = (l) => Object.fromEntries(EXPIRIES.map((e) => [e, r(score(l, e, cfg))]));
     const jumps = s.signals.filter((x) => x.book === 'jumpFade');
     const hist = seed.filter((x) => x.book === 'jumpFade');
-    const inG = (l, id) => l.filter((x) => jumpGroups(x).includes(id));
+    // Counted one per alert (owner, Dec 17): pairs jumping in the same minute are one move and one alert.
+    const G = new Map();
+    const gOf = (x) => { let g = G.get(x); if (!g) G.set(x, (g = jumpGroups(x))); return g; };
+    const inG = (l, id) => perAlert(l, (x) => gOf(x).includes(id), gOf);
     const week = jumps.filter((x) => x.t >= from);
-    const moves = (l) => new Set(l.map((x) => Math.floor(x.barT / 60000))).size;
+    const moves = (l) => l.length;
     const taken = s.signals.filter((x) => x.book === 'mine' && !x.skip);
     return {
       asOf: new Date(now).toISOString(),
@@ -789,6 +825,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       lastError,
       paper: { stake: cfg.stake, payout: cfg.payout, breakEven: Math.round(cfg.breakEven * 1000) / 10 },
       liveSince: jumps.length ? new Date(Math.min(...jumps.map((x) => x.t))).toISOString() : null,
+      counting: 'one result per alert: pairs that jump in the same minute count once',
+      main: 'prime',
       jumpVersions: JUMP_GROUPS.map((g) => ({
         id: g.id,
         name: g.name,
@@ -799,7 +837,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       })),
       jumpByDay: [...new Set(week.map((x) => day(x.t)))].sort().map((d) => {
         const l = week.filter((x) => day(x.t) === d);
-        return { day: d, ...Object.fromEntries(['all', 'still', 'best', 'bestOne'].map((id) => [id, r(score(inG(l, id), 15, cfg))])) };
+        return { day: d, ...Object.fromEntries(['prime', 'all', 'still', 'bestOne'].map((id) => [id, r(score(inG(l, id), 15, cfg))])) };
       }),
       rules: Object.entries(BOOKS)
         .filter(([id]) => id !== 'jumpFade')
@@ -852,11 +890,16 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (configured && practiceOnly) {
         if (!s.thoughts.length) think(`Calls & puts tracker started: ${C.pairs.map(nice).join(', ')}, whenever the currency market is open, paper $${cfg.stake} each at a ${Math.round(cfg.payout * 100)}% payout. No orders are placed.`);
         timer = setInterval(tick, 20_000);
+        jumpTimer = setInterval(jumpTick, 3_000);
         tick();
       }
     },
-    stop: () => clearInterval(timer),
+    stop: () => {
+      clearInterval(timer);
+      clearInterval(jumpTimer);
+    },
     tick,
+    jumpTick,
     _s: () => s,
     state() {
       if (!configured) return { configured: false };
@@ -898,7 +941,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     async testAlert() {
       if (!s) return { ok: false, error: 'The PO Bot is still starting.' };
       try {
-        await push({ title: 'Jarvis test alert', message: 'Phone alerts work. A jump alert looks like "PUT EUR/JPY · 15 min" with the price, the expiry time and the version it passed.', priority: 4, tags: ['white_check_mark'] });
+        await push({ title: 'Jarvis test alert', message: 'Phone alerts work. A real one looks like "PUT EUR/JPY" with "Price 150.220". Trade it at a 15-minute expiry.', priority: 4, tags: ['white_check_mark'] });
         alertError = '';
         return { ok: true };
       } catch (e) {
