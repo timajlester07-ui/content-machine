@@ -227,7 +227,7 @@ async function brief() {
     postingTarget: pr.target || null,
     posts: arr(pr.posts).filter((p) => String(p.date) >= since).map((p) => ({ date: p.date, title: p.title, posted: !!p.posted })),
     writerIdeas: arr(s.content && s.content.items).slice(-60).map((i) => ({ title: i.title, stage: ['idea', 'filming', 'edited', 'posted'][i.stage] || 'idea' })),
-    scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ id: i.id, title: i.title, hook: i.hook, why: i.why, rank: i.rank, source: i.source, added: i.added, inWriter: !!i.sent })),
+    scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ id: i.id, title: i.title, hook: i.hook, why: i.why, rank: i.rank, source: i.source, added: i.added, scripted: !!i.scripted, inWriter: !!i.sent })),
     scoutArchive: arr(s.scout && s.scout.archive).slice(-200).map((i) => i.title), // never suggest these again
     rejected: arr(s.scripts && s.scripts.rejected).map((r) => r.title), // scripts he deleted: don't bring them back
     products: arr(s.maker && s.maker.products).map((p) => ({ name: p.name, status: p.status, price: p.price })),
@@ -327,7 +327,7 @@ async function scriptsPost(body, job) {
       added++;
     }
     const idea = scoutId && scoutIdeas.find((i) => i.id === scoutId);
-    if (idea && !idea.sent) idea.sent = today;
+    if (idea && !idea.scripted) idea.scripted = touched[touched.length - 1]; // the script written from it ('sent' is the page's Writer-pipeline link)
   }
   if (touched.length) {
     store.scripts = { v: 1, items, rejected };
@@ -394,13 +394,26 @@ async function scriptsPost(body, job) {
  * A run can also re-rank ideas and retire stale ones. Nothing is deleted: past 60 ideas (30 notes) the
  * extras move to an archive (1,000 ideas, 500 notes), which the brief sends so runs don't repeat them.
  */
-async function scoutAdd(body) {
+async function scoutAdd(body, job) {
   const sc = store.scout && store.scout.v === 1 ? store.scout : { v: 1, updated: '', ideas: [], notes: [] };
   sc.ideas = arr(sc.ideas);
   sc.notes = arr(sc.notes);
   sc.archive = arr(sc.archive);
   sc.notesArchive = arr(sc.notesArchive);
   const today = nyDay();
+  // The page's own changes (passcode only): link an idea to the Writer pipeline, or remove one (it's archived).
+  if (!job && (body.op === 'sent' || body.op === 'del')) {
+    const i = sc.ideas.find((x) => x.id === String(body.id || ''));
+    if (!i) return { ok: false, error: 'That idea is gone. Reload the page.', scout: sc };
+    if (body.op === 'sent') i.sent = clip(body.sent, 40);
+    else {
+      sc.ideas.splice(sc.ideas.indexOf(i), 1);
+      sc.archive = [...sc.archive, { ...i, archived: today, retired: true }].slice(-1000);
+    }
+    store.scout = sc;
+    await writeJSON('store.json', store);
+    return { ok: true, scout: sc };
+  }
   const rid = () => crypto.randomBytes(6).toString('base64url').slice(0, 7);
   const retire = new Set(arr(body.retire).map((x) => String(x)));
   for (const i of sc.ideas.filter((x) => retire.has(x.id))) sc.archive.push({ ...i, archived: today, retired: true });
@@ -424,7 +437,7 @@ async function scoutAdd(body) {
   sc.ideas.forEach((i, n) => (i.rank = n + 1));
   // Keep 60 active: move the oldest ideas already sent to Writer out first, then the lowest-ranked.
   while (sc.ideas.length > 60) {
-    const sent = sc.ideas.map((i, n) => [i, n]).filter(([i]) => i.sent);
+    const sent = sc.ideas.map((i, n) => [i, n]).filter(([i]) => i.sent || i.scripted);
     const [, n] = sent.length ? sent[sent.length - 1] : [null, sc.ideas.length - 1];
     sc.archive.push({ ...sc.ideas[n], archived: today });
     sc.ideas.splice(n, 1);
@@ -437,7 +450,7 @@ async function scoutAdd(body) {
   if (fresh.length || notes.length || retire.size) sc.updated = today;
   store.scout = sc;
   await writeJSON('store.json', store);
-  return { ok: true, added: fresh.length, skipped: arr(body.ideas).slice(0, 12).length - fresh.length, notes: notes.length, retired: retire.size };
+  return { ok: true, added: fresh.length, skipped: arr(body.ideas).slice(0, 12).length - fresh.length, notes: notes.length, retired: retire.size, scout: sc };
 }
 
 // ---- The content loop's own record: when it last ran, the morning message, the last TikTok video count ----
@@ -446,7 +459,7 @@ function loopRec() {
   return store.loop;
 }
 // Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
-const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop']);
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout']);
 
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -677,7 +690,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());
     if (p === '/api/scout' && req.method === 'POST') {
-      const r = await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}'));
+      const r = await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}'), job);
       if (job) {
         loopRec().lastRun = new Date().toISOString();
         await writeJSON('store.json', store);

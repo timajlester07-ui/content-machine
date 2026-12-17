@@ -12,7 +12,8 @@
   const SERVER = window.__JARVIS_SERVER__ || null;
   CM.server = SERVER;
   const pushTimers = {};
-  const edits = {}; // bumped on every set, so a read that raced a local change is thrown away
+  const edits = {}; // bumped on every set or send, so a read that raced a local change is thrown away
+  const sending = {}; // changes still on their way to the server, per key
   CM.store = {
     get(key, fallback) {
       if (SERVER && SERVER.data && Object.prototype.hasOwnProperty.call(SERVER.data, key)) return SERVER.data[key];
@@ -49,16 +50,34 @@
      * still waiting to be sent, or if one is made before the answer comes back.
      */
     pull(key) {
-      if (!SERVER || pushTimers[key]) return Promise.resolve(null);
+      if (!SERVER || pushTimers[key] || sending[key]) return Promise.resolve(null);
       const at = edits[key] || 0;
       return fetch('/api/kv/' + encodeURIComponent(key))
         .then((r) => (r.ok ? r.json() : null))
         .then((v) => {
-          if (v == null || pushTimers[key] || (edits[key] || 0) !== at) return null;
+          if (v == null || pushTimers[key] || sending[key] || (edits[key] || 0) !== at) return null;
           CM.store.keep(key, v);
           return v;
         })
         .catch(() => null);
+    },
+    /**
+     * Send one change to a record the server keeps (POST url with body). Resolves to the server's answer
+     * plus `last`: true when no other change to this key is still on its way, so the page should take
+     * the copy it sent back (an earlier answer would undo a change the page already shows).
+     */
+    send(key, url, body) {
+      if (!SERVER) return Promise.resolve({ ok: false, error: 'This needs the Jarvis server. Open Jarvis from its web address.', last: true });
+      sending[key] = (sending[key] || 0) + 1;
+      edits[key] = (edits[key] || 0) + 1;
+      return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then((r) => r.json().catch(() => ({})).then((j) => ({ ...j, ok: r.ok && j.ok !== false, error: j.error || (r.ok ? '' : 'Couldn’t save. Check your connection and try again.') })))
+        .catch(() => ({ ok: false, error: 'Couldn’t reach Jarvis. Try again in a moment.' }))
+        .then((j) => {
+          sending[key]--;
+          edits[key]++;
+          return { ...j, last: !sending[key] };
+        });
     },
     /** Remember a copy the server sent back, without sending it again (for keys the server owns). */
     keep(key, v) {

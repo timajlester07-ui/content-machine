@@ -137,7 +137,10 @@ export function producerOp(store, body, today) {
       const title = clip(b.title, 120);
       if (!isDate(b.date) || !title) return { ok: false, error: 'Pick an idea or type one, and a day.' };
       const shots = arr(b.shots).length ? arr(b.shots) : SHOTS;
-      const p = { id: uid(), date: b.date, title, idea: clip(b.idea, 40), shots: shots.slice(0, 10).map((t) => ({ t: clip(t, 200), done: false })), posted: false, postedBy: '' };
+      // The page shows the post before this answers, so keep the page's id when it's usable and free.
+      const want = String(b.id || '');
+      const id = /^[A-Za-z0-9_-]{4,40}$/.test(want) && !pr.posts.some((p) => p.id === want) ? want : uid();
+      const p = { id, date: b.date, title, idea: clip(b.idea, 40), shots: shots.slice(0, 10).map((t) => ({ t: clip(t, 200), done: false })), posted: false, postedBy: '' };
       pr.posts.push(p);
       return { ok: true, id: p.id };
     }
@@ -153,7 +156,7 @@ export function producerOp(store, body, today) {
       const p = find();
       const s = p && arr(p.shots)[Number(b.n)];
       if (!s) return gone;
-      s.done = !s.done;
+      s.done = typeof b.done === 'boolean' ? b.done : !s.done;
       return { ok: true };
     }
     case 'move': {

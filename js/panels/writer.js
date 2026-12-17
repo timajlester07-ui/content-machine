@@ -1,14 +1,17 @@
 /*
  * Writer: a full script in your voice for every post. What to say, the first-frame text, the shots
  * and the caption, with Reviewer's check on each one.
- * Every Sunday the content run (Claude, in the cloud) writes the week's 7 scripts and sends them here.
- * Ask for one on any idea or topic and the script run writes it, usually within half a day.
- * Approving a script puts it on Producer's calendar with its shot list, and Editor gets its caption.
+ * The content loop (Claude, in the cloud, 6 times a day) keeps 14 days of scripts written and sends them
+ * here. Reviewer checks each one on the server: a clean script is approved on its own and put on
+ * Producer's calendar with its shot list; one with a problem goes back to the next run to rewrite, and
+ * after 3 tries it waits for you. Ask for one on any idea or topic and the next run writes it.
  * Nothing is posted from here.
  *
- * The server owns the 'scripts' key: { v: 1, items: [{ id, title, date, postId, ideaId, status, ask,
- * onScreen, say, shots, caption, notes, length, ad, by, asked, written, edited }] }.
- * status: 'asked' (waiting to be written), 'draft' (written), 'ok' (approved, ready to film).
+ * The server owns the 'scripts' key: { v: 1, items: [{ id, title, date, postId, ideaId, status, okBy,
+ * tries, review, ask, onScreen, say, shots, caption, notes, length, ad, by, asked, written, edited }] }.
+ * status: 'asked' (waiting to be written), 'draft' (written, or one you sent back to draft), 'ok'
+ * (ready to film; okBy 'auto' when Reviewer approved it, 'you' when you did), 'fix' (Reviewer found a
+ * problem, the next run rewrites it), 'stuck' (3 rewrites didn't fix it: it needs you).
  * This page changes it through POST /api/scripts and never with a whole-key save, so a page left
  * open can't wipe scripts a run added.
  */
@@ -18,7 +21,10 @@
   const esc = CM.esc;
   const D = CM.day;
   const KEY = 'scripts';
-  const LABEL = { asked: 'Asked', draft: 'Draft', ok: 'Ready to film' };
+  const LABEL = { asked: 'Asked', draft: 'Draft', ok: 'Ready to film', fix: 'Being rewritten', stuck: 'Needs you' };
+  const label = (s) => (s.status === 'ok' && s.okBy === 'auto' ? 'Approved by Reviewer' : LABEL[s.status] || s.status);
+  /** What Reviewer (on the server) says has to change before this script can go out. */
+  const blockers = (s) => ((s.status === 'fix' || s.status === 'stuck') && s.review && Array.isArray(s.review.blockers) ? s.review.blockers : []);
 
   const okState = (v) => v && v.v === 1 && Array.isArray(v.items);
   let st = CM.store.get(KEY, null);
@@ -88,10 +94,12 @@
   }
   pull();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') pull();
+    if (document.visibilityState !== 'visible') return;
+    pull();
+    if (CM.store.pull) CM.store.pull('loop');
   });
 
-  /** Every change goes to the server, which sends back the whole list. */
+  /** Every change goes to the server, which sends back the whole list (and may add or remove a Producer post). */
   async function send(body, done) {
     if (!CM.server) {
       msg = 'Scripts need the Jarvis server. Open Jarvis from its web address.';
@@ -107,6 +115,7 @@
         CM.store.keep(KEY, st);
       }
       msg = !r.ok ? 'Couldn’t save. Check your connection and try again.' : j.error || (done ? done(j) : '');
+      if (r.ok && CM.producer && CM.producer.pull) CM.producer.pull();
     } catch (e) {
       msg = 'Couldn’t reach Jarvis. Try again in a moment.';
     }
@@ -116,16 +125,18 @@
 
   const W = (CM.writer = {
     items,
+    /** ok: ready to film; fix: being rewritten; need: waiting for you (stuck, or sent back to draft); asked. */
     counts() {
-      const n = { ok: 0, draft: 0, asked: 0 };
+      const n = { ok: 0, draft: 0, fix: 0, stuck: 0, asked: 0 };
       for (const s of current()) n[s.status] = (n[s.status] || 0) + 1;
       n.asked = lists().asked.length;
+      n.need = n.stuck + n.draft;
       return n;
     },
-    /** For a Producer post: "Script ready" / "Script draft", or '' if there is none. */
+    /** For a Producer post: "script ready", "script being rewritten" and so on, or '' if there is none. */
     statusOf(p) {
       const s = items().find((x) => x.status !== 'asked' && postFor(x) === p);
-      return s ? (s.status === 'ok' ? 'script ready' : 'script draft') : '';
+      return s ? { ok: 'script ready', fix: 'script being rewritten', stuck: 'script needs you' }[s.status] || 'script draft' : '';
     },
     /** Editor uses the script's caption until you write your own there. */
     captionFor(postId) {
@@ -142,9 +153,33 @@
       const n = W.counts();
       const parts = [];
       if (n.ok) parts.push(`${n.ok} ready to film`);
-      if (n.draft) parts.push(`${n.draft} draft${n.draft === 1 ? '' : 's'} to read`);
+      if (n.fix) parts.push(`${n.fix} being rewritten`);
+      if (n.need) parts.push(`${n.need} need${n.need === 1 ? 's' : ''} you`);
       if (n.asked) parts.push(`${n.asked} asked for`);
       return parts.length ? parts.join(' · ') : 'No scripts yet';
+    },
+    /** Studio's "Waiting on you": scripts Reviewer couldn't get right in 3 rewrites. */
+    waiting() {
+      return items()
+        .filter((s) => s.status === 'stuck')
+        .map((s) => ({
+          key: 'wr:' + s.id,
+          title: `Script needs you: ${s.title}`,
+          sub: blockers(s)[0] || 'Reviewer couldn’t fix it in 3 rewrites.',
+          acts: [{ label: 'Use it anyway', primary: true, run: () => send({ op: 'ok', id: s.id }, () => 'Ready to film.') }],
+        }));
+    },
+    /** Watchdog: the content loop should write something at least every 7 hours between 7 AM and 11 PM. */
+    health() {
+      const L = CM.store.get('loop', null);
+      if (!CM.server || !L) return { ok: null, text: 'Content loop: waiting for the server' };
+      const ref = Date.parse(L.lastRun || L.since || '');
+      if (!isFinite(ref)) return { ok: null, text: 'Content loop: waiting for its first run' };
+      const ny = (o) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o });
+      const hour = Number(ny({ hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+      const when = ny({ weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(ref));
+      if (hour >= 7 && hour < 23 && Date.now() - ref >= 7 * 3600e3) return { ok: false, text: L.lastRun ? `Content loop hasn’t run since ${when}` : `Content loop hasn’t run since the server started (${when})` };
+      return { ok: true, text: L.lastRun ? `Content loop last ran ${when}` : 'Content loop: waiting for its first run' };
     },
   });
 
@@ -152,8 +187,19 @@
     const r = review(s);
     const p = postFor(s);
     const isOpen = open.has(s.id) ? true : open.has('-' + s.id) ? false : isNext;
-    const meta = [s.date ? D.label(s.date) : 'No day yet', s.length, s.ad ? '#ad' : '', LABEL[s.status], p ? 'in Producer' : ''].filter(Boolean).join(' · ');
-    const flag = r ? (r.fix.length ? `<span class="wr-flag fix">${r.fix.length} to fix</span>` : '<span class="wr-flag ok">Reviewer: OK</span>') : '';
+    const meta = [s.date ? D.label(s.date) : 'No day yet', s.length, s.ad ? '#ad' : '', label(s), p ? 'in Producer' : ''].filter(Boolean).join(' · ');
+    const must = [...new Set([...blockers(s), ...(r ? r.fix : [])])];
+    const flag =
+      s.status === 'stuck'
+        ? '<span class="wr-flag need">Needs you</span>'
+        : s.status === 'fix'
+          ? '<span class="wr-flag work">Being rewritten</span>'
+          : r
+            ? r.fix.length
+              ? `<span class="wr-flag fix">${r.fix.length} to fix</span>`
+              : '<span class="wr-flag ok">Reviewer: OK</span>'
+            : '';
+    const okLabel = s.status === 'ok' ? 'Back to draft' : s.status === 'fix' || s.status === 'stuck' ? 'Use it anyway' : 'Sounds like me';
     const edit = editing === s.id;
     const body = edit
       ? `<label class="field">On screen<input data-f="onScreen" maxlength="200" value="${esc(s.onScreen || '')}"></label>
@@ -165,9 +211,9 @@
          ${s.shots && s.shots.length ? `<div class="wr-sec"><h4>Shots</h4><ul>${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
          ${s.caption ? `<div class="wr-sec"><h4>Caption</h4><p>${esc(s.caption)}</p></div>` : ''}
          ${s.notes && s.notes.length ? `<div class="wr-sec"><h4>Notes</h4><ul>${s.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-         ${r && (r.fix.length || r.check.length) ? `<div class="wr-sec wr-rev"><h4>Reviewer</h4><ul>${r.fix.map((x) => `<li class="fix">${esc(x)}</li>`).join('')}${r.check.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+         ${must.length || (r && r.check.length) ? `<div class="wr-sec wr-rev"><h4>Reviewer${s.status === 'fix' ? ' · the next run rewrites this' : s.status === 'stuck' ? ` · ${s.tries || 3} rewrites didn’t fix it` : ''}</h4><ul>${must.map((x) => `<li class="fix">${esc(x)}</li>`).join('')}${(r ? r.check : []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
          <div class="row wr-acts">
-           <button class="btn${s.status === 'ok' ? '' : ' primary'}" type="button" data-ok="${esc(s.id)}">${s.status === 'ok' ? 'Back to draft' : 'Sounds like me'}</button>
+           <button class="btn${s.status === 'ok' ? '' : ' primary'}" type="button" data-ok="${esc(s.id)}">${okLabel}</button>
            <button class="btn" type="button" data-copyall="${esc(s.id)}">Copy script</button>
            ${s.caption ? `<button class="btn" type="button" data-copycap="${esc(s.id)}">Copy caption</button>` : ''}
            <button class="btn" type="button" data-edit="${esc(s.id)}">Edit</button>
@@ -187,10 +233,12 @@
     const $ = (id) => root.querySelector('#' + id);
     const l = lists();
     const n = W.counts();
-    const next = [...l.upcoming, ...l.undated].find((s) => s.status !== 'ok') || l.upcoming[0];
+    const all = [...l.upcoming, ...l.undated];
+    const next = all.find((s) => s.status === 'stuck' || s.status === 'draft') || l.upcoming[0];
     $('wrCounts').innerHTML = [
       ['ok', 'ready to film'],
-      ['draft', 'drafts to read'],
+      ['fix', 'being rewritten'],
+      ['need', 'need you'],
       ['asked', 'asked for'],
     ]
       .map(([k, t]) => `<div class="ed-count wr-c-${k}"><b class="num">${n[k] || 0}</b><span>${t}</span></div>`)
@@ -198,7 +246,7 @@
     $('wrMsg').textContent = msg;
     const cur = [...l.upcoming, ...l.undated];
     $('wrList').innerHTML =
-      (cur.length ? cur.map((s) => scriptCard(s, next && s.id === next.id)).join('') : '<li class="empty">No scripts yet. The Sunday run writes the week’s 7, or ask for one on the right.</li>') + l.asked.map(askedCard).join('');
+      (cur.length ? cur.map((s) => scriptCard(s, next && s.id === next.id)).join('') : '<li class="empty">No scripts yet. The content loop keeps the next 14 days written, or ask for one on the right.</li>') + l.asked.map(askedCard).join('');
     $('wrPast').hidden = !l.past.length;
     $('wrPastList').innerHTML = l.past.map((s) => scriptCard(s, false)).join('');
     $('wrPastN').textContent = `Earlier scripts (${l.past.length})`;
@@ -229,14 +277,9 @@
     if (b.dataset.ok) {
       const s = find(b.dataset.ok);
       if (!s) return;
-      if (s.status === 'ok') return send({ op: 'ok', id: s.id, on: false }, () => 'Back to draft.');
-      // Approving puts it on Producer's calendar with the script's shots, unless it's there already.
-      let pid = '';
-      if (s.date && !postFor(s) && CM.producer) {
-        const p = CM.producer.add({ date: s.date, title: s.title, shots: s.shots });
-        pid = p ? p.id : '';
-      }
-      return send({ op: 'ok', id: s.id, postId: pid }, () => (pid ? `Ready to film. Added to Producer for ${D.label(s.date)} with its shot list.` : s.date ? 'Ready to film.' : 'Ready to film. Give it a day in Producer when you plan the week.'));
+      if (s.status === 'ok') return send({ op: 'ok', id: s.id, on: false }, () => 'Back to draft. The runs leave it alone until you approve it again.');
+      // The server puts it on Producer's calendar with the script's shots, unless it's there already.
+      return send({ op: 'ok', id: s.id }, () => (s.date && s.date >= D.today() ? `Ready to film. It’s on Producer’s calendar for ${D.label(s.date)} with its shot list.` : 'Ready to film. Give it a day in Producer when you plan the week.'));
     }
     if (b.dataset.edit) {
       editing = b.dataset.edit;
@@ -287,8 +330,10 @@
 
   CM.panels.writer = {
     eyebrow: 'Writer · full scripts',
-    sub: 'A full script in your voice for every post: what to say, the first-frame text, the shots and the caption. Read it, change what doesn’t sound like you, then film it.',
+    sub: 'A full script in your voice for every post: what to say, the first-frame text, the shots and the caption. Reviewer approves the clean ones; change anything that doesn’t sound like you, then film it.',
     status: () => W.status(),
+    waiting: () => W.waiting(),
+    health: () => W.health(),
     summary: () => {
       const l = lists();
       const nx = [...l.upcoming, ...l.undated][0];
@@ -314,17 +359,17 @@
               <label class="field">Day (optional)<input id="wrDate" type="date"></label>
               <button class="btn primary" type="submit">Ask</button>
             </form>
-            <p class="fine">The script run writes it in your voice, usually within half a day.</p>
+            <p class="fine">The next content run writes it in your voice, usually within 3 hours.</p>
           </article>
           <article class="card"><header class="card-h"><h3>Ideas without a script</h3></header>
             <ul class="pr-list" id="wrIdeas"></ul>
           </article>
           <article class="card"><header class="card-h"><h3>How it works</h3></header>
             <ol class="ed-steps">
-              <li>Every Sunday Claude writes the week’s <b>7 scripts</b> from what’s trending and your voice guide.</li>
-              <li>Reviewer checks each one for blanks in [brackets], wrong numbers and a missing #ad.</li>
-              <li>Read it. Edit anything that doesn’t sound like you, then tap <b>Sounds like me</b>. It goes on Producer’s calendar with its shot list.</li>
-              <li>Film it. Editor uses the script’s caption.</li>
+              <li>Six times a day Claude keeps the <b>next 14 days</b> of scripts written, from Scout’s research and your voice guide.</li>
+              <li>Reviewer checks each one for wrong numbers, brand mentions without #ad and lines you’d never say. A clean one is <b>approved on its own</b> and goes on Producer’s calendar with its shot list.</li>
+              <li>One with a problem goes back to be rewritten. After 3 tries it waits for you here and in Studio.</li>
+              <li>Edit anything that doesn’t sound like you: runs never write over your version. <b>Back to draft</b> stops Reviewer approving it again until you do.</li>
             </ol>
           </article>
         </div>

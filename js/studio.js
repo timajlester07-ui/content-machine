@@ -27,16 +27,16 @@
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
-    { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The Sunday run writes the week’s 7; ask for one on any idea and it’s written within half a day. Reviewer checks each one, and you approve it before you film.' },
-    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
+    { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The content loop keeps the next 14 days written, six runs a day. Reviewer approves the clean ones on its own and sends the rest back to be rewritten; after 3 tries one waits for you.' },
+    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. The content loop researches six times a day, re-ranks the list and writes scripts from the top ideas.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
-    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
+    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from. Approved scripts land here on their own, and a post ticks itself when a new TikTok goes up.' },
     { id: 'editor', name: 'Editor', role: 'Clips to finished videos', col: '#ff7ad9', live: true, open: 'editor', job: 'Every planned post from raw clips to a finished video. AirDrop your clips to the Mac, Claude edits them in your style, and each video waits here with its caption and time for you to schedule in TikTok Studio. Nothing posts by itself.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', live: true, open: 'sales', job: 'Every sale and customer question, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', live: true, open: 'money', job: 'Business income and costs (sales, sponsor pay, ad spend come in by themselves), profit, and what to set aside for taxes. Separate from Wallet.' },
-    { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots and the server and flags anything that stops or breaks.' },
+    { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots, the content loop and the server, and flags anything that stops or breaks.' },
     { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', live: true, open: 'reviewer', job: 'Paste a script or caption: it flags wrong numbers, missing #ad, blanks left in [brackets], risky claims and anything your voice guide says never to post.' },
     { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, live: true, open: 'librarian', job: 'Your voice guide, what worked and the decisions you’ve made, in one place so every desk starts from the same page.' },
     { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', live: true, open: 'deals', job: 'A media kit from your real numbers, your rate, and every brand from idea to paid. Pitch emails are drafted for you to send.' },
@@ -88,6 +88,10 @@
       const h = health(id);
       if (h.ok === false) out.push({ key: 'wd:' + id, desk: 'watchdog', bot: id, title: h.text, sub: 'Watchdog flagged this. Open the bot to see what happened.' });
     }
+    // The content side: scripts Reviewer couldn't fix, and a content loop that stopped running.
+    for (const w of safe(() => CM.panels.writer.waiting(), [])) out.push({ ...w, desk: 'writer', bot: 'writer' });
+    const lh = health('writer');
+    if (lh.ok === false) out.push({ key: 'wd:loop', desk: 'watchdog', bot: 'writer', title: lh.text, sub: 'The scheduled content run hasn’t written anything. Check the “Content loop” task in Claude.' });
     return out;
   }
 
@@ -96,7 +100,7 @@
     itemMap = Object.fromEntries(items.map((w) => [w.key, w]));
     const hs = BOT_IDS.map(health);
     const running = hs.filter((h) => h.running).length; // a bot with a problem can still be running; Watchdog shows the problem
-    const bad = hs.filter((h) => h.ok === false).length;
+    const bad = hs.filter((h) => h.ok === false).length + (health('writer').ok === false ? 1 : 0);
     const checking = hs.filter((h) => h.ok === null).length;
     const tk = CM.tiktok;
     const ideas = tk ? tk.ideas().length : 0;
@@ -230,8 +234,8 @@
     if (a.id === 'scout' && CM.scout) {
       const S = CM.scout;
       const list = S.ideas().slice(0, 5);
-      const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
-      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. Ask Claude to run Scout.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
+      const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, i.scripted ? 'scripted' : S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
+      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. The content loop adds ideas on its next run.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
     }
     if (a.id === 'maker' && CM.maker) {
       const M = CM.maker;
@@ -308,7 +312,9 @@
         const h = health(id);
         return `<button class="st-row" type="button" data-open="${id}" style="--c:${h.ok ? 'var(--up)' : h.ok === false ? 'var(--down)' : 'var(--faint)'}"><i></i><div><b>${esc(p.name)}</b><span>${esc(h.text)}</span></div><em class="${h.ok ? 'ok' : h.ok === false ? 'bad' : ''}">${h.ok ? 'OK' : h.ok === false ? 'problem' : '…'}</em></button>`;
       }).join('');
-      return `<p>${esc(a.job)}</p><div class="st-rows">${rows}</div><h3>Server</h3><dl class="st-kv"><dt>Jarvis server</dt><dd>${esc(srv)}</dd><dt>Claude answers</dt><dd>${CM.server && CM.server.claude ? 'On' : 'Off: no Anthropic key on the server'}</dd></dl>`;
+      const lh = health('writer');
+      const loopRow = `<button class="st-row" type="button" data-open="writer" style="--c:${lh.ok ? 'var(--up)' : lh.ok === false ? 'var(--down)' : 'var(--faint)'}"><i></i><div><b>Content loop</b><span>${esc(lh.text)}</span></div><em class="${lh.ok ? 'ok' : lh.ok === false ? 'bad' : ''}">${lh.ok ? 'OK' : lh.ok === false ? 'problem' : '…'}</em></button>`;
+      return `<p>${esc(a.job)}</p><div class="st-rows">${rows}${loopRow}</div><h3>Server</h3><dl class="st-kv"><dt>Jarvis server</dt><dd>${esc(srv)}</dd><dt>Claude answers</dt><dd>${CM.server && CM.server.claude ? 'On' : 'Off: no Anthropic key on the server'}</dd></dl>`;
     }
     if (a.id === 'coach') {
       const C = CM.coach;
@@ -324,8 +330,9 @@
       const n = W.counts();
       const from = D.add(D.today(), -1);
       const soon = W.items().filter((s) => s.status !== 'asked' && (!s.date || s.date >= from)).sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : 1)).slice(0, 5);
-      const label = { ok: 'Ready to film', draft: 'Draft' };
-      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ok} to film</dd><dt>Drafts</dt><dd>${n.draft} to read</dd><dt>Asked</dt><dd>${n.asked} waiting</dd></dl>${soon.map((s) => plain(s.title, [s.date ? D.label(s.date) : '', label[s.status]].filter(Boolean).join(' · '), 'writer')).join('')}${soon.length ? '' : `<p class="st-empty">No scripts yet. ${W.unscripted().length ? 'Ask for one on any idea.' : 'The Sunday run writes the week’s 7.'}</p>`}
+      const label = (s) => (s.status === 'ok' ? (s.okBy === 'auto' ? 'Approved by Reviewer' : 'Ready to film') : { draft: 'Draft', fix: 'Being rewritten', stuck: 'Needs you' }[s.status]);
+      const mine = items.filter((w) => w.desk === 'writer');
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ok} to film</dd><dt>Rewriting</dt><dd>${n.fix}</dd><dt>Need you</dt><dd>${n.need}</dd><dt>Asked</dt><dd>${n.asked} waiting</dd></dl>${mine.length ? `<h3>Waiting on you</h3>${itemsHTML(mine, '')}` : ''}${soon.map((s) => plain(s.title, [s.date ? D.label(s.date) : '', label(s)].filter(Boolean).join(' · '), 'writer')).join('')}${soon.length ? '' : `<p class="st-empty">No scripts yet. ${W.unscripted().length ? 'Ask for one on any idea.' : 'The content loop keeps the next 14 days written.'}</p>`}
         <div class="st-acts">${open('writer', 'Open scripts')}${open('content', 'Ideas board')}</div>`;
     }
     if (a.id === 'analyst') {
@@ -340,7 +347,7 @@
   function renderPanel() {
     const P = $('st-panel');
     let html = '';
-    if (panelMode === 'wait') html = `${head('Waiting on you', 'Nothing changes without your tap')}<div style="height:12px"></div>${itemsHTML(items, 'Nothing waiting. Bot proposals and problems land here.')}`;
+    if (panelMode === 'wait') html = `${head('Waiting on you', 'Only what needs your call')}<div style="height:12px"></div>${itemsHTML(items, 'Nothing waiting. Bot proposals and problems land here.')}`;
     else if (panelMode === 'later') {
       const row = (a) => `<div class="st-item later" style="--c:${a.col}"><div class="from"><i></i>${esc(a.role)}</div><div class="it">${esc(a.name)}</div><div class="is">${esc(a.job)}</div><div class="is" style="margin:0">Needs: ${esc(a.needs)}</div></div>`;
       html = `${head('Coming later', 'Planned desks, built one at a time')}<h3>Not set up yet</h3>${LATER.map(row).join('')}<h3>Not hired yet</h3>${HIRE.map(row).join('')}`;

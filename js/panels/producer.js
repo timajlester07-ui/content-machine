@@ -2,7 +2,11 @@
  * Producer: keeps posting on your weekly target. Plans which idea goes out which day, gives each
  * post a shot list to film from, and counts what went out this week.
  * Ideas come from Writer (the TikTok pipeline). Marking a post as posted moves its idea to Posted there.
- * Saved in the store under 'producer' (shared by every device through the server).
+ *
+ * The server owns the 'producer' key: approved scripts land here on their own, and a post is marked
+ * posted on its own when your TikTok video count goes up (postedBy 'auto', with Undo). This page shows
+ * each change at once and sends it to POST /api/producer, never as a whole-key save, so a page left
+ * open can't wipe posts the server added. The 8 AM morning message switch lives here too (POST /api/loop).
  */
 (function () {
   'use strict';
@@ -18,17 +22,61 @@
     'Ending: the takeaway, or a question for the comments',
   ];
 
+  const okState = (v) => v && v.v === 1 && Array.isArray(v.posts);
   let st = CM.store.get(KEY, null);
-  if (!st || st.v !== 1) st = { v: 1, target: 3, posts: [] };
-  const save = () => CM.store.set(KEY, st);
+  if (!okState(st)) st = { v: 1, target: 3, posts: [] };
   let root = null;
   let msg = '';
-  const changed = () => {
-    save();
-    if (root) render();
-  };
-
   const tk = () => CM.tiktok || null;
+
+  /** Show a change now, then send it; the server's copy replaces ours once no other change is on its way. */
+  function change(body) {
+    CM.store.keep(KEY, st);
+    if (root) render();
+    if (!CM.server) return;
+    CM.store.send(KEY, '/api/producer', body).then((j) => {
+      if (j.last && okState(j.producer)) take(j.producer);
+      if (j.error) msg = j.error;
+      if (root) render();
+    });
+  }
+  /** Use the server's copy, and move ideas of posts it marked posted to Posted in Writer's pipeline. */
+  function take(v) {
+    st = v;
+    CM.store.keep(KEY, st);
+    const t = tk();
+    if (!t) return;
+    for (const p of st.posts) {
+      const i = p.posted && p.postedBy === 'auto' && p.idea ? t.idea(p.idea) : null;
+      if (i && i.stage < 3) t.setStage(i.id, 3);
+    }
+  }
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      take(v);
+      if (root) render();
+    });
+    CM.store.pull('loop').then((v) => {
+      if (v && root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  const loop = () => CM.store.get('loop', null) || {};
+  function setDigest(on) {
+    CM.store.keep('loop', { ...loop(), digest: on });
+    if (!CM.server) return;
+    CM.store.send('loop', '/api/loop', { digest: on }).then((j) => {
+      if (j.last && j.loop) CM.store.keep('loop', j.loop);
+      msg = j.error || (on ? 'Morning message on: today’s post and what changed, at 8 AM.' : 'Morning message off.');
+      if (root) render();
+    });
+  }
+
   const week = (k = D.today()) => {
     const a = D.weekStart(k);
     return Array.from({ length: 7 }, (_, i) => D.add(a, i));
@@ -58,9 +106,9 @@
       title = String((i && i.title) || title || '').trim().slice(0, 120);
       if (!title) return null;
       const list = Array.isArray(shots) && shots.length ? shots.slice(0, 10).map((s) => String(s).slice(0, 200)) : SHOTS;
-      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: list.map((s) => ({ t: s, done: false })), posted: false };
+      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: list.map((s) => ({ t: s, done: false })), posted: false, postedBy: '' };
       st.posts.push(p);
-      changed();
+      change({ op: 'add', id: p.id, date, title, idea: p.idea, shots: list });
       return p;
     },
     togglePosted(id) {
@@ -68,9 +116,10 @@
       if (!p) return;
       p.posted = !p.posted;
       p.postedOn = p.posted ? D.today() : '';
+      p.postedBy = p.posted ? 'you' : '';
       const t = tk();
       if (p.idea && t && t.idea(p.idea)) t.setStage(p.idea, p.posted ? 3 : 2);
-      changed();
+      change({ op: 'posted', id, on: p.posted });
     },
     toggleShot(id, n) {
       const p = st.posts.find((x) => x.id === id);
@@ -79,8 +128,18 @@
       const t = tk();
       // Every shot filmed: the idea is at least in Filming.
       if (p.idea && t && t.idea(p.idea) && p.shots.every((s) => s.done) && t.idea(p.idea).stage < 1) t.setStage(p.idea, 1);
-      changed();
+      change({ op: 'shot', id, n, done: p.shots[n].done });
     },
+    remove(id) {
+      st.posts = st.posts.filter((p) => p.id !== id);
+      change({ op: 'del', id });
+    },
+    setTarget(n) {
+      st.target = Math.min(14, Math.max(1, parseInt(n, 10) || 3));
+      change({ op: 'target', n: st.target });
+    },
+    /** Pick up posts the server added (approved scripts, auto-posted) — Writer calls this after approving. */
+    pull,
     /** Studio checkboxes: tick('post', id). */
     tick(kind, id) {
       if (kind === 'post') P.togglePosted(id);
@@ -120,9 +179,10 @@
     const filmed = p.shots.filter((s) => s.done).length;
     const late = !p.posted && p.date < D.today();
     const edit = [!p.posted && CM.writer ? CM.writer.statusOf(p) : '', !p.posted && CM.editor ? CM.editor.statusOf(p.id) : ''].filter(Boolean).join(' · ');
+    const auto = p.posted && p.postedBy === 'auto';
     return `<li class="pr-post${p.posted ? ' done' : ''}">
-      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}${edit ? ` · ${esc(edit)}` : ''}</small></span></label>
-      <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
+      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${auto ? 'marked posted automatically when a new TikTok went up' : p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}${edit ? ` · ${esc(edit)}` : ''}</small></span></label>
+      ${auto ? `<button class="btn small" type="button" data-undo="${p.id}">Undo</button>` : ''}<button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
       ${p.posted ? '' : `<details><summary>Shot list</summary><div class="co-habits">${p.shots.map((s, n) => `<label class="co-habit"><input type="checkbox" data-shot="${p.id}|${n}"${s.done ? ' checked' : ''}><span>${esc(s.t)}</span></label>`).join('')}</div></details>`}
     </li>`;
   }
@@ -151,16 +211,18 @@
     const sel = $('prIdea');
     sel.innerHTML = `${ideas.map((i) => `<option value="${i.id}">${esc(i.title.slice(0, 70))}</option>`).join('')}<option value="">Type a new one…</option>`;
     $('prTitleWrap').hidden = !!sel.value;
+    $('prDigest').checked = loop().digest !== false;
     $('prMsg').textContent = msg;
   }
 
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.del) {
-      st.posts = st.posts.filter((p) => p.id !== b.dataset.del);
-      return changed();
+    if (b.dataset.undo) {
+      msg = 'Back to not posted.';
+      return P.togglePosted(b.dataset.undo);
     }
+    if (b.dataset.del) return P.remove(b.dataset.del);
     if (b.id === 'prPlan') {
       const n = P.planWeek();
       msg = n ? `Planned ${n} post${n > 1 ? 's' : ''} this week.` : st.posts.filter((p) => inWeek(p.date)).length >= st.target ? 'This week already has enough posts planned.' : 'No days left this week.';
@@ -175,10 +237,8 @@
       const [id, n] = s.dataset.shot.split('|');
       return P.toggleShot(id, +n);
     }
-    if (e.target.id === 'prTarget') {
-      st.target = Math.min(14, Math.max(1, parseInt(e.target.value, 10) || 3));
-      return changed();
-    }
+    if (e.target.id === 'prTarget') return P.setTarget(e.target.value);
+    if (e.target.id === 'prDigest') return setDigest(e.target.checked);
     if (e.target.id === 'prIdea') root.querySelector('#prTitleWrap').hidden = !!e.target.value;
   }
   function onSubmit(e) {
@@ -208,8 +268,9 @@
           <div class="w-prog mt"><i id="prProg"></i></div>
           <div class="co-days pr-week mt" id="prWeek"></div>
           <div class="row"><button class="btn primary" type="button" id="prPlan">Plan this week</button><span class="fine" id="prMsg" aria-live="polite" style="margin:0"></span></div>
+          <label class="pr-digest"><input type="checkbox" id="prDigest"><span>Morning message at 8 AM<small>today’s post and what changed, sent to your phone</small></span></label>
         </article>
-        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">tick when it’s posted</span></header>
+        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">ticks itself when a new TikTok goes up</span></header>
           <ul class="pr-list" id="prList"></ul>
           <form class="row" id="prAdd">
             <label class="field" style="flex-basis:220px">Idea from Writer<select id="prIdea"></select></label>
@@ -224,6 +285,7 @@
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
       render();
+      pull();
     },
     unmount() {
       if (root) {

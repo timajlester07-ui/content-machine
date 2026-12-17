@@ -419,9 +419,81 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .pr-post .co-habit input { accent-color: #ff4f7b; }
 .pr-post .co-habit:has(input:checked) { border-color: rgba(255, 79, 123, 0.45); background: rgba(255, 79, 123, 0.06); }
 .pr-week { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+.pr-top .btn.small { flex: none; }
+.pr-digest { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+.pr-digest input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: #ff4f7b; }
+.pr-digest span { display: flex; flex-direction: column; gap: 1px; }
+.pr-digest small { font-size: 11.5px; color: var(--dim); }
+/* Editor */
+.ed-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ed-count { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ed-count b { font-size: 20px; font-weight: 500; }
+.ed-count span { font: 10.5px var(--f-mono); color: var(--dim); }
+.ed-count.ed-ready { border-color: rgba(255, 122, 217, 0.5); }
+.ed-count.ed-ready b { color: #ff7ad9; }
+.ed-main { display: flex; gap: 12px; align-items: flex-start; }
+.ed-thumb { flex: none; width: 54px; height: 96px; border-radius: 6px; object-fit: cover; background: rgba(236, 232, 223, 0.05); border: 1px solid var(--line); }
+.ed-none { display: grid; place-items: center; padding: 4px; text-align: center; font: 9.5px/1.3 var(--f-mono); color: var(--faint); }
+.ed-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+.ed-body b { font-weight: 500; overflow-wrap: anywhere; }
+.ed-body small { font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
+.ed-body .ed-status { margin-top: 4px; flex-basis: auto; max-width: 220px; }
+.ed-body select { padding: 4px 8px; font-size: 12.5px; }
+.ed-row.ed-ready { border-color: rgba(255, 122, 217, 0.45); }
+.ed-row.ed-sched { opacity: 0.75; }
+.ed-row textarea { width: 100%; resize: vertical; }
+.ed-row details .field { flex-basis: auto; }
+.ed-acts { align-items: flex-end; }
+.ed-out { margin-top: 4px; align-items: center; gap: 8px; }
+.ed-steps { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.ed-steps b { color: var(--ink); font-weight: 500; }
+.ed-counts.dl-taps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 6px; }
+
+/* Writer: full scripts */
+.ed-counts.wr-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wr-c-ok { border-color: rgba(255, 143, 177, 0.5); }
+.wr-c-ok b { color: #ff8fb1; }
+.wr-c-need b { color: #ffb03b; }
+.wr-row.wr-stuck { border-color: rgba(255, 176, 59, 0.5); }
+.wr-flag.need { color: #ffb03b; border-color: rgba(255, 176, 59, 0.5); background: rgba(255, 176, 59, 0.08); }
+.wr-flag.work { color: #9fc4ff; border-color: rgba(159, 196, 255, 0.4); }
+.wr-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.wr-row > details { margin-top: 0; }
+.wr-row > details > summary { list-style: none; display: flex; align-items: flex-start; gap: 10px; margin: 0; font: inherit; color: inherit; }
+.wr-row > details > summary::-webkit-details-marker { display: none; }
+.wr-row > details > summary::before { content: '▸'; flex: none; color: var(--dim); font-size: 11px; line-height: 20px; }
+.wr-row > details[open] > summary::before { content: '▾'; }
+.wr-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.wr-sum b { font-weight: 500; overflow-wrap: anywhere; }
+.wr-sum small { font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
+.wr-row.wr-asked { display: flex; align-items: flex-start; gap: 10px; border-style: dashed; }
+.wr-row.wr-ok { border-color: rgba(255, 143, 177, 0.45); }
+.wr-flag { flex: none; font: 10.5px var(--f-mono); padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+.wr-flag.fix { color: #ffb03b; border-color: rgba(255, 176, 59, 0.5); }
+.wr-flag.ok { color: #43d99a; border-color: rgba(67, 217, 154, 0.4); }
+.wr-sec { margin-top: 12px; }
+.wr-sec h4 { margin: 0 0 4px; font: 10.5px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); font-weight: 400; }
+.wr-sec p, .wr-sec ul { margin: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.wr-sec ul { padding-left: 18px; display: grid; gap: 3px; }
+.wr-screen { font-size: 15px !important; font-weight: 500; }
+.wr-say { white-space: pre-line; padding: 10px 12px; border-left: 2px solid #ff8fb1; background: rgba(255, 143, 177, 0.05); border-radius: 0 6px 6px 0; }
+.wr-rev li { color: var(--dim); }
+.wr-rev li.fix { color: #ffb03b; }
+.wr-acts { margin-top: 12px; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wr-acts .icon { margin-left: auto; }
+.wr-row details .field { flex-basis: auto; margin-top: 10px; }
+.wr-row textarea, .wr-row input, .wr-form textarea, .wr-form input { width: 100%; }
+.wr-row textarea { resize: vertical; }
+.wr-form { display: grid; gap: 10px; }
+.wr-form .field { flex-basis: auto; }
+.wr-form .btn { justify-self: start; }
+.wr-past { margin-top: 12px; }
+.wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
+@media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Scout, Maker, Librarian */
 .sx-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: rgba(79, 195, 255, 0.14); color: #4fc3ff; font-size: 12px; }
 .w-mail.sx-sent b { color: var(--dim); }
+.sx-src { color: #4fc3ff; }
 .mk-h { margin: 16px 0 8px; font: 500 12px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); }
 .mk-prod .co-habit input { accent-color: #e3b8ff; }
 .mk-prod .co-habit:has(input:checked) { border-color: rgba(227, 184, 255, 0.45); background: rgba(227, 184, 255, 0.06); }
@@ -655,6 +727,8 @@ button.st-go { cursor: pointer; }
   const SERVER = window.__JARVIS_SERVER__ || null;
   CM.server = SERVER;
   const pushTimers = {};
+  const edits = {}; // bumped on every set or send, so a read that raced a local change is thrown away
+  const sending = {}; // changes still on their way to the server, per key
   CM.store = {
     get(key, fallback) {
       if (SERVER && SERVER.data && Object.prototype.hasOwnProperty.call(SERVER.data, key)) return SERVER.data[key];
@@ -666,6 +740,7 @@ button.st-go { cursor: pointer; }
       }
     },
     set(key, value) {
+      edits[key] = (edits[key] || 0) + 1;
       try {
         localStorage.setItem('cm:' + key, JSON.stringify(value));
       } catch (e) {
@@ -676,12 +751,60 @@ button.st-go { cursor: pointer; }
       SERVER.data[key] = value;
       clearTimeout(pushTimers[key]);
       pushTimers[key] = setTimeout(() => {
+        delete pushTimers[key];
         fetch('/api/kv/' + encodeURIComponent(key), {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(value),
         }).catch(() => {});
       }, 800);
+    },
+    /**
+     * Fetch the server's current copy of one key, for records a scheduled job can add to while a
+     * page is open. Resolves to null (keep what you have) without a server, while a local change is
+     * still waiting to be sent, or if one is made before the answer comes back.
+     */
+    pull(key) {
+      if (!SERVER || pushTimers[key] || sending[key]) return Promise.resolve(null);
+      const at = edits[key] || 0;
+      return fetch('/api/kv/' + encodeURIComponent(key))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v) => {
+          if (v == null || pushTimers[key] || sending[key] || (edits[key] || 0) !== at) return null;
+          CM.store.keep(key, v);
+          return v;
+        })
+        .catch(() => null);
+    },
+    /**
+     * Send one change to a record the server keeps (POST url with body). Resolves to the server's answer
+     * plus `last`: true when no other change to this key is still on its way, so the page should take
+     * the copy it sent back (an earlier answer would undo a change the page already shows).
+     */
+    send(key, url, body) {
+      if (!SERVER) return Promise.resolve({ ok: false, error: 'This needs the Jarvis server. Open Jarvis from its web address.', last: true });
+      sending[key] = (sending[key] || 0) + 1;
+      edits[key] = (edits[key] || 0) + 1;
+      return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then((r) => r.json().catch(() => ({})).then((j) => ({ ...j, ok: r.ok && j.ok !== false, error: j.error || (r.ok ? '' : 'Couldn’t save. Check your connection and try again.') })))
+        .catch(() => ({ ok: false, error: 'Couldn’t reach Jarvis. Try again in a moment.' }))
+        .then((j) => {
+          sending[key]--;
+          edits[key]++;
+          return { ...j, last: !sending[key] };
+        });
+    },
+    /** Remember a copy the server sent back, without sending it again (for keys the server owns). */
+    keep(key, v) {
+      if (SERVER) {
+        SERVER.data = SERVER.data || {};
+        SERVER.data[key] = v;
+      }
+      try {
+        localStorage.setItem('cm:' + key, JSON.stringify(v));
+      } catch (e) {
+        /* storage unavailable */
+      }
     },
   };
 
@@ -2339,11 +2462,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         })()
       : '';
     $('fxJumps').innerHTML = `${meter}<table class="tbl"><thead><tr><th>Version</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>
-      ${groups.map((g) => `<tr${g.id === 'skipped' ? ' style="opacity:.65"' : ''}><td>${g.id === 'bestOne' ? '<b>' + esc(g.name) + '</b>' : esc(g.name)}<br><small class="fine">${g.n} live${g.hist ? ` · ${g.hist} last year` : ''}</small></td>${st.rules.expiries.map((e) => `<td class="r num"><span class="${cls(g.byExp[e])}">${rate(g.byExp[e])}</span> <small class="fine">${g.byExp[e].n}</small>${g.hist ? `<br><small class="fine ${cls(g.histByExp[e])}">${rate(g.histByExp[e])}</small>` : ''}</td>`).join('')}</tr>`).join('')}
+      ${groups.map((g) => `<tr${g.id === 'skipped' ? ' style="opacity:.65"' : ''}><td>${g.id === 'prime' ? '<b>' + esc(g.name) + '</b>' : esc(g.name)}<br><small class="fine">${g.n} alerts live${g.hist ? ` · ${g.hist} last year` : ''}${g.trial ? ' · paper test, no phone alerts' : ''}</small></td>${st.rules.expiries.map((e) => `<td class="r num"><span class="${cls(g.byExp[e])}">${rate(g.byExp[e])}</span> <small class="fine">${g.byExp[e].n}</small>${g.hist ? `<br><small class="fine ${cls(g.histByExp[e])}">${rate(g.histByExp[e])}</small>` : ''}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}${x.features && x.features.pull != null ? ` · ${x.features.pull < 0 ? 'kept going' : 'gave back ' + Math.round(x.features.pull * 100) + '%'}` : ''}</small>${(st.jumps.skipPairs || []).includes(x.pair) ? ' <span class="tag down">skipped pair</span>' : (x.groups || []).includes('bestOne') ? ' <span class="tag up">best + one currency</span>' : (x.groups || []).includes('best') ? ' <span class="tag up">best</span>' : (x.groups || []).includes('still') ? ' <span class="tag">still going</span>' : x.features && x.features.pull != null ? ' <span class="tag down">came back: skip</span>' : ''}${drvTag(x)}${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
+      <table class="tbl"><tbody>${J.recent.map((x) => `<tr title="${esc(x.why || '')}"><td class="num">${etDay(x.t)}<br>${etTime(x.t)}</td><td><b>${esc(nice(x.pair))}</b> <span class="tag ${x.side === 'call' ? 'up' : 'down'}">${x.side}</span> <small class="fine">${x.features ? x.features.jumpX + 'x jump' : ''}${x.features && x.features.pull != null ? ` · ${x.features.pull < 0 ? 'kept going' : 'gave back ' + Math.round(x.features.pull * 100) + '%'}` : ''}</small>${(st.jumps.skipPairs || []).includes(x.pair) ? ' <span class="tag down">skipped pair</span>' : ''}${(x.groups || []).includes('prime') ? ' <span class="tag up">prime</span>' : ''}${(x.groups || []).includes('evening') ? ' <span class="tag">evening test</span>' : ''}${(x.groups || []).includes('snap') ? ` <span class="tag">snapback test: ${x.side === 'put' ? 'call' : 'put'}</span>` : ''}${(st.jumps.skipPairs || []).includes(x.pair) ? '' : (x.groups || []).includes('bestOne') ? ' <span class="tag up">best + one currency</span>' : (x.groups || []).includes('best') ? ' <span class="tag up">best</span>' : (x.groups || []).includes('still') ? ' <span class="tag">still going</span>' : x.features && x.features.pull != null ? ' <span class="tag down">came back: skip</span>' : ''}${drvTag(x)}${x.news ? ` <span class="tag" title="${esc(x.news.join('; '))}">news</span>` : ''}
         <div>${st.rules.expiries.map((e) => `<span style="white-space:nowrap;margin-right:.7em"><small class="fine">${e}m</small> ${mark(x.res[e])}</span>`).join(' ')}</div></td><td class="r num">${px(x.pair, x.entry)}</td></tr>`).join('') || '<tr><td class="empty">No big jumps yet. Expect around 35 a weekday across the 28 pairs, many of them overnight.</td></tr>'}</tbody></table>
-      <p class="fine">Last year in grey. Every jump: about 56–58% at 15 minutes. Still going at entry: about 60% in both halves of the year; skipping jumps that already came back is the biggest improvement found. Crosses (like EUR/JPY) did as well as the dollar pairs. Jumps where both currencies were moving against everything (market-wide) did worst (58%); a one-currency or one-pair move did better (60–65%). Best hours + one currency together: 64.0% on all 28 pairs (63.1% / 64.8% halves, about 9 a weekday); 65.5% without the 3 skipped pairs, though most of that extra is hindsight. Check Pocket Option's payout on a cross before trading it: it can be lower than on EUR/USD. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
+      <p class="fine">Last year in grey. Counted one per alert: pairs that jump in the same minute are one move, so they count once. Prime (still going, 12–6 PM New York, Monday to Friday) won 66.7% at 15 minutes last year (67.8% / 65.6% halves, about 2.5 alerts a weekday, most 5:15–6 PM), and about 70% when you take one trade at a time. Still going at any hour: about 60%. 6–7 PM was a coin flip (50%), mornings and nights 57–58%, Sunday's market open 58%. Wins at 15 minutes were usually several pips clear, so Pocket Option's slightly different prices shouldn't flip many; at 2 and 5 minutes they would. Check Pocket Option's payout before trading a cross: it can be lower than on EUR/USD. Break-even is ${(st.paper.breakEven * 100).toFixed(1)}%. Not proven: it has to hold up live.</p>`;
 
     // Live win rate, with last year's (backtest) underneath in grey.
     $('fxBooks').innerHTML = `<thead><tr><th>Rules</th>${st.rules.expiries.map((e) => `<th class="r">${e}m</th>`).join('')}</tr></thead><tbody>${st.books
@@ -2369,6 +2492,40 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       .map((t) => `<li><time class="num">${when(t.t)}</time><span>${esc(t.msg)}</span></li>`)
       .join('');
     $('fxRules').innerHTML = rulesCard(st.rules);
+    renderAlerts();
+  }
+
+  function renderAlerts() {
+    const A = st.alerts;
+    const card = $('fxAlerts');
+    card.hidden = !A;
+    if (!A) return;
+    const state = $('fxAlertState');
+    state.textContent = !A.ready ? 'Not set up' : A.on ? 'On' : 'Off';
+    state.className = 'pill ' + (!A.ready ? 'is-warn' : A.on ? 'is-on' : '');
+    const sel = $('fxAlertGroup');
+    if (document.activeElement !== sel) sel.value = A.group;
+    $('fxAlertOn').textContent = A.on ? 'Turn off' : 'Turn on';
+    $('fxAlertOn').disabled = $('fxAlertTest').disabled = !A.ready;
+    // Rebuilt only when it changes, so an opened or closed "Set up your phone" stays that way between polls.
+    const setupKey = `${A.ready}|${A.topic}|${!!A.sent}`;
+    const setup = $('fxAlertSetup');
+    if (setup.dataset.key !== setupKey) {
+      setup.dataset.key = setupKey;
+      setup.innerHTML = A.ready
+        ? `<details class="fine"${A.sent ? '' : ' open'}><summary>Set up your phone (once)</summary><ol>
+          <li>Install <b>ntfy</b> from the App Store (free).</li>
+          <li>In ntfy, tap <b>+</b> and paste this topic: <code id="fxTopic" style="word-break:break-all">${esc(A.topic)}</code> <button class="link" id="fxCopyTopic" type="button">Copy</button></li>
+          <li>Tap <b>Send a test</b> above. In iPhone Settings, let ntfy show alerts on the lock screen with sound.</li>
+        </ol><p>Keep the topic private: anyone who has it can see your alerts. Tell Jarvis in chat if you want a new one.</p></details>`
+        : '<p class="fine">The server needs its alert topic first. Ask Jarvis in chat to set up phone alerts.</p>';
+    }
+    const log = A.log || [];
+    $('fxAlertLog').innerHTML = `${A.error ? `<p class="fine down">Last alert failed: ${esc(A.error)}</p>` : ''}${
+      log.length
+        ? `<table class="tbl"><tbody>${log.map((x) => `<tr><td class="num">${etDay(x.t)} ${etTime(x.t)}</td><td>${esc(x.title)}${x.n > 1 ? ` <small class="fine">+${x.n - 1} same minute</small>` : ''}${x.lag != null ? ` <small class="fine">sent ${x.lag}s after the minute closed</small>` : ''}</td></tr>`).join('')}</tbody></table>`
+        : `<p class="fine">${A.sent ? '' : 'No alerts sent yet.'}</p>`
+    }<p class="fine">${A.sent} alert${A.sent === 1 ? '' : 's'} sent so far. Alerts come only while the bot is running and the market is open${A.group === 'prime' ? '; Prime only sends 12–6 PM New York, Monday to Friday (about 2–3 a day, most 5:15–6 PM)' : ' (Sunday evening to Friday afternoon, New York)'}.</p>`;
   }
 
   function build() {
@@ -2393,6 +2550,25 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s6"><header class="card-h"><h3>High-impact news</h3></header><div class="tbl-wrap" id="fxNews"></div></article>
         <article class="card s12"><header class="card-h"><h3>Your signals</h3><span class="fine">times are New York</span></header><div class="tbl-wrap"><table class="tbl" id="fxRecent"></table></div></article>
         <article class="card s12"><header class="card-h"><h3>Test: bet against big jumps</h3><span class="fine">separate from your rules · paper</span></header><div class="tbl-wrap" id="fxJumps"></div></article>
+        <article class="card s12" id="fxAlerts">
+          <header class="card-h"><h3>Phone alerts</h3><span class="pills"><span class="pill" id="fxAlertState"></span></span></header>
+          <p class="fine">When a jump passes the version you pick, your phone gets PUT or CALL, the pair and the price. Every trade is a 15-minute expiry. Get in within 45 seconds (a minute late won about 66% instead of 70% last year) and skip it after 3 minutes. Skip it if you can't see the jump on Pocket Option's 1-minute chart or the payout is under 85%. Pairs that jump in the same minute are one move, so they come as one alert. Nothing is placed for you.</p>
+          <div class="row">
+            <label class="fine" for="fxAlertGroup">Alert me for</label>
+            <select id="fxAlertGroup">
+              <option value="prime">Prime: 12–6 PM weekdays (recommended)</option>
+              <option value="still">Still going, all hours (most alerts)</option>
+              <option value="best">Best hours only</option>
+              <option value="oneCur">One currency driving it</option>
+              <option value="bestOne">Pickiest: both (fewest)</option>
+            </select>
+            <button class="btn" id="fxAlertOn" type="button"></button>
+            <button class="btn primary" id="fxAlertTest" type="button">Send a test</button>
+            <span class="fine" id="fxAlertMsg" role="status"></span>
+          </div>
+          <div id="fxAlertSetup"></div>
+          <div class="tbl-wrap" id="fxAlertLog"></div>
+        </article>
         <article class="card s12"><header class="card-h"><h3>What wins</h3><span class="fine" id="fxLearnExp"></span></header><div class="mini-row" id="fxLearn"></div></article>
         <article class="card s6"><header class="card-h"><h3>Rule tests</h3><span class="fine">live · last year in grey</span></header><div class="tbl-wrap"><table class="tbl" id="fxBooks"></table></div></article>
         <article class="card s6"><header class="card-h"><h3>What it's thinking</h3></header><ol class="thoughts" id="fxThoughts"></ol></article>
@@ -2410,6 +2586,28 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         render();
       });
     }
+    // Phone alerts. The test returns { ok, error }, not the bot's state, so it has its own fetch.
+    $('fxAlertGroup').addEventListener('change', (e) => post('/api/fx/alerts', { group: e.target.value }));
+    $('fxAlertOn').addEventListener('click', () => post('/api/fx/alerts', { on: !(st && st.alerts && st.alerts.on) }));
+    $('fxAlertTest').addEventListener('click', async () => {
+      const msg = $('fxAlertMsg');
+      msg.textContent = 'Sending…';
+      try {
+        const r = await (await fetch('/api/fx/alerts/test', { method: 'POST' })).json();
+        msg.textContent = r.ok ? 'Sent. Check your phone.' : `Didn't send: ${r.error || 'unknown error'}`;
+      } catch (e) {
+        msg.textContent = "Can't reach the Jarvis server.";
+      }
+      pull();
+    });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('#fxCopyTopic')) return;
+      const topic = st && st.alerts && st.alerts.topic;
+      if (!topic) return;
+      const done = (ok) => ($('fxAlertMsg').textContent = ok ? 'Topic copied. Paste it in ntfy.' : 'Copy failed: select the topic and copy it.');
+      if (navigator.clipboard) navigator.clipboard.writeText(topic).then(() => done(true), () => done(false));
+      else done(false);
+    });
     $('fxReset').addEventListener('click', () => ($('fxConfirm').hidden = false));
     $('fxNo').addEventListener('click', () => ($('fxConfirm').hidden = true));
     $('fxYes').addEventListener('click', () => {
@@ -2912,14 +3110,30 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   // What the daily email check found (see /api/inbox in server.mjs). The server owns this list;
   // the page only reads it and marks items handled, so it is never saved under a store key.
+  // Wallet keeps the list for every desk: sales and customer emails show in Sales, brand emails in Deals
+  // (through CM.inbox below), and everything else here.
   let inbox = (CM.server && CM.server.inbox) || { items: [], lastRun: null };
+  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals' };
+  const deskOf = (it) => DESK_OF[it.kind] || 'wallet';
+  const mine = () => inbox.items.filter((i) => deskOf(i) === 'wallet');
+  const watchers = new Set();
+  const told = () => {
+    if (root) render();
+    for (const fn of watchers) {
+      try {
+        fn();
+      } catch (e) {
+        /* one desk's redraw shouldn't stop the others */
+      }
+    }
+  };
   const refreshInbox = () =>
     CM.server &&
     fetch('/api/inbox')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && Array.isArray(d.items)) inbox = { items: d.items, lastRun: d.lastRun };
-        if (root) render();
+        told();
       })
       .catch(() => {});
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2991,10 +3205,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       st.tx.push(t);
       return t;
     },
-    inbox: () => inbox.items.slice(),
+    inbox: () => mine(),
     inboxRun: () => inbox.lastRun,
     status() {
-      const n = inbox.items.length;
+      const n = mine().length;
       const mail = n ? `${n} from email to review` : '';
       if (st.budget == null && !st.tx.length && !st.bills.length) return mail || 'Set a budget';
       const left = W.left();
@@ -3129,17 +3343,34 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function resolveMail(id, status) {
     inbox.items = inbox.items.filter((i) => i.id !== id);
     if (CM.server) fetch('/api/inbox/resolve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status }) }).catch(() => {});
-    if (root) render();
+    told();
   }
+  /** Email items for another desk. `done` means you added it there; `dismissed` means you skipped it. */
+  CM.inbox = {
+    items: (desk) => inbox.items.filter((i) => deskOf(i) === desk),
+    lastRun: () => inbox.lastRun,
+    resolve: (id, status) => resolveMail(id, status === 'done' ? 'done' : 'dismissed'),
+    refresh: () => refreshInbox(),
+    /** Call fn whenever the list changes. Returns a function that stops it. */
+    watch(fn) {
+      watchers.add(fn);
+      return () => watchers.delete(fn);
+    },
+    /** The "From <who> · “subject” · date" line under an item. */
+    source(it) {
+      const e = it.email;
+      return e ? [e.from, e.subject && `“${e.subject}”`, e.date && D.label(e.date)].filter(Boolean).join(' · ') : '';
+    },
+  };
   const KIND_LABEL = { bill: 'New bill', sub: 'New subscription', cancel: 'Canceled', paid: 'Payment', change: 'Price change', todo: 'Due date', note: 'Note' };
   function mailHTML() {
     const run = inbox.lastRun;
     const when = run ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.added ? `, ${run.added} new` : ', nothing new'}` : '';
-    const rows = inbox.items
+    const rows = mine()
       .map((it) => {
         const a = mailAction(it);
         const facts = [KIND_LABEL[it.kind], it.amount ? f.usd(it.amount) + (it.kind === 'bill' || it.kind === 'sub' ? ' a month' : '') : '', it.day ? `day ${it.day}` : '', it.date ? D.label(it.date) : ''].filter(Boolean).join(' · ');
-        const src = it.email ? [it.email.from, it.email.subject && `“${it.email.subject}”`, it.email.date && D.label(it.email.date)].filter(Boolean).join(' · ') : '';
+        const src = CM.inbox.source(it);
         return `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc(facts)}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${a ? `<button class="btn small" type="button" data-mail-do="${it.id}">${esc(a.label)}</button>` : ''}<button class="btn small" type="button" data-mail-skip="${it.id}">${a ? 'Dismiss' : 'Got it'}</button></div></li>`;
       })
       .join('');
@@ -3151,7 +3382,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
     const mail = mailHTML();
-    $('wMailCard').hidden = !inbox.items.length && !inbox.lastRun;
+    $('wMailCard').hidden = !mine().length && !inbox.lastRun;
     $('wMailWhen').textContent = mail.when;
     $('wMail').innerHTML = mail.rows || '<li class="empty">Nothing new from your email.</li>';
     const left = W.left();
@@ -3194,7 +3425,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (!b) return;
     if (b.dataset.mailDo || b.dataset.mailSkip) {
       const id = b.dataset.mailDo || b.dataset.mailSkip;
-      const it = inbox.items.find((x) => x.id === id);
+      const it = mine().find((x) => x.id === id);
       if (!it) return;
       if (b.dataset.mailDo) applyMail(it);
       return resolveMail(id, b.dataset.mailDo ? 'done' : 'dismissed');
@@ -3290,7 +3521,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     status: () => W.status(),
     summary: () => {
       const due = W.billsDue(7);
-      const mail = inbox.items.slice(0, 5).map((i) => i.title);
+      const mail = mine().slice(0, 5).map((i) => i.title);
       return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for review: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
@@ -3670,7 +3901,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * Producer: keeps posting on your weekly target. Plans which idea goes out which day, gives each
  * post a shot list to film from, and counts what went out this week.
  * Ideas come from Writer (the TikTok pipeline). Marking a post as posted moves its idea to Posted there.
- * Saved in the store under 'producer' (shared by every device through the server).
+ *
+ * The server owns the 'producer' key: approved scripts land here on their own, and a post is marked
+ * posted on its own when your TikTok video count goes up (postedBy 'auto', with Undo). This page shows
+ * each change at once and sends it to POST /api/producer, never as a whole-key save, so a page left
+ * open can't wipe posts the server added. The 8 AM morning message switch lives here too (POST /api/loop).
  */
 (function () {
   'use strict';
@@ -3686,17 +3921,61 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     'Ending: the takeaway, or a question for the comments',
   ];
 
+  const okState = (v) => v && v.v === 1 && Array.isArray(v.posts);
   let st = CM.store.get(KEY, null);
-  if (!st || st.v !== 1) st = { v: 1, target: 3, posts: [] };
-  const save = () => CM.store.set(KEY, st);
+  if (!okState(st)) st = { v: 1, target: 3, posts: [] };
   let root = null;
   let msg = '';
-  const changed = () => {
-    save();
-    if (root) render();
-  };
-
   const tk = () => CM.tiktok || null;
+
+  /** Show a change now, then send it; the server's copy replaces ours once no other change is on its way. */
+  function change(body) {
+    CM.store.keep(KEY, st);
+    if (root) render();
+    if (!CM.server) return;
+    CM.store.send(KEY, '/api/producer', body).then((j) => {
+      if (j.last && okState(j.producer)) take(j.producer);
+      if (j.error) msg = j.error;
+      if (root) render();
+    });
+  }
+  /** Use the server's copy, and move ideas of posts it marked posted to Posted in Writer's pipeline. */
+  function take(v) {
+    st = v;
+    CM.store.keep(KEY, st);
+    const t = tk();
+    if (!t) return;
+    for (const p of st.posts) {
+      const i = p.posted && p.postedBy === 'auto' && p.idea ? t.idea(p.idea) : null;
+      if (i && i.stage < 3) t.setStage(i.id, 3);
+    }
+  }
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      take(v);
+      if (root) render();
+    });
+    CM.store.pull('loop').then((v) => {
+      if (v && root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  const loop = () => CM.store.get('loop', null) || {};
+  function setDigest(on) {
+    CM.store.keep('loop', { ...loop(), digest: on });
+    if (!CM.server) return;
+    CM.store.send('loop', '/api/loop', { digest: on }).then((j) => {
+      if (j.last && j.loop) CM.store.keep('loop', j.loop);
+      msg = j.error || (on ? 'Morning message on: today’s post and what changed, at 8 AM.' : 'Morning message off.');
+      if (root) render();
+    });
+  }
+
   const week = (k = D.today()) => {
     const a = D.weekStart(k);
     return Array.from({ length: 7 }, (_, i) => D.add(a, i));
@@ -3718,15 +3997,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     },
     plannedThisWeek: () => st.posts.filter((p) => !p.posted && inWeek(p.date) && p.date >= D.today()).length,
     overdue: () => st.posts.filter((p) => !p.posted && p.date < D.today()).sort(sortPosts),
-    add({ date, title, idea }) {
+    /** shots: the script's own shot list (Writer passes it); otherwise the standard one. */
+    add({ date, title, idea, shots }) {
       if (!D.valid(date)) return null;
       const t = tk();
       const i = idea && t ? t.idea(idea) : null;
       title = String((i && i.title) || title || '').trim().slice(0, 120);
       if (!title) return null;
-      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: SHOTS.map((s) => ({ t: s, done: false })), posted: false };
+      const list = Array.isArray(shots) && shots.length ? shots.slice(0, 10).map((s) => String(s).slice(0, 200)) : SHOTS;
+      const p = { id: CM.uid(), date, title, idea: i ? i.id : '', shots: list.map((s) => ({ t: s, done: false })), posted: false, postedBy: '' };
       st.posts.push(p);
-      changed();
+      change({ op: 'add', id: p.id, date, title, idea: p.idea, shots: list });
       return p;
     },
     togglePosted(id) {
@@ -3734,9 +4015,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (!p) return;
       p.posted = !p.posted;
       p.postedOn = p.posted ? D.today() : '';
+      p.postedBy = p.posted ? 'you' : '';
       const t = tk();
       if (p.idea && t && t.idea(p.idea)) t.setStage(p.idea, p.posted ? 3 : 2);
-      changed();
+      change({ op: 'posted', id, on: p.posted });
     },
     toggleShot(id, n) {
       const p = st.posts.find((x) => x.id === id);
@@ -3745,8 +4027,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const t = tk();
       // Every shot filmed: the idea is at least in Filming.
       if (p.idea && t && t.idea(p.idea) && p.shots.every((s) => s.done) && t.idea(p.idea).stage < 1) t.setStage(p.idea, 1);
-      changed();
+      change({ op: 'shot', id, n, done: p.shots[n].done });
     },
+    remove(id) {
+      st.posts = st.posts.filter((p) => p.id !== id);
+      change({ op: 'del', id });
+    },
+    setTarget(n) {
+      st.target = Math.min(14, Math.max(1, parseInt(n, 10) || 3));
+      change({ op: 'target', n: st.target });
+    },
+    /** Pick up posts the server added (approved scripts, auto-posted) — Writer calls this after approving. */
+    pull,
     /** Studio checkboxes: tick('post', id). */
     tick(kind, id) {
       if (kind === 'post') P.togglePosted(id);
@@ -3785,9 +4077,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function postCard(p) {
     const filmed = p.shots.filter((s) => s.done).length;
     const late = !p.posted && p.date < D.today();
+    const edit = [!p.posted && CM.writer ? CM.writer.statusOf(p) : '', !p.posted && CM.editor ? CM.editor.statusOf(p.id) : ''].filter(Boolean).join(' · ');
+    const auto = p.posted && p.postedBy === 'auto';
     return `<li class="pr-post${p.posted ? ' done' : ''}">
-      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}</small></span></label>
-      <button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
+      <div class="pr-top"><label><input type="checkbox" data-posted="${p.id}"${p.posted ? ' checked' : ''}><span><b>${esc(p.title)}</b><small>${esc(D.label(p.date))}${late ? ' · missed' : ''} · ${auto ? 'marked posted automatically when a new TikTok went up' : p.posted ? 'posted' : `${filmed} of ${p.shots.length} shots filmed`}${edit ? ` · ${esc(edit)}` : ''}</small></span></label>
+      ${auto ? `<button class="btn small" type="button" data-undo="${p.id}">Undo</button>` : ''}<button class="icon" type="button" data-del="${p.id}" aria-label="Remove">×</button></div>
       ${p.posted ? '' : `<details><summary>Shot list</summary><div class="co-habits">${p.shots.map((s, n) => `<label class="co-habit"><input type="checkbox" data-shot="${p.id}|${n}"${s.done ? ' checked' : ''}><span>${esc(s.t)}</span></label>`).join('')}</div></details>`}
     </li>`;
   }
@@ -3816,16 +4110,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const sel = $('prIdea');
     sel.innerHTML = `${ideas.map((i) => `<option value="${i.id}">${esc(i.title.slice(0, 70))}</option>`).join('')}<option value="">Type a new one…</option>`;
     $('prTitleWrap').hidden = !!sel.value;
+    $('prDigest').checked = loop().digest !== false;
     $('prMsg').textContent = msg;
   }
 
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.del) {
-      st.posts = st.posts.filter((p) => p.id !== b.dataset.del);
-      return changed();
+    if (b.dataset.undo) {
+      msg = 'Back to not posted.';
+      return P.togglePosted(b.dataset.undo);
     }
+    if (b.dataset.del) return P.remove(b.dataset.del);
     if (b.id === 'prPlan') {
       const n = P.planWeek();
       msg = n ? `Planned ${n} post${n > 1 ? 's' : ''} this week.` : st.posts.filter((p) => inWeek(p.date)).length >= st.target ? 'This week already has enough posts planned.' : 'No days left this week.';
@@ -3840,10 +4136,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const [id, n] = s.dataset.shot.split('|');
       return P.toggleShot(id, +n);
     }
-    if (e.target.id === 'prTarget') {
-      st.target = Math.min(14, Math.max(1, parseInt(e.target.value, 10) || 3));
-      return changed();
-    }
+    if (e.target.id === 'prTarget') return P.setTarget(e.target.value);
+    if (e.target.id === 'prDigest') return setDigest(e.target.checked);
     if (e.target.id === 'prIdea') root.querySelector('#prTitleWrap').hidden = !!e.target.value;
   }
   function onSubmit(e) {
@@ -3873,8 +4167,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <div class="w-prog mt"><i id="prProg"></i></div>
           <div class="co-days pr-week mt" id="prWeek"></div>
           <div class="row"><button class="btn primary" type="button" id="prPlan">Plan this week</button><span class="fine" id="prMsg" aria-live="polite" style="margin:0"></span></div>
+          <label class="pr-digest"><input type="checkbox" id="prDigest"><span>Morning message at 8 AM<small>today’s post and what changed, sent to your phone</small></span></label>
         </article>
-        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">tick when it’s posted</span></header>
+        <article class="card s7"><header class="card-h"><h3>Coming up</h3><span class="fine">ticks itself when a new TikTok goes up</span></header>
           <ul class="pr-list" id="prList"></ul>
           <form class="row" id="prAdd">
             <label class="field" style="flex-basis:220px">Idea from Writer<select id="prIdea"></select></label>
@@ -3888,6 +4183,312 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
+      render();
+      pull();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Editor: the edit queue for every post Producer has planned this week and next.
+ * You film, AirDrop the clips to the Mac (Jarvis Clips > Raw), Claude edits them in your style and
+ * puts the finished video in Jarvis Clips > Ready to post. This page then shows each video with its
+ * caption and posting time, ready to schedule in TikTok Studio. Nothing is posted from here.
+ *
+ * Saved in the store under 'editor':
+ *   { v: 1, time: '18:00', clips: { <id>: { status, caption, time, file, thumb, note, title?, date? } } }
+ * <id> is a Producer post id, or its own id for a clip that isn't in Producer (then it has title and date).
+ * status: 'wait' (waiting for clips), 'edit' (editing), 'ready' (ready to schedule), 'sched' (scheduled in TikTok).
+ * thumb is a small JPEG data URL made on the Mac. The Mac writes this key too, so the page pulls it fresh.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'editor';
+  const LABEL = { wait: 'Waiting for clips', edit: 'Editing', ready: 'Ready to schedule', sched: 'Scheduled in TikTok' };
+  const STATUSES = Object.keys(LABEL);
+  const THUMB = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  const fresh = () => ({ v: 1, time: '18:00', clips: {} });
+  const okState = (v) => v && v.v === 1 && v.clips && typeof v.clips === 'object' && !Array.isArray(v.clips);
+  let st = CM.store.get(KEY, null);
+  if (!okState(st)) st = fresh();
+  let root = null;
+  let msg = '';
+
+  const posts = () => (CM.producer ? CM.producer.posts() : []);
+  const postOf = (id) => posts().find((p) => p.id === id) || null;
+
+  /** Forget clips whose post day is three weeks gone, so the key stays small. */
+  function prune() {
+    const old = D.add(D.today(), -21);
+    for (const [id, c] of Object.entries(st.clips)) {
+      const p = postOf(id);
+      const day = p ? p.date : c.date;
+      if (!day || day < old) delete st.clips[id];
+    }
+  }
+  const save = () => {
+    prune();
+    CM.store.set(KEY, st);
+  };
+  const changed = () => {
+    save();
+    if (root) render();
+  };
+
+  /** Pick up edits Claude finished on the Mac while this page was open. */
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      st = v;
+      if (root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+
+  const timeLabel = (t) => {
+    if (!TIME.test(t || '')) return '';
+    const [h, m] = t.split(':').map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  };
+
+  function row(id, p) {
+    const c = st.clips[id] || {};
+    return {
+      id,
+      post: p || null,
+      title: p ? p.title : String(c.title || ''),
+      date: p ? p.date : String(c.date || ''),
+      status: STATUSES.includes(c.status) ? c.status : 'wait',
+      caption: String(c.caption || (p && CM.writer ? CM.writer.captionFor(id) : '') || ''), // the script's caption until you write your own
+      time: TIME.test(c.time || '') ? c.time : TIME.test(st.time || '') ? st.time : '18:00',
+      file: String(c.file || ''),
+      thumb: THUMB.test(c.thumb || '') && c.thumb.length < 80000 ? c.thumb : '',
+      note: String(c.note || ''),
+    };
+  }
+
+  /** Producer's unposted posts this week and next (and any older one with a clip still in progress), plus clips not in Producer. */
+  function rows() {
+    const from = D.add(D.today(), -3);
+    const to = D.add(D.weekStart(D.today()), 13);
+    const all = posts();
+    const ids = new Set(all.map((p) => p.id));
+    const out = [];
+    for (const p of all) {
+      if (p.posted) continue;
+      const c = st.clips[p.id];
+      const inWindow = p.date >= from && p.date <= to;
+      if (inWindow || (c && c.status && c.status !== 'sched' && c.status !== 'wait')) out.push(row(p.id, p));
+    }
+    for (const [id, c] of Object.entries(st.clips)) {
+      if (ids.has(id) || !c.title || !D.valid(c.date)) continue;
+      if (c.status === 'sched' && c.date < D.today()) continue;
+      out.push(row(id, null));
+    }
+    return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.time < b.time ? -1 : 1));
+  }
+
+  function set(id, patch) {
+    const c = st.clips[id] || (st.clips[id] = { status: 'wait' });
+    Object.assign(c, patch);
+  }
+
+  const E = (CM.editor = {
+    rows,
+    label: (s) => LABEL[s] || LABEL.wait,
+    timeLabel,
+    /** The edit status of a Producer post, or '' when nothing has happened yet. */
+    statusOf(id) {
+      const c = st.clips[id];
+      return c && STATUSES.includes(c.status) && c.status !== 'wait' ? LABEL[c.status] : '';
+    },
+    counts() {
+      const n = { wait: 0, edit: 0, ready: 0, sched: 0 };
+      for (const r of rows()) n[r.status]++;
+      return n;
+    },
+    setStatus(id, s) {
+      if (!STATUSES.includes(s)) return;
+      set(id, { status: s });
+      changed();
+    },
+    /** Studio checkboxes: tick('sched', id) marks a ready video as scheduled (or back to ready). */
+    tick(kind, id) {
+      if (kind !== 'sched') return;
+      const c = st.clips[id];
+      E.setStatus(id, c && c.status === 'sched' ? 'ready' : 'sched');
+    },
+    add(title, date) {
+      title = String(title || '').trim().slice(0, 120);
+      if (!title || !D.valid(date)) return null;
+      const id = CM.uid();
+      st.clips[id] = { status: 'wait', title, date };
+      changed();
+      return id;
+    },
+    status() {
+      const n = E.counts();
+      const parts = [];
+      if (n.ready) parts.push(`${n.ready} ready to schedule`);
+      if (n.edit) parts.push(`${n.edit} editing`);
+      if (n.wait) parts.push(`${n.wait} waiting for clips`);
+      if (parts.length) return parts.join(' · ');
+      return n.sched ? `${n.sched} scheduled` : 'No posts planned';
+    },
+  });
+
+  function card(r) {
+    const late = r.date < D.today() && r.status !== 'sched';
+    const wentOut = r.post && r.status === 'sched' && r.date <= D.today();
+    return `<li class="pr-post ed-row ed-${r.status}">
+      <div class="ed-main">
+        ${r.thumb ? `<img class="ed-thumb" src="${esc(r.thumb)}" alt="">` : '<div class="ed-thumb ed-none" aria-hidden="true">no video yet</div>'}
+        <div class="ed-body">
+          <b>${esc(r.title)}</b>
+          <small>${esc(D.label(r.date))} · ${esc(timeLabel(r.time))}${late ? ' · late' : ''}${r.post ? '' : ' · not in Producer'}</small>
+          <label class="field ed-status">Status<select data-status="${esc(r.id)}">${STATUSES.map((s) => `<option value="${s}"${s === r.status ? ' selected' : ''}>${LABEL[s]}</option>`).join('')}</select></label>
+          ${r.file ? `<small class="ed-file">Video: Jarvis Clips › Ready to post › ${esc(r.file)}</small>` : ''}
+          ${r.note ? `<small class="ed-note">${esc(r.note)}</small>` : ''}
+          ${wentOut ? `<div class="row ed-out"><button class="btn" type="button" data-out="${esc(r.id)}">It went out</button><small>marks it posted in Producer</small></div>` : ''}
+        </div>
+        ${r.post ? '' : `<button class="icon" type="button" data-del="${esc(r.id)}" aria-label="Remove">×</button>`}
+      </div>
+      <details${r.status === 'ready' ? ' open' : ''}><summary>Caption and time</summary>
+        <label class="field">Caption<textarea data-cap="${esc(r.id)}" rows="3" maxlength="4000" placeholder="Claude fills this in when it edits the video. You can change it.">${esc(r.caption)}</textarea></label>
+        <div class="row ed-acts">
+          <label class="field">Post at<input type="time" data-time="${esc(r.id)}" value="${esc(r.time)}"></label>
+          <button class="btn" type="button" data-copy="${esc(r.id)}"${r.caption ? '' : ' disabled'}>Copy caption</button>
+        </div>
+      </details>
+    </li>`;
+  }
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const rs = rows();
+    const n = E.counts();
+    $('edCounts').innerHTML = [
+      ['ready', 'ready to schedule'],
+      ['edit', 'editing'],
+      ['wait', 'waiting for clips'],
+      ['sched', 'scheduled'],
+    ]
+      .map(([k, t]) => `<div class="ed-count ed-${k}"><b class="num">${n[k]}</b><span>${t}</span></div>`)
+      .join('');
+    $('edList').innerHTML = rs.length ? rs.map(card).join('') : '<li class="empty">No posts planned for this week or next. Plan them in Producer, or add a clip below.</li>';
+    $('edTime').value = TIME.test(st.time || '') ? st.time : '18:00';
+    $('edMsg').textContent = msg;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.del) {
+      delete st.clips[b.dataset.del];
+      return changed();
+    }
+    if (b.dataset.copy) {
+      const r = rows().find((x) => x.id === b.dataset.copy);
+      if (!r || !r.caption) return;
+      CM.copy(r.caption).then((ok) => {
+        msg = ok ? `Caption copied for “${r.title.slice(0, 40)}”. Paste it in TikTok Studio.` : 'Couldn’t copy. Select the caption and copy it by hand.';
+        render();
+      });
+      return;
+    }
+    if (b.dataset.out && CM.producer) {
+      CM.producer.togglePosted(b.dataset.out);
+      msg = 'Marked as posted in Producer.';
+      return render();
+    }
+  }
+  function onChange(e) {
+    const t = e.target;
+    if (t.dataset.status) return E.setStatus(t.dataset.status, t.value);
+    if (t.dataset.cap) {
+      // Saved without redrawing, so the next field you click keeps its focus.
+      set(t.dataset.cap, { caption: t.value.slice(0, 4000) });
+      save();
+      const btn = root.querySelector(`[data-copy="${CSS.escape(t.dataset.cap)}"]`);
+      if (btn) btn.disabled = !t.value.trim();
+      return;
+    }
+    if (t.dataset.time) {
+      if (!TIME.test(t.value)) return;
+      set(t.dataset.time, { time: t.value });
+      return changed();
+    }
+    if (t.id === 'edTime' && TIME.test(t.value)) {
+      st.time = t.value;
+      return changed();
+    }
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const id = E.add($('edTitle').value, $('edDate').value);
+    msg = id ? 'Added. Drop its clips in Jarvis Clips › Raw and tell Claude which video they’re for.' : 'Type what the video is and pick a day.';
+    if (id) $('edTitle').value = '';
+    render();
+  }
+
+  CM.panels.editor = {
+    eyebrow: 'Editor · clips to finished videos',
+    sub: 'Every planned post, from raw clips to a finished video with its caption and time, ready to schedule in TikTok Studio.',
+    status: () => E.status(),
+    summary: () => {
+      const r = rows().find((x) => x.status === 'ready');
+      return `Editor: ${E.status()}.${r ? ` Next to schedule: ${r.title}, ${D.rel(r.date)} at ${timeLabel(r.time)}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s8"><header class="card-h"><h3>Every planned post</h3><span class="fine">this week and next</span></header>
+          <div class="ed-counts" id="edCounts"></div>
+          <p class="fine" id="edMsg" aria-live="polite"></p>
+          <ul class="pr-list" id="edList"></ul>
+          <form class="row" id="edAdd">
+            <label class="field" style="flex-basis:220px">A video that isn’t in Producer<input id="edTitle" maxlength="120" placeholder="Meet day vlog" autocomplete="off"></label>
+            <label class="field">Day<input id="edDate" type="date" value="${D.today()}"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+        </article>
+        <article class="card s4"><header class="card-h"><h3>How it works</h3></header>
+          <ol class="ed-steps">
+            <li>Film from the post’s shot list in Producer.</li>
+            <li>AirDrop the clips to the Mac and put them in <b>Jarvis Clips › Raw</b>. Tell Claude which post they’re for.</li>
+            <li>Claude edits them in your style. The finished video goes in <b>Jarvis Clips › Ready to post</b> and shows here as Ready to schedule.</li>
+            <li>Copy the caption, schedule the video in TikTok Studio for the time shown, then set it to Scheduled.</li>
+          </ol>
+          <p class="fine">Nothing posts from here. TikTok posts it at the time you pick.</p>
+          <label class="field mt">Your usual posting time<input id="edTime" type="time"></label>
+        </article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      pull();
       render();
     },
     unmount() {
@@ -3903,10 +4504,409 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
- * Scout: ranked video ideas from research, each with a hook and why it should work, plus research notes.
- * One tap sends an idea to Writer (the TikTok pipeline). New research arrives when you ask Claude for it:
- * it is written to this desk's record, and nothing posts or changes anywhere else until you tap.
- * Saved in the store under 'scout' (shared by every device through the server).
+ * Writer: a full script in your voice for every post. What to say, the first-frame text, the shots
+ * and the caption, with Reviewer's check on each one.
+ * The content loop (Claude, in the cloud, 6 times a day) keeps 14 days of scripts written and sends them
+ * here. Reviewer checks each one on the server: a clean script is approved on its own and put on
+ * Producer's calendar with its shot list; one with a problem goes back to the next run to rewrite, and
+ * after 3 tries it waits for you. Ask for one on any idea or topic and the next run writes it.
+ * Nothing is posted from here.
+ *
+ * The server owns the 'scripts' key: { v: 1, items: [{ id, title, date, postId, ideaId, status, okBy,
+ * tries, review, ask, onScreen, say, shots, caption, notes, length, ad, by, asked, written, edited }] }.
+ * status: 'asked' (waiting to be written), 'draft' (written, or one you sent back to draft), 'ok'
+ * (ready to film; okBy 'auto' when Reviewer approved it, 'you' when you did), 'fix' (Reviewer found a
+ * problem, the next run rewrites it), 'stuck' (3 rewrites didn't fix it: it needs you).
+ * This page changes it through POST /api/scripts and never with a whole-key save, so a page left
+ * open can't wipe scripts a run added.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'scripts';
+  const LABEL = { asked: 'Asked', draft: 'Draft', ok: 'Ready to film', fix: 'Being rewritten', stuck: 'Needs you' };
+  const label = (s) => (s.status === 'ok' && s.okBy === 'auto' ? 'Approved by Reviewer' : LABEL[s.status] || s.status);
+  /** What Reviewer (on the server) says has to change before this script can go out. */
+  const blockers = (s) => ((s.status === 'fix' || s.status === 'stuck') && s.review && Array.isArray(s.review.blockers) ? s.review.blockers : []);
+
+  const okState = (v) => v && v.v === 1 && Array.isArray(v.items);
+  let st = CM.store.get(KEY, null);
+  if (!okState(st)) st = { v: 1, items: [] };
+  let root = null;
+  let msg = '';
+  let editing = '';
+  let busy = false;
+  const open = new Set(); // scripts you opened (or closed) on this visit
+
+  const items = () => st.items.filter((i) => i && i.id && i.title);
+  const posts = () => (CM.producer ? CM.producer.posts() : []);
+  const ideas = () => (CM.tiktok ? CM.tiktok.ideas() : []);
+  const low = (s) => String(s || '').toLowerCase();
+
+  /** The Producer post a script belongs to: the one it was linked to, or the same title on the same day. */
+  function postFor(s) {
+    const all = posts();
+    return all.find((p) => s.postId && p.id === s.postId) || (s.date ? all.find((p) => p.date === s.date && low(p.title) === low(s.title)) : null) || null;
+  }
+  /** Scripts for this week and later, oldest day first; undated ones after them; past ones apart. */
+  function lists() {
+    const from = D.add(D.today(), -1);
+    const all = items();
+    const asked = all.filter((s) => s.status === 'asked');
+    const done = all.filter((s) => s.status !== 'asked');
+    const byDay = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const upcoming = done.filter((s) => s.date && s.date >= from).sort(byDay);
+    const undated = done.filter((s) => !s.date);
+    const past = done.filter((s) => s.date && s.date < from).sort(byDay).reverse();
+    return { asked, upcoming, undated, past };
+  }
+  const current = () => {
+    const l = lists();
+    return [...l.upcoming, ...l.undated];
+  };
+
+  function fullText(s) {
+    return [
+      s.title,
+      s.onScreen ? `On screen: ${s.onScreen}` : '',
+      s.say ? `Say:\n${s.say}` : '',
+      s.shots && s.shots.length ? `Shots:\n${s.shots.map((x) => `- ${x}`).join('\n')}` : '',
+      s.caption ? `Caption: ${s.caption}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  /** Reviewer's check on what you'd say, show and write (it is not saved to Reviewer's history). */
+  function review(s) {
+    if (!CM.reviewer || s.status === 'asked') return null;
+    try {
+      return CM.reviewer.check([s.onScreen, s.say, s.caption].filter(Boolean).join('\n'), { sponsored: !!s.ad });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** Pick up scripts a run added while this page was open. */
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      st = v;
+      if (root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    pull();
+    if (CM.store.pull) CM.store.pull('loop');
+  });
+
+  /** Every change goes to the server, which sends back the whole list (and may add or remove a Producer post). */
+  async function send(body, done) {
+    if (!CM.server) {
+      msg = 'Scripts need the Jarvis server. Open Jarvis from its web address.';
+      return render();
+    }
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await fetch('/api/scripts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (j && okState(j.scripts)) {
+        st = j.scripts;
+        CM.store.keep(KEY, st);
+      }
+      msg = !r.ok ? 'Couldn’t save. Check your connection and try again.' : j.error || (done ? done(j) : '');
+      if (r.ok && CM.producer && CM.producer.pull) CM.producer.pull();
+    } catch (e) {
+      msg = 'Couldn’t reach Jarvis. Try again in a moment.';
+    }
+    busy = false;
+    render();
+  }
+
+  const W = (CM.writer = {
+    items,
+    /** ok: ready to film; fix: being rewritten; need: waiting for you (stuck, or sent back to draft); asked. */
+    counts() {
+      const n = { ok: 0, draft: 0, fix: 0, stuck: 0, asked: 0 };
+      for (const s of current()) n[s.status] = (n[s.status] || 0) + 1;
+      n.asked = lists().asked.length;
+      n.need = n.stuck + n.draft;
+      return n;
+    },
+    /** For a Producer post: "script ready", "script being rewritten" and so on, or '' if there is none. */
+    statusOf(p) {
+      const s = items().find((x) => x.status !== 'asked' && postFor(x) === p);
+      return s ? { ok: 'script ready', fix: 'script being rewritten', stuck: 'script needs you' }[s.status] || 'script draft' : '';
+    },
+    /** Editor uses the script's caption until you write your own there. */
+    captionFor(postId) {
+      const p = posts().find((x) => x.id === postId);
+      const s = p ? items().find((x) => x.status !== 'asked' && x.caption && postFor(x) === p) : null;
+      return s ? s.caption : '';
+    },
+    /** Ideas in the pipeline that have no script and haven't been asked for. */
+    unscripted() {
+      const all = items();
+      return ideas().filter((i) => !all.some((s) => s.ideaId === i.id || low(s.title) === low(i.title)));
+    },
+    status() {
+      const n = W.counts();
+      const parts = [];
+      if (n.ok) parts.push(`${n.ok} ready to film`);
+      if (n.fix) parts.push(`${n.fix} being rewritten`);
+      if (n.need) parts.push(`${n.need} need${n.need === 1 ? 's' : ''} you`);
+      if (n.asked) parts.push(`${n.asked} asked for`);
+      return parts.length ? parts.join(' · ') : 'No scripts yet';
+    },
+    /** Studio's "Waiting on you": scripts Reviewer couldn't get right in 3 rewrites. */
+    waiting() {
+      return items()
+        .filter((s) => s.status === 'stuck')
+        .map((s) => ({
+          key: 'wr:' + s.id,
+          title: `Script needs you: ${s.title}`,
+          sub: blockers(s)[0] || 'Reviewer couldn’t fix it in 3 rewrites.',
+          acts: [{ label: 'Use it anyway', primary: true, run: () => send({ op: 'ok', id: s.id }, () => 'Ready to film.') }],
+        }));
+    },
+    /** Watchdog: the content loop should write something at least every 7 hours between 7 AM and 11 PM. */
+    health() {
+      const L = CM.store.get('loop', null);
+      if (!CM.server || !L) return { ok: null, text: 'Content loop: waiting for the server' };
+      const ref = Date.parse(L.lastRun || L.since || '');
+      if (!isFinite(ref)) return { ok: null, text: 'Content loop: waiting for its first run' };
+      const ny = (o) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o });
+      const hour = Number(ny({ hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+      const when = ny({ weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(ref));
+      if (hour >= 7 && hour < 23 && Date.now() - ref >= 7 * 3600e3) return { ok: false, text: L.lastRun ? `Content loop hasn’t run since ${when}` : `Content loop hasn’t run since the server started (${when})` };
+      return { ok: true, text: L.lastRun ? `Content loop last ran ${when}` : 'Content loop: waiting for its first run' };
+    },
+  });
+
+  function scriptCard(s, isNext) {
+    const r = review(s);
+    const p = postFor(s);
+    const isOpen = open.has(s.id) ? true : open.has('-' + s.id) ? false : isNext;
+    const meta = [s.date ? D.label(s.date) : 'No day yet', s.length, s.ad ? '#ad' : '', label(s), p ? 'in Producer' : ''].filter(Boolean).join(' · ');
+    const must = [...new Set([...blockers(s), ...(r ? r.fix : [])])];
+    const flag =
+      s.status === 'stuck'
+        ? '<span class="wr-flag need">Needs you</span>'
+        : s.status === 'fix'
+          ? '<span class="wr-flag work">Being rewritten</span>'
+          : r
+            ? r.fix.length
+              ? `<span class="wr-flag fix">${r.fix.length} to fix</span>`
+              : '<span class="wr-flag ok">Reviewer: OK</span>'
+            : '';
+    const okLabel = s.status === 'ok' ? 'Back to draft' : s.status === 'fix' || s.status === 'stuck' ? 'Use it anyway' : 'Sounds like me';
+    const edit = editing === s.id;
+    const body = edit
+      ? `<label class="field">On screen<input data-f="onScreen" maxlength="200" value="${esc(s.onScreen || '')}"></label>
+         <label class="field">Say<textarea data-f="say" rows="9" maxlength="3000">${esc(s.say || '')}</textarea></label>
+         <label class="field">Caption<textarea data-f="caption" rows="2" maxlength="600">${esc(s.caption || '')}</textarea></label>
+         <div class="row wr-acts"><button class="btn primary" type="button" data-save="${esc(s.id)}">Save</button><button class="btn" type="button" data-cancel="1">Cancel</button></div>`
+      : `${s.onScreen ? `<div class="wr-sec"><h4>On screen</h4><p class="wr-screen">${esc(s.onScreen)}</p></div>` : ''}
+         <div class="wr-sec"><h4>Say</h4><p class="wr-say">${esc(s.say)}</p></div>
+         ${s.shots && s.shots.length ? `<div class="wr-sec"><h4>Shots</h4><ul>${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+         ${s.caption ? `<div class="wr-sec"><h4>Caption</h4><p>${esc(s.caption)}</p></div>` : ''}
+         ${s.notes && s.notes.length ? `<div class="wr-sec"><h4>Notes</h4><ul>${s.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+         ${must.length || (r && r.check.length) ? `<div class="wr-sec wr-rev"><h4>Reviewer${s.status === 'fix' ? ' · the next run rewrites this' : s.status === 'stuck' ? ` · ${s.tries || 3} rewrites didn’t fix it` : ''}</h4><ul>${must.map((x) => `<li class="fix">${esc(x)}</li>`).join('')}${(r ? r.check : []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+         <div class="row wr-acts">
+           <button class="btn${s.status === 'ok' ? '' : ' primary'}" type="button" data-ok="${esc(s.id)}">${okLabel}</button>
+           <button class="btn" type="button" data-copyall="${esc(s.id)}">Copy script</button>
+           ${s.caption ? `<button class="btn" type="button" data-copycap="${esc(s.id)}">Copy caption</button>` : ''}
+           <button class="btn" type="button" data-edit="${esc(s.id)}">Edit</button>
+           <button class="icon" type="button" data-del="${esc(s.id)}" aria-label="Delete script">×</button>
+         </div>`;
+    return `<li class="pr-post wr-row wr-${s.status}">
+      <details data-id="${esc(s.id)}"${isOpen || edit ? ' open' : ''}>
+        <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(meta)}</small></span>${flag}</summary>
+        ${body}
+      </details>
+    </li>`;
+  }
+  const askedCard = (s) => `<li class="pr-post wr-row wr-asked"><div class="wr-sum"><b>${esc(s.title)}</b><small>Asked ${esc(D.rel(s.asked || D.today()))}${s.ask ? ` · ${esc(s.ask)}` : ''} · written within half a day</small></div><button class="icon" type="button" data-del="${esc(s.id)}" aria-label="Cancel this request">×</button></li>`;
+
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const l = lists();
+    const n = W.counts();
+    const all = [...l.upcoming, ...l.undated];
+    const next = all.find((s) => s.status === 'stuck' || s.status === 'draft') || l.upcoming[0];
+    $('wrCounts').innerHTML = [
+      ['ok', 'ready to film'],
+      ['fix', 'being rewritten'],
+      ['need', 'need you'],
+      ['asked', 'asked for'],
+    ]
+      .map(([k, t]) => `<div class="ed-count wr-c-${k}"><b class="num">${n[k] || 0}</b><span>${t}</span></div>`)
+      .join('');
+    $('wrMsg').textContent = msg;
+    const cur = [...l.upcoming, ...l.undated];
+    $('wrList').innerHTML =
+      (cur.length ? cur.map((s) => scriptCard(s, next && s.id === next.id)).join('') : '<li class="empty">No scripts yet. The content loop keeps the next 14 days written, or ask for one on the right.</li>') + l.asked.map(askedCard).join('');
+    $('wrPast').hidden = !l.past.length;
+    $('wrPastList').innerHTML = l.past.map((s) => scriptCard(s, false)).join('');
+    $('wrPastN').textContent = `Earlier scripts (${l.past.length})`;
+    const un = W.unscripted().slice(0, 8);
+    $('wrIdeas').innerHTML = un.length
+      ? un.map((i) => `<li class="w-mail"><div><b>${esc(i.title)}</b>${i.hook ? `<small class="w-src">${esc(i.hook)}</small>` : ''}</div><button class="btn small" type="button" data-askidea="${esc(i.id)}">Get script</button></li>`).join('')
+      : '<li class="empty">Every idea in the pipeline has a script.</li>';
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b || !root.contains(b)) return;
+    const find = (id) => items().find((s) => s.id === id);
+    if (b.dataset.askidea) {
+      const i = CM.tiktok && CM.tiktok.idea(b.dataset.askidea);
+      if (!i) return;
+      return send({ op: 'ask', title: i.title, ideaId: i.id, ask: i.hook || '' }, () => `Asked for “${i.title.slice(0, 50)}”. It’ll be here within half a day.`);
+    }
+    if (b.dataset.copyall || b.dataset.copycap) {
+      const s = find(b.dataset.copyall || b.dataset.copycap);
+      if (!s) return;
+      CM.copy(b.dataset.copyall ? fullText(s) : s.caption).then((ok) => {
+        msg = ok ? (b.dataset.copyall ? 'Script copied.' : 'Caption copied.') : 'Couldn’t copy. Select the text and copy it by hand.';
+        render();
+      });
+      return;
+    }
+    if (b.dataset.ok) {
+      const s = find(b.dataset.ok);
+      if (!s) return;
+      if (s.status === 'ok') return send({ op: 'ok', id: s.id, on: false }, () => 'Back to draft. The runs leave it alone until you approve it again.');
+      // The server puts it on Producer's calendar with the script's shots, unless it's there already.
+      return send({ op: 'ok', id: s.id }, () => (s.date && s.date >= D.today() ? `Ready to film. It’s on Producer’s calendar for ${D.label(s.date)} with its shot list.` : 'Ready to film. Give it a day in Producer when you plan the week.'));
+    }
+    if (b.dataset.edit) {
+      editing = b.dataset.edit;
+      open.add(editing);
+      msg = '';
+      return render();
+    }
+    if (b.dataset.cancel) {
+      editing = '';
+      return render();
+    }
+    if (b.dataset.save) {
+      const box = b.closest('details');
+      const val = (f) => (box.querySelector(`[data-f="${f}"]`) || {}).value;
+      const id = b.dataset.save;
+      editing = '';
+      return send({ op: 'edit', id, onScreen: val('onScreen'), say: val('say'), caption: val('caption') }, () => 'Saved. The script runs won’t write over your version.');
+    }
+    if (b.dataset.del) {
+      const s = find(b.dataset.del);
+      if (!s) return;
+      if (s.status !== 'asked' && !window.confirm(`Delete the script for “${s.title.slice(0, 60)}”?`)) return;
+      return send({ op: 'del', id: s.id }, () => (s.status === 'asked' ? 'Request canceled.' : 'Script deleted.'));
+    }
+  }
+  // Remember which scripts you opened or closed, so a redraw keeps them that way.
+  function onToggle(e) {
+    const d = e.target;
+    if (!d.dataset || !d.dataset.id) return;
+    open.delete(d.dataset.id);
+    open.delete('-' + d.dataset.id);
+    open.add(d.open ? d.dataset.id : '-' + d.dataset.id);
+  }
+  function onSubmit(e) {
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const title = $('wrTitle').value.trim();
+    if (!title) {
+      msg = 'Say what the video is about first.';
+      return render();
+    }
+    send({ op: 'ask', title, ask: $('wrAsk').value.trim(), date: $('wrDate').value }, () => {
+      $('wrTitle').value = '';
+      $('wrAsk').value = '';
+      return `Asked for “${title.slice(0, 50)}”. It’ll be here within half a day.`;
+    });
+  }
+
+  CM.panels.writer = {
+    eyebrow: 'Writer · full scripts',
+    sub: 'A full script in your voice for every post: what to say, the first-frame text, the shots and the caption. Reviewer approves the clean ones; change anything that doesn’t sound like you, then film it.',
+    status: () => W.status(),
+    waiting: () => W.waiting(),
+    health: () => W.health(),
+    summary: () => {
+      const l = lists();
+      const nx = [...l.upcoming, ...l.undated][0];
+      return `Writer: ${W.status()}.${nx ? ` Next up: ${nx.title}${nx.date ? `, ${D.rel(nx.date)}` : ''}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      msg = '';
+      editing = '';
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s8"><header class="card-h"><h3>Scripts</h3><span class="fine">this week and on</span></header>
+          <div class="ed-counts wr-counts" id="wrCounts"></div>
+          <p class="fine" id="wrMsg" aria-live="polite"></p>
+          <ul class="pr-list" id="wrList"></ul>
+          <details class="wr-past" id="wrPast" hidden><summary id="wrPastN"></summary><ul class="pr-list" id="wrPastList"></ul></details>
+        </article>
+        <div class="s4 wr-side">
+          <article class="card"><header class="card-h"><h3>Ask for a script</h3></header>
+            <form id="wrAskForm" class="wr-form">
+              <label class="field">What’s the video?<input id="wrTitle" maxlength="140" placeholder="Bench lockout: the one cue that fixed mine" autocomplete="off"></label>
+              <label class="field">Anything to know? (optional)<textarea id="wrAsk" rows="2" maxlength="300" placeholder="30 seconds, funny, film it at work"></textarea></label>
+              <label class="field">Day (optional)<input id="wrDate" type="date"></label>
+              <button class="btn primary" type="submit">Ask</button>
+            </form>
+            <p class="fine">The next content run writes it in your voice, usually within 3 hours.</p>
+          </article>
+          <article class="card"><header class="card-h"><h3>Ideas without a script</h3></header>
+            <ul class="pr-list" id="wrIdeas"></ul>
+          </article>
+          <article class="card"><header class="card-h"><h3>How it works</h3></header>
+            <ol class="ed-steps">
+              <li>Six times a day Claude keeps the <b>next 14 days</b> of scripts written, from Scout’s research and your voice guide.</li>
+              <li>Reviewer checks each one for wrong numbers, brand mentions without #ad and lines you’d never say. A clean one is <b>approved on its own</b> and goes on Producer’s calendar with its shot list.</li>
+              <li>One with a problem goes back to be rewritten. After 3 tries it waits for you here and in Studio.</li>
+              <li>Edit anything that doesn’t sound like you: runs never write over your version. <b>Back to draft</b> stops Reviewer approving it again until you do.</li>
+            </ol>
+          </article>
+        </div>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('submit', onSubmit);
+      el.addEventListener('toggle', onToggle, true);
+      pull();
+      render();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('submit', onSubmit);
+        root.removeEventListener('toggle', onToggle, true);
+      }
+      root = null;
+    },
+  };
+})();
+</script>
+<script>
+/*
+ * Scout: ranked video ideas from research, each with a hook, why it should work and where it came from,
+ * plus research notes. The content loop (six runs a day, POST /api/scout) adds ideas, re-ranks the list,
+ * retires stale ones to the archive (the runs read it so they never repeat an idea) and writes scripts
+ * from the top ideas on its own; those show as "Scripted". One tap also sends an idea to the TikTok
+ * pipeline board.
+ *
+ * The server owns the 'scout' key. This page changes it with POST /api/scout ops ({ op: 'sent', id,
+ * sent }, { op: 'del', id }, or { ideas: [...] } to add), never as a whole-key save, so a page left open
+ * can't wipe research a run added.
  */
 (function () {
   'use strict';
@@ -3915,16 +4915,51 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const D = CM.day;
   const KEY = 'scout';
 
+  const okState = (v) => v && v.v === 1 && Array.isArray(v.ideas);
   let st = CM.store.get(KEY, null);
-  if (!st || st.v !== 1) st = { v: 1, updated: '', ideas: [], notes: [] };
-  const save = () => CM.store.set(KEY, st);
+  if (!okState(st)) st = { v: 1, updated: '', ideas: [], notes: [] };
+  st.notes = Array.isArray(st.notes) ? st.notes : [];
   let root = null;
   let msg = '';
-  const changed = () => {
-    save();
-    if (root) render();
+  const take = (v) => {
+    st = v;
+    st.notes = Array.isArray(st.notes) ? st.notes : [];
+    CM.store.keep(KEY, st);
   };
+  /** Show a change now and send it; the server's copy replaces ours once nothing else is on its way. */
+  function change(body, done) {
+    CM.store.keep(KEY, st);
+    if (root) render();
+    if (!CM.server) return Promise.resolve();
+    return CM.store.send(KEY, '/api/scout', body).then((j) => {
+      if (j.last && okState(j.scout)) take(j.scout);
+      if (j.error) msg = j.error;
+      else if (done) msg = done(j);
+      if (root) render();
+    });
+  }
 
+  /** Pick up ideas a scheduled run added while this page was open. */
+  function pull() {
+    if (!CM.store.pull) return;
+    CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      take(v);
+      if (root) render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  /** Research notes can carry a link (the Sunday run links its scripts doc). */
+  const linked = (text) =>
+    esc(text).replace(/https:\/\/[^\s<>"']+/g, (u) => {
+      const tail = (u.match(/[.,;:)]+$/) || [''])[0];
+      const url = tail ? u.slice(0, -tail.length) : u;
+      const label = /^https:\/\/docs\.google\.com\//.test(url) ? 'Open the doc' : 'Open link';
+      return `<a href="${url}" target="_blank" rel="noopener">${label}</a>${tail}`;
+    });
   const tk = () => CM.tiktok || null;
   const byRank = (a, b) => (a.rank || 99) - (b.rank || 99) || (a.added < b.added ? 1 : -1);
   /** An idea counts as sent while it is still in Writer's pipeline (or posted from it). */
@@ -3934,7 +4969,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     ideas: () => st.ideas.slice().sort(byRank),
     notes: () => st.notes.slice().sort((a, b) => (a.date < b.date ? 1 : -1)),
     updated: () => st.updated,
-    unsent: () => S.ideas().filter((i) => !inWriter(i)),
+    /** Ideas that are neither in Writer's pipeline nor already scripted by the content loop. */
+    unsent: () => S.ideas().filter((i) => !inWriter(i) && !i.scripted),
     inWriter,
     /** Send one idea to Writer. Returns the Writer idea, or null. */
     send(id) {
@@ -3945,7 +4981,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const w = t.addIdea(i.title, i.hook);
       if (!w) return null;
       i.sent = w.id;
-      changed();
+      change({ op: 'sent', id: i.id, sent: w.id });
       return w;
     },
     sendAll() {
@@ -3953,30 +4989,40 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       for (const i of S.unsent()) if (S.send(i.id)) n++;
       return n;
     },
-    add(title, hook, why) {
+    /** Add your own idea. The server ranks it first and skips it if it's already on the list or archived. */
+    add(title, hook) {
       title = String(title || '').trim().slice(0, 140);
-      if (!title) return null;
-      const rank = st.ideas.reduce((m, x) => Math.max(m, x.rank || 0), 0) + 1;
-      const i = { id: CM.uid(), title, hook: String(hook || '').trim().slice(0, 200), why: String(why || '').trim().slice(0, 300), rank, added: D.today(), sent: '' };
-      st.ideas.push(i);
-      changed();
-      return i;
+      if (!title) return false;
+      if (!CM.server) {
+        const rank = st.ideas.reduce((m, x) => Math.max(m, x.rank || 0), 0) + 1;
+        st.ideas.push({ id: CM.uid(), title, hook: String(hook || '').trim().slice(0, 200), why: '', rank, added: D.today(), sent: '' });
+        change({});
+        return true;
+      }
+      change({ ideas: [{ title, hook: String(hook || '').trim().slice(0, 200) }] }, (j) => (j.added ? 'Added to the top of the list.' : 'That idea is already on the list or in the archive.'));
+      return true;
     },
+    remove(id) {
+      st.ideas = st.ideas.filter((i) => i.id !== id);
+      return change({ op: 'del', id }, () => 'Removed. It’s archived so the runs won’t suggest it again.');
+    },
+    archived: () => (Array.isArray(st.archive) ? st.archive.length : 0),
     status() {
       const n = st.ideas.length;
       if (!n) return 'No ideas yet';
-      const left = S.unsent().length;
-      return left ? `${left} idea${left > 1 ? 's' : ''} to send to Writer` : `${n} ideas, all in Writer`;
+      const scripted = st.ideas.filter((i) => i.scripted).length;
+      return `${n} ranked idea${n > 1 ? 's' : ''}${scripted ? ` · ${scripted} scripted` : ''}`;
     },
   });
 
   function ideaRow(i) {
     const sent = inWriter(i);
-    return `<li class="w-mail${sent ? ' sx-sent' : ''}">
+    const src = /^https:\/\//.test(String(i.source || '')) ? `<a class="sx-src" href="${esc(i.source)}" target="_blank" rel="noopener">Source</a>` : '';
+    return `<li class="w-mail${sent || i.scripted ? ' sx-sent' : ''}">
       <div><b><span class="sx-rank num">${esc(String(i.rank || '·'))}</span>${esc(i.title)}</b>
         ${i.hook ? `<small>Hook: “${esc(i.hook)}”</small>` : ''}
-        ${i.why ? `<small class="w-src">${esc(i.why)}</small>` : ''}</div>
-      <div class="row" style="margin:0;gap:6px">${sent ? `<span class="fine" style="margin:0">In Writer · ${esc(tk().stage(tk().idea(i.sent)))}</span>` : `<button class="btn small primary" type="button" data-send="${i.id}">Send to Writer</button>`}
+        ${i.why || src ? `<small class="w-src">${esc(i.why || '')}${i.why && src ? ' · ' : ''}${src}</small>` : ''}</div>
+      <div class="row" style="margin:0;gap:6px">${i.scripted ? '<span class="wr-flag ok">Scripted</span>' : ''}${sent ? `<span class="fine" style="margin:0">In Writer · ${esc(tk().stage(tk().idea(i.sent)))}</span>` : i.scripted ? '' : `<button class="btn small primary" type="button" data-send="${i.id}">Send to Writer</button>`}
         <button class="icon" type="button" data-del="${i.id}" aria-label="Remove">×</button></div>
     </li>`;
   }
@@ -3985,11 +5031,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
     const ideas = S.ideas();
-    $('sxList').innerHTML = ideas.length ? ideas.map(ideaRow).join('') : '<li class="empty">No research yet. Ask Claude to run Scout, or add an idea below.</li>';
-    $('sxWhen').textContent = st.updated ? `Research from ${D.label(st.updated)}` : '';
+    $('sxList').innerHTML = ideas.length ? ideas.map(ideaRow).join('') : '<li class="empty">No research yet. The content loop adds ideas on its next run, or add one below.</li>';
+    const arch = S.archived();
+    $('sxWhen').textContent = [st.updated ? `Research from ${D.label(st.updated)}` : '', arch ? `${arch} archived` : ''].filter(Boolean).join(' · ');
     $('sxAll').hidden = !S.unsent().length;
     const notes = S.notes();
-    $('sxNotes').innerHTML = notes.length ? notes.map((n) => `<li class="w-mail"><div><b>${esc(n.text)}</b>${n.date ? `<small class="w-src">${esc(D.label(n.date))}</small>` : ''}</div></li>`).join('') : '<li class="empty">Nothing yet.</li>';
+    $('sxNotes').innerHTML = notes.length ? notes.map((n) => `<li class="w-mail"><div><b>${linked(n.text)}</b>${n.date ? `<small class="w-src">${esc(D.label(n.date))}</small>` : ''}</div></li>`).join('') : '<li class="empty">Nothing yet.</li>';
     $('sxMsg').textContent = msg;
   }
 
@@ -4001,10 +5048,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       msg = w ? 'Sent to Writer. Plan it in Producer.' : 'Writer isn’t loaded, so nothing was sent.';
       return render();
     }
-    if (b.dataset.del) {
-      st.ideas = st.ideas.filter((i) => i.id !== b.dataset.del);
-      return changed();
-    }
+    if (b.dataset.del) return S.remove(b.dataset.del);
     if (b.id === 'sxAll') {
       const n = S.sendAll();
       msg = n ? `Sent ${n} idea${n > 1 ? 's' : ''} to Writer. Next: “Plan this week” in Producer.` : 'Nothing new to send.';
@@ -4014,8 +5058,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function onSubmit(e) {
     e.preventDefault();
     const $ = (id) => root.querySelector('#' + id);
-    const i = S.add($('sxTitle').value, $('sxHook').value, '');
-    msg = i ? 'Added to the list.' : 'Type the idea first.';
+    const i = S.add($('sxTitle').value, $('sxHook').value);
+    msg = i ? (CM.server ? 'Adding…' : 'Added to the list.') : 'Type the idea first.';
     if (i) {
       $('sxTitle').value = '';
       $('sxHook').value = '';
@@ -4025,7 +5069,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels.scout = {
     eyebrow: 'Scout · research and trends',
-    sub: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer.',
+    sub: 'Ranked video ideas from research, with the hook, why each should work and where it came from. The top ones get scripted on their own.',
     status: () => S.status(),
     summary: () => {
       const top = S.unsent().slice(0, 3).map((i) => i.title);
@@ -4041,7 +5085,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <div class="row"><button class="btn primary" type="button" id="sxAll">Send all to Writer</button><span class="fine" id="sxMsg" aria-live="polite" style="margin:0"></span></div>
         </article>
         <article class="card s4"><header class="card-h"><h3>Research notes</h3></header><ul class="pr-list" id="sxNotes"></ul>
-          <p class="fine mt">New research comes in when you ask Claude to run Scout. It lands here first; nothing goes to Writer until you tap.</p></article>
+          <p class="fine mt">The content loop researches six times a day: it adds ideas, re-ranks the list, archives stale ones and writes scripts from the top ideas on its own.</p></article>
         <article class="card s12"><header class="card-h"><h3>Add an idea</h3></header>
           <form class="row" id="sxAdd">
             <label class="field" style="flex-basis:260px">Idea<input id="sxTitle" maxlength="140" placeholder="What a meet actually looks like" autocomplete="off"></label>
@@ -4053,6 +5097,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('click', onClick);
       el.addEventListener('submit', onSubmit);
       render();
+      pull();
     },
     unmount() {
       if (root) {
@@ -4217,6 +5262,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * Librarian: shared memory. Your voice guide (how you talk, who it's for, what you'd never post),
  * what worked, and decisions you've made, kept in one place so every desk starts from the same page.
  * Saved in the store under 'library' (shared by every device through the server).
+ * The content loop reads the voice guide (the goal steers how Scout ranks ideas) and, every night,
+ * writes what it learned from your posts and edits to the server-owned 'lessons' key. Lessons apply at
+ * once; Undo here drops one for good (POST /api/lessons { op: 'drop', id }).
  */
 (function () {
   'use strict';
@@ -4225,6 +5273,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const D = CM.day;
   const KEY = 'library';
   const VOICE = [
+    ['goal', 'Your goal for the next 6 months', 'Grow followers first, then Playbook buyers and sponsors'],
     ['tone', 'How you sound', 'Coach. Blunt. Short sentences.'],
     ['audience', 'Who it’s for', 'Gym beginners, powerlifters…'],
     ['phrases', 'Things you say a lot', 'Lines and words people know you for'],
@@ -4239,12 +5288,39 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const save = () => CM.store.set(KEY, st);
   let root = null;
   let msg = '';
+  let lmsg = '';
   const changed = () => {
     save();
     if (root) render();
   };
 
   const filled = () => VOICE.filter(([k]) => String(st.voice[k] || '').trim()).length;
+
+  /** What the nightly content run learned (server-owned). */
+  const lessons = () => {
+    const v = CM.store.get('lessons', null);
+    return v && Array.isArray(v.items) ? v.items : [];
+  };
+  function pullLessons() {
+    if (CM.store.pull) CM.store.pull('lessons').then((v) => v && root && render());
+  }
+  pullLessons();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullLessons();
+  });
+  function dropLesson(id) {
+    const v = CM.store.get('lessons', null);
+    if (!v) return;
+    CM.store.keep('lessons', { ...v, items: v.items.filter((x) => x.id !== id) });
+    lmsg = 'Dropped. The content loop won’t use it again.';
+    render();
+    if (!CM.server) return;
+    CM.store.send('lessons', '/api/lessons', { op: 'drop', id }).then((j) => {
+      if (j.last && j.lessons) CM.store.keep('lessons', j.lessons);
+      if (j.error) lmsg = j.error;
+      if (root) render();
+    });
+  }
 
   const L = (CM.librarian = {
     voice: () => Object.assign({}, st.voice),
@@ -4264,6 +5340,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       // Trailing full stops are dropped so "Coach. Blunt." doesn't read "Coach. Blunt.." once joined.
       const t = (x) => String(x).trim().replace(/[.\s]+$/, '');
       const bits = [];
+      if (v.goal) bits.push(`Goal: ${t(v.goal)}`);
       if (v.tone) bits.push(`Voice: ${t(v.tone)}`);
       if (v.audience) bits.push(`For: ${t(v.audience)}`);
       if (v.never) bits.push(`Never: ${t(v.never)}`);
@@ -4293,7 +5370,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const miss = L.missing();
     $('lbMiss').textContent = miss.length ? `Still to fill in: ${miss.join(', ')}.` : 'All filled in.';
     for (const k of Object.keys(KINDS)) $('lbN_' + k).innerHTML = noteList(k);
+    const ls = lessons().slice().reverse();
+    $('lbLearned').innerHTML = ls.length
+      ? ls.map((x) => `<li class="w-mail"><div><b>${esc(x.text)}</b><small class="w-src">${esc([x.evidence, x.date ? D.label(x.date) : ''].filter(Boolean).join(' · '))}</small></div><button class="btn small" type="button" data-undolesson="${esc(x.id)}">Undo</button></li>`).join('')
+      : '<li class="empty">Nothing yet. Every night the content loop looks at what you posted and what you changed in its scripts, and writes down what to do differently.</li>';
     $('lbMsg').textContent = msg;
+    $('lbLearnMsg').textContent = lmsg;
   }
 
   function onInput(e) {
@@ -4306,6 +5388,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
   function onClick(e) {
     const b = e.target.closest('button');
+    if (b && b.dataset.undolesson) return dropLesson(b.dataset.undolesson);
     if (b && b.dataset.del) {
       st.notes = st.notes.filter((n) => n.id !== b.dataset.del);
       changed();
@@ -4332,15 +5415,19 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     mount(el) {
       root = el;
       msg = '';
+      lmsg = '';
+      pullLessons();
       el.innerHTML = `
       <div class="grid">
         <article class="card s7"><header class="card-h"><h3>Voice guide</h3><span class="fine">saves as you type</span></header>
           <div class="lb-voice">${VOICE.map(([k, label, ph]) => `<label class="field">${esc(label)}<textarea id="lb_${k}" data-voice="${k}" rows="2" maxlength="600" placeholder="${esc(ph)}"></textarea></label>`).join('')}</div>
           <p class="fine mt" id="lbMiss"></p>
         </article>
-        <article class="card s5"><header class="card-h"><h3>What worked</h3></header><ul class="pr-list" id="lbN_worked"></ul></article>
-        <article class="card s6"><header class="card-h"><h3>Decisions</h3></header><ul class="pr-list" id="lbN_decision"></ul></article>
-        <article class="card s6"><header class="card-h"><h3>Notes</h3></header><ul class="pr-list" id="lbN_note"></ul></article>
+        <article class="card s5"><header class="card-h"><h3>What it learned</h3><span class="fine">used right away</span></header>
+          <ul class="pr-list" id="lbLearned"></ul><p class="fine" id="lbLearnMsg" aria-live="polite"></p></article>
+        <article class="card s4"><header class="card-h"><h3>What worked</h3></header><ul class="pr-list" id="lbN_worked"></ul></article>
+        <article class="card s4"><header class="card-h"><h3>Decisions</h3></header><ul class="pr-list" id="lbN_decision"></ul></article>
+        <article class="card s4"><header class="card-h"><h3>Notes</h3></header><ul class="pr-list" id="lbN_note"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Remember something</h3></header>
           <form class="row" id="lbAdd">
             <label class="field">Kind<select id="lbKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -4371,6 +5458,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * Sales & Support: the store, orders and customer questions.
  * It never sells, refunds or emails anyone. You log each sale and each question, and copy the
  * drafted answer into your own email. Money reads the sales from here.
+ * Sales and customer emails the daily email check found wait at the top until you tap Log or Add.
  * Saved in the store under 'sales'.
  */
 (function () {
@@ -4392,6 +5480,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   };
 
   const products = () => (CM.maker ? CM.maker.products() : []);
+  /** Store and customer emails the daily check found (see CM.inbox in wallet.js). */
+  const mail = () => (CM.inbox ? CM.inbox.items('sales') : []);
+  let unwatch = null;
   const KINDS = { download: 'Can’t find the download', refund: 'Wants a refund', howto: 'How do I use it', other: 'Something else' };
 
   /** A first guess at what a customer is asking; you can change it. */
@@ -4439,10 +5530,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       changed();
       return o;
     },
-    addQuestion(who, text, kind, product) {
+    addQuestion(who, text, kind, product, date) {
       text = String(text || '').trim().slice(0, 600);
       if (!text) return null;
-      const q = { id: CM.uid(), date: D.today(), who: String(who || '').trim().slice(0, 60), text, kind: KINDS[kind] ? kind : guess(text), product: String(product || '').slice(0, 80), status: 'open', doneOn: '' };
+      const q = { id: CM.uid(), date: D.valid(date) ? date : D.today(), who: String(who || '').trim().slice(0, 60), text, kind: KINDS[kind] ? kind : guess(text), product: String(product || '').slice(0, 80), status: 'open', doneOn: '' };
       st.questions.push(q);
       changed();
       return q;
@@ -4459,12 +5550,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     tick(kind, id) {
       if (kind === 'answered') S.answer(id);
     },
+    mail,
     status() {
       const open = S.open().length;
-      const ask = open ? `${open} question${open > 1 ? 's' : ''} to answer · ` : '';
+      const n = mail().length;
+      const ask = (n ? `${n} from email to review · ` : '') + (open ? `${open} question${open > 1 ? 's' : ''} to answer · ` : '');
       const m = D.today().slice(0, 7) + '-01';
-      const n = S.count(m);
-      if (st.orders.length) return `${ask}${n} sale${n === 1 ? '' : 's'} this month · ${f.usd0(S.gross(m))}`;
+      const c = S.count(m);
+      if (st.orders.length) return `${ask}${c} sale${c === 1 ? '' : 's'} this month · ${f.usd0(S.gross(m))}`;
       if (S.live().length) return `${ask}Live, no sales yet`;
       return `${ask}Not selling yet`;
     },
@@ -4472,9 +5565,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
 
+  const mailDate = (it) => (D.valid(it.date) ? it.date : it.email && D.valid(it.email.date) ? it.email.date : D.today());
+  function mailRow(it) {
+    const sale = it.kind === 'sale';
+    const facts = sale
+      ? [f.usd(it.amount), it.fee ? `${f.usd(it.fee)} fees` : '', D.label(mailDate(it))]
+      : [KINDS[it.topic] || KINDS.other, D.label(mailDate(it))];
+    const src = CM.inbox.source(it);
+    return `<li class="w-mail w-card"><div class="w-head"><b>${esc(sale ? `${it.name || 'Sale'}` : `${it.name || 'A customer'}: “${it.note || it.title}”`)}</b><span class="tag">${sale ? 'Sale' : 'Question'}</span></div>
+      <small>${esc(facts.filter(Boolean).join(' · '))}</small>${sale && it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}
+      <div class="row" style="margin:8px 0 0;gap:6px"><button class="btn small primary" type="button" data-mail-add="${it.id}">${sale ? 'Log the sale' : 'Add the question'}</button><button class="btn small" type="button" data-mail-skip="${it.id}">Dismiss</button></div></li>`;
+  }
+
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
+    const inbox = mail();
+    $('slMailCard').hidden = !inbox.length;
+    $('slMail').innerHTML = inbox.map(mailRow).join('');
     const m = D.today().slice(0, 7) + '-01';
     const y = D.today().slice(0, 4) + '-01-01';
     const sellable = S.sellable();
@@ -4519,6 +5627,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mailAdd || b.dataset.mailSkip) {
+      const id = b.dataset.mailAdd || b.dataset.mailSkip;
+      const it = mail().find((x) => x.id === id);
+      if (!it) return;
+      if (b.dataset.mailAdd) {
+        const done = it.kind === 'sale' ? S.addOrder(it.name || 'Sale', it.amount, it.fee || 0, mailDate(it)) : S.addQuestion(it.name, it.note || it.title, it.topic, '', mailDate(it));
+        if (!done) return;
+        msg = it.kind === 'sale' ? `Logged ${f.usd(it.amount)} for ${it.name || 'a sale'}.` : 'Added. The drafted answer is below.';
+      }
+      return CM.inbox.resolve(id, b.dataset.mailAdd ? 'done' : 'dismissed');
+    }
     if (b.dataset.quick) {
       const p = products().find((x) => x.id === b.dataset.quick);
       if (p && S.addOrder(p.name, p.price, 0, D.today())) msg = `Logged a ${f.usd0(p.price)} sale of ${p.name}.`;
@@ -4580,13 +5699,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     status: () => S.status(),
     summary: () => {
       const open = S.open();
-      return `Sales: ${S.status()}.${open.length ? ` Waiting: ${open.slice(0, 3).map((q) => `${q.who || 'a customer'} (${KINDS[q.kind].toLowerCase()})`).join('; ')}.` : ''}`;
+      const m = mail();
+      return `Sales: ${S.status()}.${m.length ? ` From email, waiting for review: ${m.slice(0, 3).map((i) => i.title).join('; ')}.` : ''}${open.length ? ` Waiting: ${open.slice(0, 3).map((q) => `${q.who || 'a customer'} (${KINDS[q.kind].toLowerCase()})`).join('; ')}.` : ''}`;
     },
     mount(el) {
       root = el;
       msg = '';
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="slMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine">Nothing is logged until you tap</span></header>
+          <ul class="pr-list" id="slMail"></ul>
+        </article>
         <article class="card s8"><header class="card-h"><h3>Sales</h3></header>
           <dl class="kv" id="slSum"></dl>
           <div class="row mt" id="slQuick"></div>
@@ -4618,12 +5741,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('click', onClick);
       el.addEventListener('submit', onSubmit);
       render();
+      if (CM.inbox) {
+        unwatch = CM.inbox.watch(render);
+        CM.inbox.refresh();
+      }
     },
     unmount() {
       if (root) {
         root.removeEventListener('click', onClick);
         root.removeEventListener('submit', onSubmit);
       }
+      if (unwatch) unwatch();
+      unwatch = null;
       root = null;
     },
   };
@@ -4826,6 +5955,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * Deals: sponsorships. A media kit built from your real TikTok numbers, your rate, and every brand
  * from first idea to paid. Pitch emails are drafted for you to copy; nothing is sent.
  * Pay marked paid goes to Money. Sponsored posts with a due date show up in Planner.
+ * Brand emails the daily email check found wait at the top until you tap Add.
  * Saved in the store under 'deals'.
  */
 (function () {
@@ -4846,6 +5976,27 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (root) render();
   };
 
+  /** Visits and taps on your public link page. The links/ service sends them to the server (POST /api/taps). */
+  let taps = CM.store.get('taps', null);
+  const tapSum = (n) => {
+    const out = { view: 0, raw: 0, playbook: 0, tiktok: 0 };
+    const from = D.add(D.today(), -(n - 1));
+    for (const [k, row] of Object.entries((taps && taps.days) || {})) if (k >= from && row) for (const x in out) out[x] += Number(row[x]) || 0;
+    return out;
+  };
+  CM.taps = { sum: tapSum };
+  function pullTaps() {
+    if (!CM.store.pull) return;
+    CM.store.pull('taps').then((v) => {
+      if (!v || v.v !== 1) return;
+      taps = v;
+      if (root) render();
+    });
+  }
+
+  /** Brand emails the daily check found (see CM.inbox in wallet.js). */
+  const mail = () => (CM.inbox ? CM.inbox.items('deals') : []);
+  let unwatch = null;
   const STAGES = { lead: 'Idea', pitched: 'Pitched', talking: 'Talking', signed: 'Signed', posted: 'Posted', paid: 'Paid', no: 'Said no' };
   const ACTIVE = ['signed', 'posted'];
   const OPEN = ['lead', 'pitched', 'talking'];
@@ -4921,7 +6072,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const d = st.deals.find((x) => x.id === id);
       if (kind === 'posted' && d) X.setStage(id, d.stage === 'posted' ? 'signed' : 'posted');
     },
+    mail,
     status() {
+      const n = mail().length;
+      const fromMail = n ? `${n} brand email${n > 1 ? 's' : ''} to review` : '';
+      const s = X.dealStatus();
+      return fromMail ? (st.deals.length ? `${fromMail} · ${s}` : fromMail) : s;
+    },
+    dealStatus() {
       const a = X.active();
       const p = X.pipeline();
       if (!st.deals.length) return 'No deals yet';
@@ -4942,10 +6100,26 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <label class="field" style="flex:0 1 150px">Post due<input data-f="due" data-id="${d.id}" type="date" value="${esc(d.due || '')}"></label></div></li>`;
   }
 
+  const known = (name) => st.deals.find((d) => d.brand.toLowerCase() === String(name || '').toLowerCase());
+  function mailRow(it) {
+    const have = known(it.name);
+    const src = CM.inbox.source(it);
+    const facts = [it.note, it.amount ? `offering ${f.usd0(it.amount)}` : '', have ? `already in your list (${STAGES[have.stage].toLowerCase()})` : ''].filter(Boolean).join(' · ');
+    return `<li class="w-mail w-card"><div class="w-head"><b>${esc(it.name)}</b><span class="tag">Brand email</span></div>
+      ${facts ? `<small>${esc(facts)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}
+      <div class="row" style="margin:8px 0 0;gap:6px"><button class="btn small primary" type="button" data-mail-add="${it.id}">${have ? `Add to ${esc(have.brand)}` : 'Add to Deals'}</button><button class="btn small" type="button" data-mail-skip="${it.id}">Dismiss</button></div></li>`;
+  }
+
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
+    const inbox = mail();
+    $('dlMailCard').hidden = !inbox.length;
+    $('dlMail').innerHTML = inbox.map(mailRow).join('');
     $('dlKit').textContent = kit();
+    const w = tapSum(7);
+    const m = tapSum(30);
+    $('dlTaps').innerHTML = [['view', 'visits'], ['raw', 'RAW code taps'], ['playbook', 'Playbook taps']].map(([k, t]) => `<div class="ed-count"><b class="num">${m[k]}</b><span>${t} · ${w[k]} this week</span></div>`).join('');
     $('dlRate').value = st.rate != null ? st.rate : '';
     const list = X.deals();
     $('dlList').innerHTML = list.length ? list.map(dealRow).join('') : '<li class="empty">No brands yet. Add the ones you already use first; they’re the easiest yes.</li>';
@@ -4955,6 +6129,26 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mailAdd || b.dataset.mailSkip) {
+      const id = b.dataset.mailAdd || b.dataset.mailSkip;
+      const it = mail().find((x) => x.id === id);
+      if (!it) return;
+      if (b.dataset.mailAdd) {
+        const have = known(it.name);
+        const what = String(it.note || it.title || '').slice(0, 160);
+        if (have) {
+          if (have.pay == null && it.amount) have.pay = it.amount;
+          have.note = [have.note, what].filter(Boolean).join(' / ').slice(0, 300);
+          save();
+          msg = `Added the email to ${have.brand}.`;
+        } else {
+          const d = X.add(it.name, what, it.amount, 'talking');
+          if (!d) return;
+          msg = `Added ${d.brand} as Talking. Reply from your own email.`;
+        }
+      }
+      return CM.inbox.resolve(id, b.dataset.mailAdd ? 'done' : 'dismissed');
+    }
     if (b.dataset.del) {
       st.deals = st.deals.filter((d) => d.id !== b.dataset.del);
       return changed();
@@ -5004,13 +6198,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     status: () => X.status(),
     summary: () => {
       const a = X.active().map((d) => `${d.brand} (${STAGES[d.stage].toLowerCase()}${d.due ? `, post due ${D.rel(d.due)}` : ''})`);
-      return `Deals: ${X.status()}.${a.length ? ` Active: ${a.join('; ')}.` : ''}`;
+      const m = mail();
+      return `Deals: ${X.status()}.${m.length ? ` Brand emails waiting for review: ${m.slice(0, 3).map((i) => i.name).join('; ')}.` : ''}${a.length ? ` Active: ${a.join('; ')}.` : ''}`;
     },
     mount(el) {
       root = el;
       msg = '';
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="dlMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine">Nothing is added until you tap</span></header>
+          <ul class="pr-list" id="dlMail"></ul>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Your link page</h3><span class="fine">last 30 days</span></header>
+          <div class="ed-counts dl-taps" id="dlTaps"></div>
+          <p class="fine">People who opened the link in your TikTok bio, and how many tapped your RAW code or the Playbook. Good numbers to show a brand.</p></article>
         <article class="card s5"><header class="card-h"><h3>Media kit</h3><button class="btn small" type="button" id="dlCopyKit">Copy</button></header>
           <p class="dr-draft" id="dlKit"></p>
           <form class="row mt" id="dlRateForm"><label class="field" style="flex-basis:140px">Your rate per video<input id="dlRate" inputmode="decimal" placeholder="$" autocomplete="off"></label><button class="btn small" type="submit" style="align-self:flex-end">Save</button></form>
@@ -5028,6 +6229,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
       render();
+      pullTaps();
+      if (CM.inbox) {
+        unwatch = CM.inbox.watch(render);
+        CM.inbox.refresh();
+      }
     },
     unmount() {
       if (root) {
@@ -5035,6 +6241,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         root.removeEventListener('change', onChange);
         root.removeEventListener('submit', onSubmit);
       }
+      if (unwatch) unwatch();
+      unwatch = null;
       root = null;
     },
   };
@@ -5431,6 +6639,103 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
+ * Reviewer's rules, shared by the Reviewer page and the server (server/content.mjs loads this file
+ * in a sandbox), so a script is checked the same way whether you paste it or a scheduled run sends it.
+ * Plain rules, no Claude. Every input comes in `ctx`; nothing here reads the page or the store.
+ *
+ *   CM.reviewRules(text, { nums: { squat, bench, deadlift, bw }, brands: [..], never: '..',
+ *                          followers, topViews, sponsored })
+ *   -> { fix: [..], check: [..], blanks: [..], blockers: [..], words, seconds, sponsored }
+ *
+ * `fix` is what the page shows as "to fix" (blanks included). `blockers` is `fix` without the blanks:
+ * scripts leave [brackets] on purpose for things only you know, so blanks never stop a script.
+ */
+(function (CM) {
+  'use strict';
+  const trim0 = (s) => s.replace(/\.0$/, '');
+  const compact = (n) => (n == null ? '—' : n >= 1e6 ? trim0((n / 1e6).toFixed(1)) + 'M' : n >= 1e4 ? trim0((n / 1e3).toFixed(1)) + 'K' : Number(n).toLocaleString('en-US'));
+  // '2.3M', '40k', '1,200', '2 million' as a number.
+  const amount = (n, unit) => {
+    const v = parseFloat(String(n).replace(/,/g, ''));
+    const u = String(unit || '').toLowerCase();
+    return v * (u === 'k' || u === 'thousand' ? 1e3 : u === 'm' || u === 'million' ? 1e6 : 1);
+  };
+
+  CM.reviewRules = function reviewRules(text, ctx) {
+    ctx = ctx || {};
+    const nums = ctx.nums || {};
+    text = String(text || '');
+    const low = text.toLowerCase();
+    const fix = [];
+    const chk = [];
+    const words = (text.match(/\S+/g) || []).length;
+    const seconds = Math.round(words / 2.5);
+
+    // Sponsors and #ad
+    const brands = (Array.isArray(ctx.brands) ? ctx.brands : []).filter((b) => b && String(b).length > 2);
+    const brandHit = brands.find((b) => low.includes(String(b).toLowerCase()));
+    const sponsorWords = /\b(sponsor(ed|s)?|discount|promo ?code|my code|use code|code [a-z0-9]{3,}|% ?off|affiliate|gifted|paid partner(ship)?)\b/i.test(text);
+    const sponsored = !!(ctx.sponsored || brandHit || sponsorWords);
+    const adAt = text.search(/#ad\b|#sponsored\b/i);
+    if (sponsored && adAt < 0) fix.push(`This reads as sponsored${brandHit ? ` (${brandHit})` : ''} but has no #ad. Put #ad on screen and at the start of the caption, and turn on TikTok’s paid partnership label.`);
+    else if (sponsored && adAt > 100) chk.push('#ad is far down. Move it to the start of the caption, where people see it before “more”.');
+    if (sponsored) chk.push('Sponsored: use a sound from TikTok’s Commercial Music Library or your own audio, not a regular trending song.');
+
+    // Blanks
+    const blanks = [...new Set((text.match(/\[[^\]\n]{1,40}\]/g) || []).concat(text.match(/\b(TODO|TBD|XXX+)\b/g) || []))];
+    const blankMsg = blanks.length ? `Fill in before posting: ${blanks.slice(0, 6).join(', ')}${blanks.length > 6 ? '…' : ''}` : '';
+    if (blankMsg) fix.push(blankMsg);
+
+    // Lift numbers against your real ones
+    const said = [];
+    const re1 = /(\d{2,4})\s*(?:lbs?|pounds)?\s*(squat|bench|deadlift|dead|pull)/gi;
+    const re2 = /(squat|bench|deadlift|pull(?:ed)?)\w*\s*(?:of|at|is|was|for)?\s*(\d{2,4})/gi;
+    let m;
+    while ((m = re1.exec(text))) said.push([m[2], Number(m[1])]);
+    while ((m = re2.exec(text))) said.push([m[1], Number(m[2])]);
+    const seen = new Set();
+    for (const [w, n] of said) {
+      const lift = /squat/i.test(w) ? 'squat' : /bench/i.test(w) ? 'bench' : 'deadlift';
+      const best = nums[lift];
+      const k = lift + n;
+      if (seen.has(k) || best == null || n < 100) continue;
+      seen.add(k);
+      if (n > best) fix.push(`You say ${n} ${lift}, but your best on record is ${best}. If that’s a new PR, update your numbers below.`);
+    }
+    const bw = /(?:weigh|weighing|bodyweight|body weight)\D{0,12}(\d{2,3})/i.exec(text);
+    if (bw && nums.bw && Math.abs(Number(bw[1]) - nums.bw) > 5) chk.push(`You say you weigh ${bw[1]}; your numbers say ${nums.bw}.`);
+
+    // Followers and views against Analyst
+    const re3 = /(\d[\d,.]*)\s*(k|m|thousand|million)?\s*(followers|views)/gi;
+    while ((m = re3.exec(text))) {
+      const v = amount(m[1], m[2]);
+      if (m[3].toLowerCase() === 'followers' && ctx.followers && v > ctx.followers * 1.15) fix.push(`You say ${m[0]}, but you have ${compact(ctx.followers)} followers.`);
+      if (m[3].toLowerCase() === 'views' && ctx.topViews && v > ctx.topViews * 1.15) fix.push(`You say ${m[0]}, but your biggest video has ${compact(ctx.topViews)} views.`);
+    }
+
+    // Claims
+    const claim = text.match(/\b(guarantee[ds]?|cures?|cured|clinically|proven to|scientifically proven|lose \d+ ?(?:lbs?|pounds) in|burns? fat fast|detox|get rich|passive income|100% (?:results|guaranteed))\b/i);
+    if (claim) fix.push(`“${claim[0]}” is a promise people (and TikTok) can hold you to. Say what happened to you instead.`);
+
+    // Voice guide
+    for (const w of String(ctx.never || '').split(/[,\n;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.length >= 3)) {
+      if (low.includes(w)) fix.push(`Your voice guide says never: “${w}”.`);
+    }
+
+    // Shape
+    const first = (text.trim().split(/[.!?](?:\s|$)|\n/)[0] || '').trim();
+    const fw = (first.match(/\S+/g) || []).length;
+    if (fw > 14) chk.push(`The first line is ${fw} words. Hooks that land are usually under 10.`);
+    const tags = (text.match(/#\w+/g) || []).length;
+    if (tags > 5) chk.push(`${tags} hashtags. Three to five is plenty.`);
+    if (seconds > 75) chk.push(`About ${seconds} seconds spoken. Long for one video; cut it or make it a part 2.`);
+
+    return { fix, check: chk, blanks, blockers: fix.filter((x) => x !== blankMsg), words, seconds, sponsored };
+  };
+})(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
+</script>
+<script>
+/*
  * Reviewer: reads a script or caption before you post it. It checks it against your real numbers
  * (lifts, followers, views), the voice guide's "never" list, sponsor rules (#ad, the paid partnership
  * label, licensed music), blanks left in [brackets], and claims that get videos pulled or buyers upset.
@@ -5449,7 +6754,6 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const save = () => CM.store.set(KEY, st);
   let root = null;
   let result = null;
-  const LIFTS = { squat: 'squat', bench: 'bench', deadlift: 'deadlift' };
   const safe = (fn, fb) => {
     try {
       const v = fn();
@@ -5458,85 +6762,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return fb;
     }
   };
-  // '2.3M', '40k', '1,200', '2 million' as a number.
-  const amount = (n, unit) => {
-    const v = parseFloat(String(n).replace(/,/g, ''));
-    const u = String(unit || '').toLowerCase();
-    return v * (u === 'k' || u === 'thousand' ? 1e3 : u === 'm' || u === 'million' ? 1e6 : 1);
-  };
-
-  /** Check a draft. Returns { fix: [..], check: [..], words, seconds }. */
+  /** Check a draft with the shared rules (js/review-rules.js). Returns { fix, check, blanks, blockers, words, seconds, sponsored }. */
   function check(text, opts = {}) {
-    text = String(text || '');
-    const low = text.toLowerCase();
-    const fix = [];
-    const chk = [];
-    const words = (text.match(/\S+/g) || []).length;
-    const seconds = Math.round(words / 2.5);
-
-    // Sponsors and #ad
-    const brands = safe(() => CM.deals.brands(), []).filter((b) => b && b.length > 2);
-    const brandHit = brands.find((b) => low.includes(b.toLowerCase()));
-    const sponsorWords = /\b(sponsor(ed|s)?|discount|promo ?code|my code|use code|code [a-z0-9]{3,}|% ?off|affiliate|gifted|paid partner(ship)?)\b/i.test(text);
-    const sponsored = !!(opts.sponsored || brandHit || sponsorWords);
-    const adAt = text.search(/#ad\b|#sponsored\b/i);
-    if (sponsored && adAt < 0) fix.push(`This reads as sponsored${brandHit ? ` (${brandHit})` : ''} but has no #ad. Put #ad on screen and at the start of the caption, and turn on TikTok’s paid partnership label.`);
-    else if (sponsored && adAt > 100) chk.push('#ad is far down. Move it to the start of the caption, where people see it before “more”.');
-    if (sponsored) chk.push('Sponsored: use a sound from TikTok’s Commercial Music Library or your own audio, not a regular trending song.');
-
-    // Blanks
-    const blanks = [...new Set((text.match(/\[[^\]\n]{1,40}\]/g) || []).concat(text.match(/\b(TODO|TBD|XXX+)\b/g) || []))];
-    if (blanks.length) fix.push(`Fill in before posting: ${blanks.slice(0, 6).join(', ')}${blanks.length > 6 ? '…' : ''}`);
-
-    // Lift numbers against your real ones
-    const said = [];
-    const re1 = /(\d{2,4})\s*(?:lbs?|pounds)?\s*(squat|bench|deadlift|dead|pull)/gi;
-    const re2 = /(squat|bench|deadlift|pull(?:ed)?)\w*\s*(?:of|at|is|was|for)?\s*(\d{2,4})/gi;
-    let m;
-    while ((m = re1.exec(text))) said.push([m[2], Number(m[1])]);
-    while ((m = re2.exec(text))) said.push([m[1], Number(m[2])]);
-    const seen = new Set();
-    for (const [w, n] of said) {
-      const lift = /squat/i.test(w) ? 'squat' : /bench/i.test(w) ? 'bench' : 'deadlift';
-      const best = st.nums[lift];
-      const k = lift + n;
-      if (seen.has(k) || best == null || n < 100) continue;
-      seen.add(k);
-      if (n > best) fix.push(`You say ${n} ${lift}, but your best on record is ${best}. If that’s a new PR, update your numbers below.`);
-    }
-    const bw = /(?:weigh|weighing|bodyweight|body weight)\D{0,12}(\d{2,3})/i.exec(text);
-    if (bw && st.nums.bw && Math.abs(Number(bw[1]) - st.nums.bw) > 5) chk.push(`You say you weigh ${bw[1]}; your numbers say ${st.nums.bw}.`);
-
-    // Followers and views against Analyst
     const tk = CM.tiktok;
-    const stats = safe(() => tk.stats(), {});
     const top = safe(() => tk.top(), null);
-    const re3 = /(\d[\d,.]*)\s*(k|m|thousand|million)?\s*(followers|views)/gi;
-    while ((m = re3.exec(text))) {
-      const v = amount(m[1], m[2]);
-      if (m[3].toLowerCase() === 'followers' && stats.followers && v > stats.followers * 1.15) fix.push(`You say ${m[0]}, but you have ${tk.compact(stats.followers)} followers.`);
-      if (m[3].toLowerCase() === 'views' && top && top.views && v > top.views * 1.15) fix.push(`You say ${m[0]}, but your biggest video has ${tk.compact(top.views)} views.`);
-    }
-
-    // Claims
-    const claim = text.match(/\b(guarantee[ds]?|cures?|cured|clinically|proven to|scientifically proven|lose \d+ ?(?:lbs?|pounds) in|burns? fat fast|detox|get rich|passive income|100% (?:results|guaranteed))\b/i);
-    if (claim) fix.push(`“${claim[0]}” is a promise people (and TikTok) can hold you to. Say what happened to you instead.`);
-
-    // Voice guide
-    const never = safe(() => CM.librarian.voice().never, '');
-    for (const w of String(never).split(/[,\n;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.length >= 3)) {
-      if (low.includes(w)) fix.push(`Your voice guide says never: “${w}”.`);
-    }
-
-    // Shape
-    const first = (text.trim().split(/[.!?](?:\s|$)|\n/)[0] || '').trim();
-    const fw = (first.match(/\S+/g) || []).length;
-    if (fw > 14) chk.push(`The first line is ${fw} words. Hooks that land are usually under 10.`);
-    const tags = (text.match(/#\w+/g) || []).length;
-    if (tags > 5) chk.push(`${tags} hashtags. Three to five is plenty.`);
-    if (seconds > 75) chk.push(`About ${seconds} seconds spoken. Long for one video; cut it or make it a part 2.`);
-
-    return { fix, check: chk, words, seconds, sponsored };
+    return CM.reviewRules(text, {
+      nums: st.nums,
+      brands: safe(() => CM.deals.brands(), []),
+      never: safe(() => CM.librarian.voice().never, ''),
+      followers: safe(() => tk.stats().followers, null),
+      topViews: top && top.views ? top.views : null,
+      sponsored: !!opts.sponsored,
+    });
   }
 
   const R = (CM.reviewer = {
@@ -6276,6 +7513,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (notOpen && CM.panels.newsletter && /\b(newsletter|email list|subscribers?|weekly email)\b/.test(l)) return say(CM.panels.newsletter.summary());
     if (notOpen && CM.panels.rules && /\b(rules|llc|ein|disclosures?|legal)\b/.test(l)) return say(CM.panels.rules.summary());
     if (notOpen && CM.panels.ads && /\b(ads|ad budget|ad spend|paid ads)\b/.test(l)) return say(CM.panels.ads.summary());
+    if (notOpen && CM.panels.writer && /\b(writer|scripts?)\b/.test(l)) return say(CM.panels.writer.summary());
+    if (notOpen && CM.panels.editor && /\b(editor|edit|edits|editing|edited|clips?|ready to post|schedule (my |the )?(posts?|videos?))\b/.test(l)) return say(CM.panels.editor.summary());
     if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
     if (notOpen && CM.panels.planner && /\b(today|my day|plan|schedule|to-?dos?|shifts?|this week)\b/.test(l)) return say(CM.panels.planner.summary());
     if (notOpen && CM.panels.school && /\b(school|class|classes|homework|assignments?|exams?|quiz|quizzes|tests?|study)\b/.test(l)) return say(CM.panels.school.summary());
@@ -6439,15 +7678,16 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
-    { id: 'writer', name: 'Writer', role: 'Ideas and hooks', col: '#ff8fb1', live: true, open: 'content', job: 'Your content pipeline (Ideas, Filming, Edited, Posted) and the hook writer. Later it drafts scripts in your voice for you to approve.' },
-    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. One tap sends an idea to Writer. New research comes in when you ask Claude to run Scout.' },
+    { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The content loop keeps the next 14 days written, six runs a day. Reviewer approves the clean ones on its own and sends the rest back to be rewritten; after 3 tries one waits for you.' },
+    { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. The content loop researches six times a day, re-ranks the list and writes scripts from the top ideas.' },
     { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
-    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from.' },
+    { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from. Approved scripts land here on their own, and a post ticks itself when a new TikTok goes up.' },
+    { id: 'editor', name: 'Editor', role: 'Clips to finished videos', col: '#ff7ad9', live: true, open: 'editor', job: 'Every planned post from raw clips to a finished video. AirDrop your clips to the Mac, Claude edits them in your style, and each video waits here with its caption and time for you to schedule in TikTok Studio. Nothing posts by itself.' },
     { id: 'maker', name: 'Maker', role: 'Builds the product', col: '#e3b8ff', live: true, open: 'maker', job: 'What you sell: each product’s files, price and a launch checklist. Nothing is listed or sold until you do it.' },
     { id: 'sales', name: 'Sales & Support', role: 'Store, orders, customers', col: '#f7c873', live: true, open: 'sales', job: 'Every sale and customer question, with answers drafted for you to send. It never sells, refunds or emails anyone by itself.' },
     { id: 'money', name: 'Money', role: 'Business money', col: '#3ddc84', live: true, open: 'money', job: 'Business income and costs (sales, sponsor pay, ad spend come in by themselves), profit, and what to set aside for taxes. Separate from Wallet.' },
-    { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots and the server and flags anything that stops or breaks.' },
+    { id: 'watchdog', name: 'Watchdog', role: 'Keeps Jarvis healthy', col: '#ff6161', live: true, job: 'Watches the four bots, the content loop and the server, and flags anything that stops or breaks.' },
     { id: 'reviewer', name: 'Reviewer', role: 'Checks drafts first', col: '#c9b8ff', live: true, open: 'reviewer', job: 'Paste a script or caption: it flags wrong numbers, missing #ad, blanks left in [brackets], risky claims and anything your voice guide says never to post.' },
     { id: 'librarian', name: 'Librarian', role: 'Shared memory', col: '#9ff0ff', brain: true, live: true, open: 'librarian', job: 'Your voice guide, what worked and the decisions you’ve made, in one place so every desk starts from the same page.' },
     { id: 'deals', name: 'Deals', role: 'Sponsorships', col: '#ffd98f', live: true, open: 'deals', job: 'A media kit from your real numbers, your rate, and every brand from idea to paid. Pitch emails are drafted for you to send.' },
@@ -6457,18 +7697,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'editor', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
   const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
   // Working desks sit at the front of each side, where the camera arrives.
   ['trader', 'coach', 'planner', 'school', 'wallet'].forEach((id, i) => seat(by[id], -42 - i * 27, 14));
-  ['writer', 'analyst', 'producer', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 17, 14));
+  ['writer', 'analyst', 'producer', 'editor', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 15.5, 14));
   ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
   seat(by.reviewer, -6, 9.5);
   seat(by.watchdog, -172, 22);
@@ -6499,6 +7739,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const h = health(id);
       if (h.ok === false) out.push({ key: 'wd:' + id, desk: 'watchdog', bot: id, title: h.text, sub: 'Watchdog flagged this. Open the bot to see what happened.' });
     }
+    // The content side: scripts Reviewer couldn't fix, and a content loop that stopped running.
+    for (const w of safe(() => CM.panels.writer.waiting(), [])) out.push({ ...w, desk: 'writer', bot: 'writer' });
+    const lh = health('writer');
+    if (lh.ok === false) out.push({ key: 'wd:loop', desk: 'watchdog', bot: 'writer', title: lh.text, sub: 'The scheduled content run hasn’t written anything. Check the “Content loop” task in Claude.' });
     return out;
   }
 
@@ -6507,7 +7751,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     itemMap = Object.fromEntries(items.map((w) => [w.key, w]));
     const hs = BOT_IDS.map(health);
     const running = hs.filter((h) => h.running).length; // a bot with a problem can still be running; Watchdog shows the problem
-    const bad = hs.filter((h) => h.ok === false).length;
+    const bad = hs.filter((h) => h.ok === false).length + (health('writer').ok === false ? 1 : 0);
     const checking = hs.filter((h) => h.ok === null).length;
     const tk = CM.tiktok;
     const ideas = tk ? tk.ideas().length : 0;
@@ -6518,6 +7762,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.school.head = safe(() => CM.school.status(), 'Add your classes');
     by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
     by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
+    by.editor.head = safe(() => CM.editor.status(), 'No posts planned');
     by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
     by.maker.head = safe(() => CM.maker.status(), 'No products yet');
     by.librarian.head = safe(() => CM.librarian.status(), 'Voice guide');
@@ -6529,7 +7774,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.newsletter.head = safe(() => CM.newsletter.status(), 'No list yet');
     by.rules.head = safe(() => CM.rules.status(), 'Business setup');
     by.ads.head = safe(() => CM.ads.status(), 'Not yet');
-    by.writer.head = `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`;
+    by.writer.head = safe(() => CM.writer.status(), `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`);
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
     for (const a of AG) {
@@ -6628,11 +7873,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${P.doneThisWeek()} of ${P.target()} posted · ${P.plannedThisWeek()} more planned</dd></dl>${soon.map((p) => tick(`producer|post|${p.id}`, false, p.title, `${D.label(p.date)}${p.date < D.today() ? ' · missed' : ''} · tick when posted`, a.col)).join('')}
         <div class="st-acts"><button class="st-btn pri" type="button" data-act="plan-week">Plan this week</button>${open('producer', 'Shot lists')}</div>`;
     }
+    if (a.id === 'editor' && CM.editor) {
+      const E = CM.editor;
+      const rs = E.rows();
+      const n = E.counts();
+      const ready = rs.filter((r) => r.status === 'ready').slice(0, 4);
+      const rest = rs.filter((r) => r.status === 'edit' || r.status === 'wait').slice(0, Math.max(0, 4 - ready.length));
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ready} to schedule</dd><dt>Editing</dt><dd>${n.edit}</dd><dt>Waiting</dt><dd>${n.wait} for clips</dd><dt>Scheduled</dt><dd>${n.sched}</dd></dl>${ready.map((r) => tick(`editor|sched|${r.id}`, false, r.title, `${D.label(r.date)} · ${E.timeLabel(r.time)} · tick once it’s scheduled in TikTok`, a.col)).join('')}${rest.map((r) => plain(r.title, `${E.label(r.status)} · ${D.label(r.date)}`, 'editor')).join('')}${rs.length ? '' : '<p class="st-empty">No posts planned this week or next. Plan them in Producer first.</p>'}
+        <div class="st-acts">${open('editor', 'Open Editor')}</div>`;
+    }
     if (a.id === 'scout' && CM.scout) {
       const S = CM.scout;
       const list = S.ideas().slice(0, 5);
-      const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
-      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. Ask Claude to run Scout.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
+      const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, i.scripted ? 'scripted' : S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
+      return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. The content loop adds ideas on its next run.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
     }
     if (a.id === 'maker' && CM.maker) {
       const M = CM.maker;
@@ -6709,7 +7963,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         const h = health(id);
         return `<button class="st-row" type="button" data-open="${id}" style="--c:${h.ok ? 'var(--up)' : h.ok === false ? 'var(--down)' : 'var(--faint)'}"><i></i><div><b>${esc(p.name)}</b><span>${esc(h.text)}</span></div><em class="${h.ok ? 'ok' : h.ok === false ? 'bad' : ''}">${h.ok ? 'OK' : h.ok === false ? 'problem' : '…'}</em></button>`;
       }).join('');
-      return `<p>${esc(a.job)}</p><div class="st-rows">${rows}</div><h3>Server</h3><dl class="st-kv"><dt>Jarvis server</dt><dd>${esc(srv)}</dd><dt>Claude answers</dt><dd>${CM.server && CM.server.claude ? 'On' : 'Off: no Anthropic key on the server'}</dd></dl>`;
+      const lh = health('writer');
+      const loopRow = `<button class="st-row" type="button" data-open="writer" style="--c:${lh.ok ? 'var(--up)' : lh.ok === false ? 'var(--down)' : 'var(--faint)'}"><i></i><div><b>Content loop</b><span>${esc(lh.text)}</span></div><em class="${lh.ok ? 'ok' : lh.ok === false ? 'bad' : ''}">${lh.ok ? 'OK' : lh.ok === false ? 'problem' : '…'}</em></button>`;
+      return `<p>${esc(a.job)}</p><div class="st-rows">${rows}${loopRow}</div><h3>Server</h3><dl class="st-kv"><dt>Jarvis server</dt><dd>${esc(srv)}</dd><dt>Claude answers</dt><dd>${CM.server && CM.server.claude ? 'On' : 'Off: no Anthropic key on the server'}</dd></dl>`;
     }
     if (a.id === 'coach') {
       const C = CM.coach;
@@ -6720,10 +7976,15 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <dl class="st-kv" style="margin-top:12px"><dt>This week</dt><dd>Trained ${C.trainedThisWeek()} of the last 7 days</dd><dt>Streak</dt><dd>${streak} day${streak === 1 ? '' : 's'} checked in</dd></dl>
         <div class="st-acts">${open('coach', 'History and habits')}</div>`;
     }
-    if (a.id === 'writer') {
-      const tk = CM.tiktok;
-      const list = tk ? tk.ideas().slice(0, 5) : [];
-      return `<p>${esc(a.job)}</p>${list.length ? `<ul class="st-ideas">${list.map((i) => `<li><span>${esc(i.title)}</span><small>${esc(tk.stage(i))}</small></li>`).join('')}</ul>` : '<p class="st-empty">No ideas in the pipeline yet.</p>'}<div class="st-acts">${open('content', 'Open TikTok')}</div>`;
+    if (a.id === 'writer' && CM.writer) {
+      const W = CM.writer;
+      const n = W.counts();
+      const from = D.add(D.today(), -1);
+      const soon = W.items().filter((s) => s.status !== 'asked' && (!s.date || s.date >= from)).sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : 1)).slice(0, 5);
+      const label = (s) => (s.status === 'ok' ? (s.okBy === 'auto' ? 'Approved by Reviewer' : 'Ready to film') : { draft: 'Draft', fix: 'Being rewritten', stuck: 'Needs you' }[s.status]);
+      const mine = items.filter((w) => w.desk === 'writer');
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>Ready</dt><dd>${n.ok} to film</dd><dt>Rewriting</dt><dd>${n.fix}</dd><dt>Need you</dt><dd>${n.need}</dd><dt>Asked</dt><dd>${n.asked} waiting</dd></dl>${mine.length ? `<h3>Waiting on you</h3>${itemsHTML(mine, '')}` : ''}${soon.map((s) => plain(s.title, [s.date ? D.label(s.date) : '', label(s)].filter(Boolean).join(' · '), 'writer')).join('')}${soon.length ? '' : `<p class="st-empty">No scripts yet. ${W.unscripted().length ? 'Ask for one on any idea.' : 'The content loop keeps the next 14 days written.'}</p>`}
+        <div class="st-acts">${open('writer', 'Open scripts')}${open('content', 'Ideas board')}</div>`;
     }
     if (a.id === 'analyst') {
       const tk = CM.tiktok;
@@ -6737,7 +7998,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function renderPanel() {
     const P = $('st-panel');
     let html = '';
-    if (panelMode === 'wait') html = `${head('Waiting on you', 'Nothing changes without your tap')}<div style="height:12px"></div>${itemsHTML(items, 'Nothing waiting. Bot proposals and problems land here.')}`;
+    if (panelMode === 'wait') html = `${head('Waiting on you', 'Only what needs your call')}<div style="height:12px"></div>${itemsHTML(items, 'Nothing waiting. Bot proposals and problems land here.')}`;
     else if (panelMode === 'later') {
       const row = (a) => `<div class="st-item later" style="--c:${a.col}"><div class="from"><i></i>${esc(a.role)}</div><div class="it">${esc(a.name)}</div><div class="is">${esc(a.job)}</div><div class="is" style="margin:0">Needs: ${esc(a.needs)}</div></div>`;
       html = `${head('Coming later', 'Planned desks, built one at a time')}<h3>Not set up yet</h3>${LATER.map(row).join('')}<h3>Not hired yet</h3>${HIRE.map(row).join('')}`;
@@ -7429,6 +8690,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
     { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
     { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
+    { id: 'editor', name: 'Editor', pos: [-6, -56], color: '#ff7ad9', aliases: ['edit', 'editing', 'edits', 'clips', 'my clips', 'video edits', 'edit queue', 'ready to post'] },
+    { id: 'writer', name: 'Writer', pos: [-16, -61], color: '#ff8fb1', aliases: ['scripts', 'script', 'my scripts', 'full scripts', 'write a script', 'writer desk'] },
     { id: 'content', name: 'TikTok', pos: [-16, -33], color: '#ff4f7b', aliases: ['content', 'videos', 'make powerlifting fly'] },
     { id: 'scout', name: 'Scout', pos: [17, -41], color: '#4fc3ff', aliases: ['research', 'trends', 'ranked ideas', 'video ideas'] },
     { id: 'maker', name: 'Maker', pos: [2, -50], color: '#e3b8ff', aliases: ['product', 'products', 'playbook', 'meet prep playbook', 'launch', 'store'] },
