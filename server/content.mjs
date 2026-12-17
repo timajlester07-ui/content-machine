@@ -68,7 +68,7 @@ export function settleScripts(store, rules, ctx, today, ids) {
   const want = ids ? new Set(ids) : null;
   const out = { approved: 0, fix: 0, stuck: 0 };
   for (const s of scripts(store)) {
-    if (s.status !== 'draft' || (want && !want.has(s.id))) continue;
+    if (s.status !== 'draft' || s.held || (want && !want.has(s.id))) continue; // held: he moved it back to draft himself
     const r = rules([s.onScreen, s.say, s.caption].filter(Boolean).join('\n'), { ...ctx, sponsored: !!s.ad });
     s.review = { blockers: r.blockers, check: r.check, blanks: r.blanks, at: today };
     if (!r.blockers.length) {

@@ -17,6 +17,7 @@ import { createTrader } from './trader.mjs';
 import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
+import * as Loop from './content.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -75,8 +76,9 @@ let store = await readJSON('store.json', {});
 // The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
 // (a read-only summary for writing next week's scripts), POST /api/scout (adds ideas and notes to
 // Scout, never removes anything), POST /api/scripts (adds or fills in Writer's scripts, never
-// changes one you approved or edited, never deletes) and GET /api/fx/week (the PO Bot's weekly
-// results for the Friday phone report, read-only), and nothing else.
+// changes one you approved or edited, never deletes), POST /api/lessons (adds what the content loop
+// learned, never removes anything) and GET /api/fx/week (the PO Bot's weekly results for the Friday
+// phone report, read-only), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
 // sale, question and brand show up in Sales and Deals instead of Wallet.
 const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand'];
@@ -213,29 +215,62 @@ async function brief() {
   const top = arr(t.videos).slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
   const pr = s.producer || {};
   const since = nyDay(new Date(Date.now() - 14 * 864e5)); // the last two weeks and anything planned ahead
+  const lessons = arr(s.lessons && s.lessons.items);
   return {
     today,
+    goal: clip(lib.voice && lib.voice.goal, 300),
     voice: lib.voice || {},
-    remembered: arr(lib.notes).slice(-40).map((n) => ({ kind: n.kind, text: n.text, date: n.date })),
+    // What the content loop learned comes first, then his own notes.
+    remembered: [...lessons.slice(-20).reverse().map((n) => ({ kind: 'lesson', text: n.text, date: n.date })), ...arr(lib.notes).slice(-40).map((n) => ({ kind: n.kind, text: n.text, date: n.date }))],
     numbers: (s.reviewer && s.reviewer.nums) || {},
     tiktok: { followers: prof.followers ?? null, likes: prof.likes ?? null, asOf: prof.date || (prof.fetchedAt || '').slice(0, 10) || null, topVideos: top.map((v) => ({ title: v.title, views: v.views })) },
     postingTarget: pr.target || null,
     posts: arr(pr.posts).filter((p) => String(p.date) >= since).map((p) => ({ date: p.date, title: p.title, posted: !!p.posted })),
     writerIdeas: arr(s.content && s.content.items).slice(-60).map((i) => ({ title: i.title, stage: ['idea', 'filming', 'edited', 'posted'][i.stage] || 'idea' })),
-    scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ title: i.title, added: i.added, inWriter: !!i.sent })),
+    scoutIdeas: arr(s.scout && s.scout.ideas).map((i) => ({ id: i.id, title: i.title, hook: i.hook, why: i.why, rank: i.rank, source: i.source, added: i.added, inWriter: !!i.sent })),
+    scoutArchive: arr(s.scout && s.scout.archive).slice(-200).map((i) => i.title), // never suggest these again
+    rejected: arr(s.scripts && s.scripts.rejected).map((r) => r.title), // scripts he deleted: don't bring them back
     products: arr(s.maker && s.maker.products).map((p) => ({ name: p.name, status: p.status, price: p.price })),
     sponsors: arr(s.deals && s.deals.deals).filter((d) => ['signed', 'posted', 'paid'].includes(d.stage)).map((d) => ({ brand: d.brand, what: d.what, stage: d.stage, due: d.due, code: d.code })),
     // Scripts he asked Writer for (write these and send them back with `for` set to the id), and the ones already written.
     scriptRequests: scriptItems().filter((i) => i.status === 'asked').map((i) => ({ id: i.id, title: i.title, ask: i.ask, date: i.date, hook: i.ideaId ? ideaHook(i.ideaId) : '' })),
-    scripts: scriptItems().filter((i) => i.status !== 'asked').map((i) => ({ title: i.title, date: i.date, approved: i.status === 'ok' })),
+    scripts: scriptItems().filter((i) => i.status !== 'asked').map((i) => ({ title: i.title, date: i.date, status: i.status, approved: i.status === 'ok' })),
+    // The content loop: days that still need a script, and scripts Reviewer sent back to be rewritten (send each with `for`).
+    openDays: Loop.openDays(s, today),
+    toFix: scriptItems().filter((i) => i.status === 'fix').map((i) => ({ id: i.id, title: i.title, date: i.date, tries: i.tries || 0, blockers: (i.review && i.review.blockers) || [], onScreen: i.onScreen, say: i.say, caption: i.caption, shots: i.shots })),
+    learn: learnBlock(s, hist, today),
   };
 }
 
+/** What the nightly lessons step reads: posts that went out and how the numbers moved, his edits, and lessons he undid. */
+function learnBlock(s, hist, today) {
+  const since = nyDay(new Date(Date.now() - 14 * 864e5));
+  const at = (day, after) => {
+    const rows = hist.filter((h) => (after ? h.date > day && h.date <= Loop.addDays(day, 2) : h.date < day));
+    return rows.length ? rows[rows.length - 1] : null;
+  };
+  const posted = arr(s.producer && s.producer.posts)
+    .filter((p) => p.posted && String(p.postedOn || p.date) >= since)
+    .map((p) => {
+      const on = p.postedOn || p.date;
+      const a = at(on, false);
+      const b = at(on, true);
+      return { date: p.date, title: p.title, postedOn: on, postedBy: p.postedBy || 'you', followers: { before: a ? a.followers : null, after: b ? b.followers : null }, likes: { before: a ? a.likes : null, after: b ? b.likes : null } };
+    });
+  const edited = scriptItems()
+    .filter((i) => i.draft0 && String(i.edited || '') >= since)
+    .slice(-10)
+    .map((i) => ({ title: i.title, before: { onScreen: i.draft0.onScreen, say: clipLines(i.draft0.say, 1500), caption: i.draft0.caption }, after: { onScreen: i.onScreen, say: clipLines(i.say, 1500), caption: i.caption } }));
+  return { posted, edited, dropped: arr(s.lessons && s.lessons.dropped).slice(-50).map((d) => d.text) };
+}
+
 // ---- Writer's full scripts ----
-// Saved under 'scripts': { v: 1, items: [{ id, title, date, postId, ideaId, status, ask, onScreen, say, shots, caption, notes, length, ad, by, asked, written, edited }] }.
-// status: 'asked' (he asked for it, not written yet), 'draft' (written), 'ok' (he approved it).
-// The weekly run and the script run send scripts here with the job token. The page changes them here too
-// (never with a whole-key PUT), so a page left open can't wipe scripts a run added.
+// Saved under 'scripts': { v: 1, items: [{ id, title, date, postId, ideaId, scoutId, status, ask, onScreen, say, shots, caption, notes,
+//   length, ad, by, asked, written, edited, draft0, review, tries, okBy, held }], rejected: [{ title, scoutId, date }] }.
+// status: 'asked' (he asked for it, not written yet), 'draft' (written, not checked yet), 'ok' (approved: by Reviewer
+// when okBy is 'auto', by him when 'you'), 'fix' (Reviewer sent it back to be rewritten), 'stuck' (failed 3 checks; needs him).
+// The content loop's runs send scripts here with the job token; each one is checked at once (server/content.mjs).
+// The page changes them here too (never with a whole-key PUT), so a page left open can't wipe scripts a run added.
 const scriptItems = () => (store.scripts && store.scripts.v === 1 ? arr(store.scripts.items) : []);
 const ideaHook = (id) => clip((arr(store.content && store.content.items).find((i) => i.id === id) || {}).hook, 200);
 /** Like clip, but keeps line breaks (a spoken script reads better in short lines). */
@@ -244,17 +279,23 @@ const clipList = (x, max, n) => arr(x).slice(0, max).map((s) => clip(s, n)).filt
 function scriptBody(x) {
   return { onScreen: clip(x.onScreen, 200), say: clipLines(x.say, 3000), shots: clipList(x.shots, 8, 200), caption: clip(x.caption, 600), notes: clipList(x.notes, 8, 300), length: clip(x.length, 20), ad: x.ad === true };
 }
+const rules = Loop.loadRules();
+const reviewNow = () => Loop.reviewCtx(store, tiktokCache.body || tiktokSaved);
 
 async function scriptsPost(body, job) {
   const items = scriptItems();
+  const rejected = arr(store.scripts && store.scripts.rejected);
   const today = nyDay();
   const rid = () => crypto.randomBytes(6).toString('base64url').slice(0, 7);
   const find = (id) => items.find((i) => i.id === id);
+  const scoutIdeas = arr(store.scout && store.scout.ideas);
+  const touched = [];
   let added = 0;
   let updated = 0;
   let filled = 0;
   let skipped = 0;
   let err = '';
+  let review;
 
   for (const x of arr(body.scripts).slice(0, 14)) {
     const title = clip(x && x.title, 140);
@@ -265,21 +306,32 @@ async function scriptsPost(body, job) {
     }
     const date = isDate(x.date) ? x.date : '';
     const postId = clip(x.postId, 20);
+    const scoutId = clip(x.scoutId, 20);
     const asked = x.for ? find(clip(x.for, 20)) : null;
     const same = asked || items.find((i) => i.status !== 'asked' && ((postId && i.postId === postId) || (i.title.toLowerCase() === title.toLowerCase() && i.date === date)));
-    if (same && same.status !== 'asked' && (same.status === 'ok' || same.edited)) {
-      skipped++; // never write over one he approved or changed
+    if (same && same.status !== 'asked' && (same.status === 'ok' || same.edited || same.held)) {
+      skipped++; // never write over one that's approved, or that he changed or held back
       continue;
     }
     if (same) {
       Object.assign(same, b, { title, status: 'draft', written: today, by: job ? 'claude' : 'you' });
       if (date) same.date = date;
       if (postId) same.postId = postId;
+      if (scoutId) same.scoutId = scoutId;
+      touched.push(same.id);
       asked ? filled++ : updated++;
     } else {
-      items.push({ id: rid(), title, date, postId, ideaId: clip(x.ideaId, 20), status: 'draft', ask: '', ...b, by: job ? 'claude' : 'you', asked: '', written: today, edited: '' });
+      const it = { id: rid(), title, date, postId, ideaId: clip(x.ideaId, 20), scoutId, status: 'draft', ask: '', ...b, by: job ? 'claude' : 'you', asked: '', written: today, edited: '', tries: 0 };
+      items.push(it);
+      touched.push(it.id);
       added++;
     }
+    const idea = scoutId && scoutIdeas.find((i) => i.id === scoutId);
+    if (idea && !idea.sent) idea.sent = today;
+  }
+  if (touched.length) {
+    store.scripts = { v: 1, items, rejected };
+    review = Loop.settleScripts(store, rules, reviewNow(), today, touched);
   }
 
   // The page's own changes. The job token can only add and fill scripts.
@@ -297,57 +349,105 @@ async function scriptsPost(body, job) {
       added++;
     }
   } else if (op === 'ok' && it && it.status !== 'asked') {
-    it.status = body.on === false ? 'draft' : 'ok';
-    if (body.postId) it.postId = clip(body.postId, 20); // the Producer post approving it planned
+    if (body.on === false) {
+      it.status = 'draft';
+      it.held = true; // he took it back: the loop won't approve it again by itself
+      it.okBy = '';
+    } else {
+      it.status = 'ok';
+      it.okBy = 'you';
+      it.held = false;
+      if (body.postId) it.postId = clip(body.postId, 20);
+      store.scripts = { v: 1, items, rejected };
+      Loop.ensurePost(store, it, today);
+    }
   } else if (op === 'edit' && it && it.status !== 'asked') {
+    if (!it.draft0) it.draft0 = { onScreen: it.onScreen, say: it.say, caption: it.caption }; // the first version, for the lessons step
     if (typeof body.onScreen === 'string') it.onScreen = clip(body.onScreen, 200);
     if (typeof body.say === 'string') it.say = clipLines(body.say, 3000);
     if (typeof body.caption === 'string') it.caption = clip(body.caption, 600);
     it.edited = today;
-  } else if (op === 'del' && it) items.splice(items.indexOf(it), 1);
-  else if (op && op !== 'ask') err = it ? 'That one isn’t written yet.' : 'That script is gone. Reload the page.';
+    if (it.status === 'fix' || it.status === 'stuck') {
+      it.status = 'draft'; // his fix gets checked like any other
+      store.scripts = { v: 1, items, rejected };
+      review = Loop.settleScripts(store, rules, reviewNow(), today, [it.id]);
+    }
+  } else if (op === 'del' && it) {
+    items.splice(items.indexOf(it), 1);
+    if (it.status !== 'asked') rejected.push({ title: it.title, scoutId: it.scoutId || '', date: today });
+    const pr = store.producer && store.producer.v === 1 ? store.producer : null;
+    if (pr) pr.posts = arr(pr.posts).filter((p) => p.posted || !(p.script === it.id || (it.postId && p.id === it.postId)));
+  } else if (op && op !== 'ask') err = it ? 'That one isn’t written yet.' : 'That script is gone. Reload the page.';
 
   // Keep three weeks back; undated ones go 30 days after they were written or asked for.
   const keepDated = nyDay(new Date(Date.now() - 21 * 864e5));
   const keepUndated = nyDay(new Date(Date.now() - 30 * 864e5));
   const kept = items.filter((i) => (i.date ? i.date >= keepDated : (i.written || i.asked || today) >= keepUndated)).slice(-80);
-  store.scripts = { v: 1, items: kept };
+  store.scripts = { v: 1, items: kept, rejected: rejected.slice(-100) };
+  if (job) loopRec().lastRun = new Date().toISOString();
   await writeJSON('store.json', store);
-  return { ok: !err, error: err || undefined, added, updated, filled, skipped, scripts: store.scripts };
+  return { ok: !err, error: err || undefined, added, updated, filled, skipped, review, scripts: store.scripts };
 }
 
-/** New research goes on top of Scout's list. Repeats (same title) are skipped; nothing is removed but the oldest extras. */
+/**
+ * New research goes on top of Scout's list. Repeats (same title, also against the archive) are skipped.
+ * A run can also re-rank ideas and retire stale ones. Nothing is deleted: past 60 ideas (30 notes) the
+ * extras move to an archive (1,000 ideas, 500 notes), which the brief sends so runs don't repeat them.
+ */
 async function scoutAdd(body) {
   const sc = store.scout && store.scout.v === 1 ? store.scout : { v: 1, updated: '', ideas: [], notes: [] };
   sc.ideas = arr(sc.ideas);
   sc.notes = arr(sc.notes);
+  sc.archive = arr(sc.archive);
+  sc.notesArchive = arr(sc.notesArchive);
   const today = nyDay();
   const rid = () => crypto.randomBytes(6).toString('base64url').slice(0, 7);
-  const have = new Set(sc.ideas.map((i) => String(i.title).toLowerCase()));
+  const retire = new Set(arr(body.retire).map((x) => String(x)));
+  for (const i of sc.ideas.filter((x) => retire.has(x.id))) sc.archive.push({ ...i, archived: today, retired: true });
+  sc.ideas = sc.ideas.filter((x) => !retire.has(x.id));
+  for (const r of arr(body.rerank)) {
+    const i = r && sc.ideas.find((x) => x.id === String(r.id));
+    const n = Number(r && r.rank);
+    if (i && n >= 1 && n <= 1000) i.rank = n - 0.5; // ahead of whatever held that rank
+  }
+  const have = new Set([...sc.ideas, ...sc.archive].map((i) => String(i.title).toLowerCase()));
   const fresh = [];
   for (const x of arr(body.ideas).slice(0, 12)) {
     const title = clip(x && x.title, 140);
     if (!title || have.has(title.toLowerCase())) continue;
     have.add(title.toLowerCase());
-    fresh.push({ id: rid(), title, hook: clip(x.hook, 200), why: clip(x.why, 300), rank: fresh.length + 1, added: today, sent: '' });
+    const source = /^https:\/\//.test(String((x && x.source) || '')) ? clip(x.source, 300) : '';
+    fresh.push({ id: rid(), title, hook: clip(x.hook, 200), why: clip(x.why, 300), source, rank: fresh.length + 1, added: today, sent: '' });
   }
-  for (const i of sc.ideas) i.rank = (i.rank || 0) + fresh.length;
-  sc.ideas = [...fresh, ...sc.ideas];
-  // Keep 40 at most: drop the oldest ideas already sent to Writer first, then the oldest of the rest.
-  while (sc.ideas.length > 40) {
+  for (const i of sc.ideas) i.rank = (Number(i.rank) || 0) + fresh.length;
+  sc.ideas = [...fresh, ...sc.ideas].sort((a, b) => a.rank - b.rank);
+  sc.ideas.forEach((i, n) => (i.rank = n + 1));
+  // Keep 60 active: move the oldest ideas already sent to Writer out first, then the lowest-ranked.
+  while (sc.ideas.length > 60) {
     const sent = sc.ideas.map((i, n) => [i, n]).filter(([i]) => i.sent);
     const [, n] = sent.length ? sent[sent.length - 1] : [null, sc.ideas.length - 1];
+    sc.archive.push({ ...sc.ideas[n], archived: today });
     sc.ideas.splice(n, 1);
   }
+  sc.archive = sc.archive.slice(-1000);
   const notes = arr(body.notes).slice(0, 6).map((n) => clip(n && (n.text || n), 400)).filter(Boolean);
-  sc.notes = [...sc.notes, ...notes.map((text) => ({ id: rid(), date: today, text }))].slice(-30);
-  if (fresh.length || notes.length) sc.updated = today;
+  const allNotes = [...sc.notes, ...notes.map((text) => ({ id: rid(), date: today, text }))];
+  sc.notesArchive = [...sc.notesArchive, ...allNotes.slice(0, Math.max(0, allNotes.length - 30))].slice(-500);
+  sc.notes = allNotes.slice(-30);
+  if (fresh.length || notes.length || retire.size) sc.updated = today;
   store.scout = sc;
   await writeJSON('store.json', store);
-  return { ok: true, added: fresh.length, skipped: arr(body.ideas).length - fresh.length, notes: notes.length };
+  return { ok: true, added: fresh.length, skipped: arr(body.ideas).slice(0, 12).length - fresh.length, notes: notes.length, retired: retire.size };
 }
 
-// ---- Paper trader on real prices (runs as long as the server runs) ----
+// ---- The content loop's own record: when it last ran, the morning message, the last TikTok video count ----
+function loopRec() {
+  if (!store.loop || store.loop.v !== 1) store.loop = { v: 1, digest: true, lastDigest: '', lastRun: '', videos: null, since: new Date().toISOString() };
+  return store.loop;
+}
+// Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop']);
+
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
 
@@ -420,6 +520,7 @@ const SEED_HISTORY = [
   { date: '2026-11-30', followers: 1997, likes: 472500 },
 ];
 let tiktokCache = { at: 0, body: null };
+let tiktokSaved = await readJSON('tiktok.json', null); // the last numbers on disk, for Reviewer before the first fetch
 
 async function fetchPublicProfile() {
   const r = await fetch(`https://www.tiktok.com/@${encodeURIComponent(HANDLE)}`, {
@@ -569,14 +670,48 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     // The scheduled jobs' token opens only /api/inbox, GET /api/brief, GET /api/fx/week (the PO Bot's weekly results, read-only),
-    // POST /api/scout and POST /api/scripts; everything else needs the passcode cookie.
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts') && req.method === 'POST')) && inboxAuthed(req);
+    // POST /api/scout, POST /api/scripts and POST /api/lessons (add only); everything else needs the passcode cookie.
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());
-    if (p === '/api/scout' && req.method === 'POST') return send(res, 200, await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}')));
+    if (p === '/api/scout' && req.method === 'POST') {
+      const r = await scoutAdd(JSON.parse((await readBody(req, 100_000)) || '{}'));
+      if (job) {
+        loopRec().lastRun = new Date().toISOString();
+        await writeJSON('store.json', store);
+      }
+      return send(res, 200, r);
+    }
     if (p === '/api/scripts' && req.method === 'POST') return send(res, 200, await scriptsPost(JSON.parse((await readBody(req, 200_000)) || '{}'), job));
+    // What the content loop learned: the nightly run adds (job token), you undo (passcode).
+    if (p === '/api/lessons' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 20_000)) || '{}');
+      if (job) {
+        const r = Loop.addLessons(store, b.lessons, nyDay());
+        loopRec().lastRun = new Date().toISOString();
+        await writeJSON('store.json', store);
+        return send(res, 200, { ok: true, ...r });
+      }
+      if (b.op !== 'drop') return send(res, 400, { error: 'Send { op: "drop", id }' });
+      const ok = Loop.dropLesson(store, String(b.id || ''));
+      if (ok) await writeJSON('store.json', store);
+      return send(res, ok ? 200 : 404, { ok, error: ok ? undefined : 'That lesson is gone. Reload the page.', lessons: store.lessons });
+    }
+    // Producer's posts: the page changes them here, never with a whole-key save.
+    if (p === '/api/producer' && req.method === 'POST') {
+      const r = Loop.producerOp(store, JSON.parse((await readBody(req, 50_000)) || '{}'), nyDay());
+      if (r.ok) await writeJSON('store.json', store);
+      return send(res, r.ok ? 200 : 400, { ...r, producer: store.producer });
+    }
+    if (p === '/api/loop' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)) || '{}');
+      const L = loopRec();
+      if (typeof b.digest === 'boolean') L.digest = b.digest;
+      await writeJSON('store.json', store);
+      return send(res, 200, { ok: true, loop: L });
+    }
     // Read one store key (so an open page can pick up what a scheduled job wrote).
     if (p.startsWith('/api/kv/') && req.method === 'GET') {
       const key = decodeURIComponent(p.slice(8));
@@ -673,6 +808,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/kv/') && req.method === 'PUT') {
       const key = decodeURIComponent(p.slice(8));
       if (!/^[a-z0-9_-]{1,40}$/i.test(key)) return send(res, 400, { error: 'Bad key' });
+      if (SERVER_OWNED.has(key)) return send(res, 409, { error: 'The server keeps this record. Reload the page.' });
       store[key] = JSON.parse(await readBody(req));
       await writeJSON('store.json', store);
       return send(res, 200, { ok: true });
@@ -737,6 +873,52 @@ const server = http.createServer(async (req, res) => {
     send(res, e.status || 500, { error: e.status ? e.message : 'Server error' });
   }
 });
+
+// ---- Content loop: check waiting drafts at start, mark posts as posted from the video count, the morning message ----
+{
+  loopRec();
+  const r = Loop.settleScripts(store, rules, reviewNow(), nyDay());
+  await writeJSON('store.json', store);
+  if (r.approved + r.fix + r.stuck) console.log(`Content loop: checked waiting scripts (${r.approved} approved, ${r.fix} sent back, ${r.stuck} need you)`);
+}
+const DIGEST_HOUR = Math.min(23, Math.max(0, Number(process.env.CONTENT_DIGEST_HOUR ?? 8) || 0));
+const nyHourNow = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+async function morningMessage() {
+  try {
+    const L = loopRec();
+    const today = nyDay();
+    if (!L.digest || L.lastDigest === today || nyHourNow() < DIGEST_HOUR) return;
+    L.lastDigest = today; // saved before sending, so a restart never sends it twice
+    await writeJSON('store.json', store);
+    const d = Loop.digest(store, today);
+    const topic = process.env.NTFY_TOPIC || '';
+    if (!d || !topic) return;
+    const body = { topic, title: d.title, message: d.message, tags: ['clapper'] };
+    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + '/#producer';
+    const r = await fetch((process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) console.warn(`Morning message: ntfy answered ${r.status}`);
+  } catch (e) {
+    console.warn('Morning message:', e.message);
+  }
+}
+async function pollVideos() {
+  try {
+    const t = await getTikTok(true);
+    const v = t && t.profile && typeof t.profile.videos === 'number' ? t.profile.videos : null;
+    const L = loopRec();
+    const today = nyDay();
+    const n = Loop.markPosted(store, typeof L.videos === 'number' ? L.videos : null, v, today, Loop.addDays(today, -1));
+    if (v != null) L.videos = v; // a drop (a deleted video) just moves the baseline
+    await writeJSON('store.json', store);
+    if (n) console.log(`Content loop: marked ${n} post${n > 1 ? 's' : ''} as posted (TikTok video count ${v})`);
+  } catch {
+    /* TikTok unreachable: try again next time */
+  }
+}
+setTimeout(morningMessage, 5000).unref();
+setInterval(morningMessage, 60_000).unref();
+setTimeout(pollVideos, 60_000).unref();
+setInterval(pollVideos, 15 * 60_000).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`Jarvis is running at ${LOCAL_ONLY ? `http://localhost:${PORT}` : PUBLIC_URL}`);
