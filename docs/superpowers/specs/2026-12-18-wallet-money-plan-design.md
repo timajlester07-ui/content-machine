@@ -203,6 +203,37 @@ gap, a year, rounded. A savings balance older than 35 days shows "Update your sa
 
 Every plan screen carries: "Rules of thumb, not financial advice. Wallet never moves money."
 
+### 3b. Income set aside for trips (added 2026-12-18, at the owner's request)
+
+He has a side income he wants spent on trips, not mixed into his pay. In code it stays generic: a
+"source" of income marked for trips. Which source it is, and how the email check spots it, lives only
+in the live record and the scheduled task's prompt.
+
+- `wallet.sources[]`: `{ id (slug), name, forTrips: true, usual: amount|null }`, typed in Wallet. The
+  owner sets the usual payout.
+- `income` items gain an optional `source` (a source id). If the item has no `amount` and the source
+  has `usual`, the server uses `usual` and marks the tx `estimate: true`. Wallet shows "estimated · tap
+  to fix" so he can type the real amount (an operation).
+- The email check may also send an `income` item for a payout it can only infer from a confirmation
+  email (one per calendar day per source). The server enforces that rule: a second `income` for the
+  same source and date is skipped.
+- Income from a `forTrips` source is **not** take-home. It goes to the **trip fund**:
+  trip fund = all such income − what he has paid toward trips from it.
+- Trips gain `paid`, the money already paid toward the trip (deposits, tickets). Two ways it grows:
+  - "Paid $X from the trip fund" on a trip (an operation): the fund goes down and the trip's `paid`
+    goes up.
+  - A debit purchase the email check tags with `trip` (the trip's name): it is logged as a tx in the
+    new category **Trips** and added to that trip's `paid`. Category Trips is left out of everyday
+    spending.
+- Filling trips: what each trip still needs = cost − `paid`. The trip fund covers trips first (soonest
+  first, each up to what it still needs), then the savings pot (section 3).
+- Monthly trip need from pay, per trip = max(0, still needed − covered so far − expected set-aside
+  income before the trip) ÷ months left. Expected set-aside income per month = the average of the last
+  two full months of `forTrips` income (this month's pace while there is less history). It is spread
+  over the trips by date.
+- The Trips card shows how much set-aside income covers each month and how much his pay covers, and the
+  fund balance.
+
 ### 4. Wallet page
 
 Kept: This month, Spending (typed and CSV), Bills, the CSV help and the savings goal card. New cards:
@@ -240,6 +271,7 @@ the same on/off switch as today (`loop.digest`).
 
 - Seed the trips he named (names and months are in the conversation, not here). Costs stay blank unless
   he gives them.
+- Add his set-aside source (`forTrips: true`) with the usual payout he gives.
 - Set the savings APY from the latest rate email. Set take-home to the midpoint of the range he gave.
 - Update the Daily email check prompt with section 2's rules and the new kinds.
 
