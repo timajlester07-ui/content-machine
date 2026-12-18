@@ -5,6 +5,9 @@
  *
  *   CM.moneyRules.migrate(w)                        -> the record at version 2 (old data kept)
  *   CM.moneyRules.op(w, body, today, newId)         -> { ok, error? } and w changed
+ *   CM.moneyRules.applyEmail / undoEmail            -> an email finding applied, and its undo
+ *   CM.moneyRules.plan(w, today)                    -> this month's money plan (nothing changed)
+ *   CM.moneyRules.line(w, today)                    -> the morning message's money lines
  *
  * Record (v2): { v, budget, goal, bills, tx, takeHome, accounts, trips, sources, fundSpent }
  *   bills[]:   { id, name, amount, day, kind: 'bill'|'sub', paid: {YYYY-MM: true}, paidAmt: {YYYY-MM: n},
@@ -512,5 +515,226 @@
     }
   }
 
-  CM.moneyRules = { CATS, guess, matchBill, billDate, migrate, op, applyEmail, undoEmail, _h: { r2, isDay, isMonth, addDays, norm, clean, arr, obj, pad } };
+  /* ---------------- the money plan ---------------- */
+
+  const STARTER = 1000;
+  const GAP = 0.5;
+  const STALE_DAYS = 35;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WKD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const LABELS = {
+    starter: 'Starter cushion ($1,000)',
+    payLater: 'Pay off plans that charge interest',
+    trips: 'Trips',
+    cushion: 'Full cushion (3 months)',
+    invest: 'Invest',
+  };
+  const ROTH =
+    'A Roth IRA is a retirement account many people open once they have job income; most brokerage apps offer one. Something to look into, not advice.';
+
+  const usd = (n) => '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const monthOf = (d) => String(d || '').slice(0, 7);
+  const shiftMonth = (ym, n) => {
+    const [y, m] = ym.split('-').map(Number);
+    const t = y * 12 + (m - 1) + n;
+    return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`;
+  };
+  const monthIndex = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    return y * 12 + m;
+  };
+  const daysIn = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  };
+  const utc = (k) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+  const known = (x) => Number.isFinite(num(x));
+
+  /** Monthly cost of a bill: a bill that varies counts as the average of its last 3 recorded payments. */
+  function billMonthly(b) {
+    if (b.varies) {
+      const paid = Object.keys(obj(b.paidAmt)).sort().slice(-3).map((k) => Number(b.paidAmt[k])).filter(Number.isFinite);
+      if (paid.length) return paid.reduce((s, x) => s + x, 0) / paid.length;
+    }
+    return Number(b.amount) || 0;
+  }
+
+  /** Spending that counts as everyday: money out, not a bill and not a trip. */
+  const isEveryday = (t) => t.amount < 0 && t.cat !== 'Bills' && t.cat !== 'Trips';
+
+  /** This month's plan from the record. Pure: same record and day, same plan. */
+  function plan(w0, today) {
+    const w = migrate(JSON.parse(JSON.stringify(w0 || {})));
+    const ym = monthOf(today);
+    const lastYm = shiftMonth(ym, -1);
+    const day = Number(today.slice(8, 10));
+    const sideIds = new Set(w.sources.filter((s) => s.forTrips).map((s) => s.id));
+    const isSide = (t) => t.amount > 0 && t.source && sideIds.has(t.source);
+    const inMonth = (k) => w.tx.filter((t) => monthOf(t.date) === k);
+    const sum = (list) => list.reduce((s, t) => s + Number(t.amount || 0), 0);
+
+    const bills = r2(w.bills.reduce((s, b) => s + billMonthly(b), 0));
+    const last = inMonth(lastYm);
+    const everyday = last.some(isEveryday)
+      ? r2(-sum(last.filter(isEveryday)))
+      : Math.round((-sum(inMonth(ym).filter(isEveryday)) / day) * daysIn(ym));
+    const pay = (k) => sum(inMonth(k).filter((t) => t.amount > 0 && t.cat === 'Income' && !isSide(t)));
+    const p1 = pay(lastYm);
+    const p2 = pay(shiftMonth(ym, -2));
+    const takeHomeSuggest = p1 > 0 && p2 > 0 ? Math.round((p1 + p2) / 2) : null;
+    const takeHome = known(w.takeHome) ? Number(w.takeHome) : null;
+    const leftover = takeHome === null ? null : r2(takeHome - bills - everyday);
+
+    // The trip fund: set-aside income minus what was paid toward trips out of it.
+    const sideTx = w.tx.filter(isSide);
+    const fundBalance = r2(Math.max(0, sum(sideTx) - (Number(w.fundSpent) || 0)));
+    const firstSide = sideTx.map((t) => monthOf(t.date)).sort()[0];
+    let perMonth = 0;
+    if (firstSide && firstSide <= lastYm) {
+      const months = [];
+      for (let k = firstSide; k <= lastYm; k = shiftMonth(k, 1)) months.push(k);
+      const recent = months.slice(-2);
+      perMonth = r2(recent.reduce((s, k) => s + sum(inMonth(k).filter(isSide)), 0) / recent.length);
+    } else if (firstSide) {
+      perMonth = Math.round((sum(inMonth(ym).filter(isSide)) / day) * daysIn(ym));
+    }
+
+    // The savings pot: the first $1,000 is the cushion, then trips soonest first, then the cushion again.
+    const savings = w.accounts.savings;
+    const potBalance = known(savings.balance) ? Number(savings.balance) : 0;
+    const cushion1 = Math.min(Math.max(0, potBalance), STARTER);
+    let rest = Math.max(0, potBalance - cushion1);
+    let fund = fundBalance;
+    let sideLeft = 0;
+    let sideUsed = 0;
+    const thisIdx = monthIndex(ym);
+    const trips = w.trips
+      .filter((t) => isTripDate(t.date) && monthOf(t.date) >= ym)
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .map((t) => {
+        const monthsLeft = Math.max(1, monthIndex(monthOf(t.date)) - thisIdx);
+        const out = { id: t.id, name: t.name, date: t.date, cost: known(t.cost) ? Number(t.cost) : null, paid: Number(t.paid) || 0, fromFund: 0, fromSavings: 0, fromSide: 0, still: 0, monthsLeft, monthly: 0, status: 'needsCost' };
+        if (out.cost === null) return out;
+        let still = Math.max(0, out.cost - out.paid);
+        out.fromFund = r2(Math.min(fund, still));
+        fund -= out.fromFund;
+        still -= out.fromFund;
+        out.fromSavings = r2(Math.min(rest, still));
+        rest -= out.fromSavings;
+        still = r2(still - out.fromSavings);
+        out.still = still;
+        sideLeft = Math.max(0, perMonth * monthsLeft - sideUsed);
+        out.fromSide = r2(Math.min(sideLeft, still));
+        sideUsed += out.fromSide;
+        out.monthly = Math.ceil(r2((still - out.fromSide) / monthsLeft));
+        out.status = out.monthly > 0 ? 'saving' : 'covered';
+        return out;
+      });
+    const cushionTotal = cushion1 + rest;
+    const groceriesGas = -sum(last.filter((t) => t.amount < 0 && (t.cat === 'Groceries' || t.cat === 'Gas and transport')));
+    const cushionTarget = Math.round(3 * (bills + groceriesGas));
+
+    // Steps: each takes what it needs from what is left this month; a gap is a shortfall.
+    const interest = w.bills.filter((b) => b.payLater && Number(b.apr) > 0 && Number(b.balance) > 0);
+    const needs = {
+      starter: Math.max(0, STARTER - cushion1),
+      payLater: r2(interest.reduce((s, b) => s + Number(b.balance), 0)),
+      trips: trips.reduce((s, t) => s + t.monthly, 0),
+      cushion: Math.max(0, cushionTarget - cushionTotal),
+    };
+    let left = leftover === null ? 0 : Math.max(0, leftover);
+    const short = [];
+    const steps = ['starter', 'payLater', 'trips', 'cushion'].map((key) => {
+      const need = needs[key];
+      const give = r2(Math.min(need, left));
+      left = r2(left - give);
+      if (leftover !== null && give < need) {
+        if (key === 'trips') {
+          let g = give;
+          for (const t of trips) {
+            if (!t.monthly) continue;
+            const got = Math.min(t.monthly, g);
+            g -= got;
+            if (got < t.monthly) short.push({ key: 'trip', label: t.name, amount: r2(t.monthly - got) });
+          }
+        } else short.push({ key, label: LABELS[key], amount: r2(need - give) });
+      }
+      return { key, label: LABELS[key], need, give };
+    });
+    steps.push({ key: 'invest', label: LABELS.invest, need: left, give: left });
+
+    let rate = null;
+    const best = savings.rateCheck && num(savings.rateCheck.best);
+    if (known(savings.apy) && Number.isFinite(best)) {
+      const gap = r2(best - Number(savings.apy));
+      rate = { apy: Number(savings.apy), best, gap, worth: Math.round((potBalance * gap) / 100), at: savings.rateCheck.at || '', note: savings.rateCheck.note || '', big: gap >= GAP };
+    }
+
+    const nudges = [];
+    if (takeHome === null) nudges.push('Add your monthly take-home.');
+    if (!known(savings.balance)) nudges.push('Add your savings balance.');
+    else if (isDay(savings.asOf) && daysBetween(savings.asOf, today) > STALE_DAYS) nudges.push(`Update your savings balance (last set ${savings.asOf}).`);
+    for (const b of w.bills) if (b.payLater && !known(b.apr)) nudges.push(`Check the rate on ${b.name} in its app.`);
+
+    return {
+      takeHome,
+      takeHomeSuggest,
+      bills,
+      everyday,
+      leftover,
+      steps,
+      trips,
+      fund: { balance: fundBalance, perMonth },
+      pot: { balance: potBalance, cushion: r2(cushionTotal) },
+      cushionTarget,
+      rate,
+      nudges,
+      short,
+      rothNote: w.accounts.roth ? null : ROTH,
+    };
+  }
+
+  /** The morning message's money lines. Whole dollars; [] when the wallet holds nothing yet. */
+  function line(w0, today) {
+    const w = migrate(JSON.parse(JSON.stringify(w0 || {})));
+    if (!w.bills.length && !w.tx.length && !w.trips.length) return [];
+    const p = plan(w, today);
+    const ym = monthOf(today);
+    const out = [];
+
+    const spent = -w.tx.filter((t) => monthOf(t.date) === ym && isEveryday(t)).reduce((s, t) => s + Number(t.amount || 0), 0);
+    let first = `${MON[Number(ym.slice(5)) - 1]}: ${usd(spent)} everyday`;
+    const until = addDays(today, 7);
+    let next = null;
+    for (const b of w.bills) {
+      for (const k of [ym, shiftMonth(ym, 1)]) {
+        if (b.paid[k]) continue;
+        const d = billDate(b, k);
+        if (d >= today && d <= until && (!next || d < next.d)) next = { b, d };
+      }
+    }
+    if (next) {
+      first += ` · next bill ${next.b.name} ${usd(next.b.amount)} ${WKD[new Date(utc(next.d)).getUTCDay()]}`;
+    }
+    out.push(first);
+
+    if (p.trips.some((t) => t.cost !== null)) {
+      const need = p.steps.find((s) => s.key === 'trips').need;
+      const shortTrips = p.short.filter((s) => s.key === 'trip');
+      if (p.leftover === null) out.push(`Trips: ${usd(need)} a month`);
+      else if (shortTrips.length === 1) out.push(`Short ${usd(shortTrips[0].amount)} for ${shortTrips[0].label} this month`);
+      else if (shortTrips.length > 1) out.push(`Short ${usd(shortTrips.reduce((s, t) => s + t.amount, 0))} for trips this month`);
+      else if (need > 0) out.push(`Trips: ${usd(need)} a month, on track`);
+      else out.push('Trips: covered');
+    }
+
+    if (p.rate && p.rate.big && p.rate.at === today) out.push(`Your savings pays ${p.rate.apy}%; top accounts pay ${p.rate.best}%`);
+    return out;
+  }
+
+  CM.moneyRules = { CATS, guess, matchBill, billDate, migrate, op, applyEmail, undoEmail, plan, line, _h: { r2, isDay, isMonth, addDays, norm, clean, arr, obj, pad } };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
