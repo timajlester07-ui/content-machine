@@ -355,6 +355,40 @@ textarea { resize: vertical; }
 .co-habit:has(input:checked) { border-color: rgba(255, 176, 59, 0.45); background: rgba(255, 176, 59, 0.06); }
 .co-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .co-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+/* Coach: food log */
+.fd-today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 560px) { .fd-today { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fd-bar div { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--dim); }
+.fd-bar b { font: 600 13px var(--f-mono); color: var(--ink); }
+.fd-bar i { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.fd-bar u { display: block; height: 100%; background: #ffb03b; }
+.fd-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fd-add .grow { flex: 1 1 200px; min-width: 0; }
+.fd-snap { cursor: pointer; background: #ffb03b; color: #1a1205; border-color: #ffb03b; font-weight: 600; }
+.fd-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.fd-meal { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.fd-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; background: var(--line); }
+.fd-mb { flex: 1; min-width: 0; }
+.fd-mb header { display: flex; flex-direction: column; gap: 2px; }
+.fd-mb .row { margin-top: 8px; }
+.fd-items { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+.fd-items li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.fd-items b { font: 500 12px var(--f-mono); white-space: nowrap; }
+.fd-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.fd-er { display: grid; grid-template-columns: 2fr 1.4fr repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 560px) { .fd-er { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 8px; border-bottom: 1px solid var(--line); } }
+.fd-er label, .fd-targets label { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: var(--faint); min-width: 0; }
+.fd-er input, .fd-targets input, .fd-man input[type='number'] { width: 100%; min-width: 0; }
+.fd-man input[type='number'] { flex: 0 1 90px; }
+.fd-targets { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto; gap: 8px; align-items: end; margin-top: 14px; }
+@media (max-width: 560px) { .fd-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fd-targets > .fine, .fd-targets .btn { grid-column: 1 / -1; } }
+.fd-h { margin: 14px 0 6px; font-size: 12px; color: var(--dim); font-weight: 500; }
+.fd-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fd-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 6px; border: 1px solid var(--line); font-size: 10px; color: var(--dim); text-align: center; }
+.fd-day b { font: 600 12px var(--f-mono); color: var(--ink); }
+.fd-day small { font: 10px var(--f-mono); }
+.fd-day.hit { border-color: rgba(255, 176, 59, 0.5); background: rgba(255, 176, 59, 0.08); }
+.fd-day.over { border-color: rgba(255, 95, 95, 0.45); }
 .co-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
 @media (max-width: 560px) { .co-days { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .co-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 6px; border: 1px solid var(--line); font-size: 10px; line-height: 1.25; color: var(--dim); text-align: center; }
@@ -2757,10 +2791,157 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
+ * Coach food log rules, shared by the page (js/panels/coach.js) and the server (loaded in a vm sandbox by
+ * server/food.mjs), so a change works the same in both places.
+ *
+ * The record (store.food, v 1), kept by the server:
+ *   targets { cal, protein, carbs, fat }: his daily targets, typed in (0 = not set)
+ *   meals   [{ id, day 'YYYY-MM-DD', at ISO, kind 'photo'|'text'|'manual', text, note, photo bool,
+ *              status 'waiting'|'estimated'|'manual', by 'you'|'job', edited, estNote,
+ *              items [{ name, portion, cal, protein, carbs, fat }] }]
+ *   lastRun { at, filled } from the content loop
+ *
+ * A photo or typed meal waits until the content loop looks at it and posts an estimate. Estimates fill only
+ * meals that are still waiting and that he hasn't edited. Meals older than 30 days are dropped.
+ */
+(function (CM) {
+  'use strict';
+  const KINDS = ['photo', 'text', 'manual'];
+  const MAX_ITEMS = 12;
+  const PER_DAY = 30;
+  const KEEP_DAYS = 30;
+  const clip = (x, n) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const num = (x, max) => {
+    const v = Math.round(Number(x) || 0);
+    return Math.min(max, Math.max(0, v));
+  };
+  const isDay = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+  const okId = (x) => /^[a-z0-9]{1,20}$/i.test(String(x || ''));
+
+  /** One food item, trimmed and clamped. Null if it has no name. */
+  function cleanItem(x) {
+    if (!x || typeof x !== 'object') return null;
+    const name = clip(x.name, 60);
+    if (!name) return null;
+    return { name, portion: clip(x.portion, 40), cal: num(x.cal, 5000), protein: num(x.protein, 1000), carbs: num(x.carbs, 1000), fat: num(x.fat, 1000) };
+  }
+  const cleanItems = (list) => (Array.isArray(list) ? list.map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS) : []);
+
+  function migrate(v) {
+    const st = v && typeof v === 'object' && v.v === 1 ? v : { v: 1 };
+    const t = st.targets && typeof st.targets === 'object' ? st.targets : {};
+    st.targets = { cal: num(t.cal, 20000), protein: num(t.protein, 2000), carbs: num(t.carbs, 2000), fat: num(t.fat, 2000) };
+    st.meals = Array.isArray(st.meals) ? st.meals.filter((m) => m && okId(m.id) && isDay(m.day)) : [];
+    for (const m of st.meals) m.items = cleanItems(m.items);
+    if (!st.lastRun || typeof st.lastRun !== 'object') st.lastRun = null;
+    return st;
+  }
+
+  const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+  /** Drops meals older than 30 days. Returns the ids dropped that had photos (the server deletes those files). */
+  function tidy(st, today) {
+    const gone = st.meals.filter((m) => daysBetween(m.day, today) > KEEP_DAYS);
+    st.meals = st.meals.filter((m) => !gone.includes(m));
+    return gone.filter((m) => m.photo).map((m) => m.id);
+  }
+
+  /** His changes. body.op: targets.set | meal.add | meal.items | meal.del. */
+  function op(st, body, today, newId) {
+    const b = body || {};
+    if (b.op === 'targets.set') {
+      st.targets = { cal: num(b.cal, 20000), protein: num(b.protein, 2000), carbs: num(b.carbs, 2000), fat: num(b.fat, 2000) };
+      return { ok: true };
+    }
+    if (b.op === 'meal.add') {
+      const kind = KINDS.includes(b.kind) ? b.kind : null;
+      if (!kind) return { ok: false, error: 'Pick a photo, type what you ate, or enter numbers.' };
+      const id = okId(b.id) ? b.id : newId();
+      if (st.meals.some((m) => m.id === id)) return { ok: false, error: 'That meal is already logged.' };
+      if (st.meals.filter((m) => m.day === today).length >= PER_DAY) return { ok: false, error: 'That’s 30 meals today. Delete one first.' };
+      const text = clip(b.text, 300);
+      const items = kind === 'manual' ? cleanItems(b.items) : [];
+      if (kind === 'text' && !text) return { ok: false, error: 'Type what you ate.' };
+      if (kind === 'manual' && !items.length) return { ok: false, error: 'Add a food with its calories.' };
+      st.meals.push({ id, day: today, at: new Date().toISOString(), kind, text, note: clip(b.note, 200), photo: kind === 'photo', status: kind === 'manual' ? 'manual' : 'waiting', by: 'you', edited: false, estNote: '', items });
+      return { ok: true, id };
+    }
+    const m = st.meals.find((x) => x.id === b.id);
+    if (b.op === 'meal.items') {
+      if (!m) return { ok: false, error: 'That meal is gone. Reload the page.' };
+      const items = cleanItems(b.items);
+      if (!items.length) return { ok: false, error: 'Keep at least one food, or delete the meal.' };
+      m.items = items;
+      m.edited = true;
+      if (m.status === 'waiting') m.status = 'manual';
+      return { ok: true };
+    }
+    if (b.op === 'meal.del') {
+      if (!m) return { ok: true, removed: null };
+      st.meals = st.meals.filter((x) => x !== m);
+      return { ok: true, removed: m.photo ? m.id : null };
+    }
+    return { ok: false, error: 'Unknown change.' };
+  }
+
+  /** The meals waiting for an estimate, oldest first (at most 10 a run). */
+  const pending = (st) => st.meals.filter((m) => m.status === 'waiting' && !m.edited).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(0, 10);
+
+  /** The content loop's estimates: [{ id, items, note }]. Fills only waiting, unedited meals. */
+  function addEstimates(st, list, at) {
+    let filled = 0;
+    let skipped = 0;
+    for (const e of Array.isArray(list) ? list.slice(0, 20) : []) {
+      const m = e && st.meals.find((x) => x.id === e.id);
+      const items = cleanItems(e && e.items);
+      if (!m || m.status !== 'waiting' || m.edited || !items.length) {
+        skipped++;
+        continue;
+      }
+      m.items = items;
+      m.status = 'estimated';
+      m.by = 'job';
+      m.estNote = clip(e.note, 200);
+      filled++;
+    }
+    st.lastRun = { at: at || new Date().toISOString(), filled };
+    return { filled, skipped };
+  }
+
+  const sum = (items, k) => items.reduce((s, i) => s + (i[k] || 0), 0);
+  const mealTotals = (m) => ({ cal: sum(m.items, 'cal'), protein: sum(m.items, 'protein'), carbs: sum(m.items, 'carbs'), fat: sum(m.items, 'fat') });
+  /** One day's totals. */
+  function day(st, d) {
+    const ms = st.meals.filter((m) => m.day === d);
+    const t = { cal: 0, protein: 0, carbs: 0, fat: 0, meals: ms.length, waiting: ms.filter((m) => m.status === 'waiting').length };
+    for (const m of ms) {
+      const x = mealTotals(m);
+      for (const k of ['cal', 'protein', 'carbs', 'fat']) t[k] += x[k];
+    }
+    return t;
+  }
+  const n = (x) => Number(x).toLocaleString('en-US');
+  /** "1,450 of 3,000 cal · 120 of 190 g protein", plus how many are still waiting. */
+  function status(st, today) {
+    const d = day(st, today);
+    if (!d.meals) return 'No food logged today';
+    const cal = st.targets.cal ? `${n(d.cal)} of ${n(st.targets.cal)} cal` : `${n(d.cal)} cal`;
+    const pro = st.targets.protein ? `${n(d.protein)} of ${n(st.targets.protein)} g protein` : `${n(d.protein)} g protein`;
+    return [cal, pro, d.waiting ? `${d.waiting} waiting for an estimate` : ''].filter(Boolean).join(' · ');
+  }
+
+  CM.foodRules = { migrate, op, pending, addEstimates, day, mealTotals, status, tidy, cleanItems, MAX_ITEMS };
+})(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
+</script>
+<script>
+/*
  * Coach: a simple daily check-in. Did you train or rest today, and which habits did you hit.
  * Saved in the store under 'coach' (shared by every device through the server).
  * The Studio's Coach desk shows today's check-in inline; this page adds the last 14 days and
  * lets you change the habit list.
+ *
+ * Food: snap a meal, type it, or enter numbers. Photos and typed meals wait on the server until the content loop
+ * (six runs a day) posts an estimate; any number can be fixed. The server keeps the record under 'food'
+ * (js/food-rules.js, shared with it): the page sends one change at a time to POST /api/food and takes the copy back.
  */
 (function () {
   'use strict';
@@ -2828,8 +3009,106 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     },
   });
 
+  /* ---------- Food log ---------- */
+  const R = CM.foodRules;
+  const FKEY = 'food';
+  let food = R.migrate(CM.store.get(FKEY, null));
+  let fmsg = '';
+  let editing = null;
+  const fToday = () => (CM.day && CM.day.today ? CM.day.today() : dayKey());
+  const n = (x) => Number(x || 0).toLocaleString('en-US');
+  const takeFood = (v) => {
+    food = R.migrate(v);
+    CM.store.keep(FKEY, food);
+  };
+  function foodChange(body) {
+    if (!CM.server) {
+      const r = R.op(food, body, fToday(), uid);
+      fmsg = r.ok ? '' : r.error;
+      if (r.ok) CM.store.keep(FKEY, food);
+      render();
+      return Promise.resolve(r);
+    }
+    fmsg = 'Saving…';
+    render();
+    return CM.store.send(FKEY, '/api/food', body).then((j) => {
+      if (j.last && j.food) takeFood(j.food);
+      fmsg = j.ok ? '' : j.error || 'Couldn’t save that.';
+      render();
+      return j;
+    });
+  }
+  /** The phone's photo, shrunk to 800 px on its longest side, as a JPEG data URL. */
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        let q = 0.8;
+        let d = c.toDataURL('image/jpeg', q);
+        while (d.length > 900000 && q > 0.35) d = c.toDataURL('image/jpeg', (q -= 0.15));
+        res(d);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        rej(new Error('That file isn’t a photo the browser can open.'));
+      };
+      img.src = url;
+    });
+  }
+  const F = (CM.food = {
+    status: () => R.status(food, fToday()),
+    today: () => R.day(food, fToday()),
+    targets: () => ({ ...food.targets }),
+  });
+  const FIELDS = [['name', 'Food', 'text', 60], ['portion', 'Portion', 'text', 40], ['cal', 'Cal', 'number'], ['protein', 'Protein g', 'number'], ['carbs', 'Carbs g', 'number'], ['fat', 'Fat g', 'number']];
+  function mealHtml(m) {
+    const x = R.mealTotals(m);
+    const title = m.text || m.note || (m.kind === 'photo' ? 'Photo meal' : (m.items[0] && m.items[0].name) || 'Meal');
+    const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const badge = m.status === 'waiting' ? 'Waiting for an estimate' : m.status === 'estimated' ? (m.edited ? 'Estimated, you edited' : 'Estimated') : 'Your numbers';
+    const thumb = m.photo && CM.server ? `<img class="fd-thumb" src="/api/food/photo/${esc(m.id)}" alt="Meal photo" loading="lazy">` : '';
+    let body;
+    if (editing === m.id) {
+      const rows = m.items.concat([{ name: '', portion: '', cal: '', protein: '', carbs: '', fat: '' }]);
+      body = `<div class="fd-edit">${rows.map((it, i) => `<div class="fd-er">${FIELDS.map(([f, label, type, max]) => `<label><span>${label}</span><input data-f="${f}" data-i="${i}" type="${type}"${type === 'number' ? ' inputmode="numeric" min="0"' : ` maxlength="${max}"`} value="${esc(it[f] ?? '')}"></label>`).join('')}</div>`).join('')}</div>
+        <div class="row"><button class="btn small" type="button" data-save="${esc(m.id)}">Save</button><button class="btn small ghost" type="button" data-cancel>Cancel</button></div>`;
+    } else if (m.status === 'waiting') {
+      body = '<p class="fine">Waiting for an estimate. The content loop checks about every 3 hours, 7 AM to 10 PM.</p>';
+    } else {
+      body = `<ul class="fd-items">${m.items.map((i) => `<li><span>${esc(i.name)}${i.portion ? ` · ${esc(i.portion)}` : ''}</span><b>${n(i.cal)} cal · ${n(i.protein)}g P</b></li>`).join('')}</ul>${m.estNote ? `<p class="fine">${esc(m.estNote)}</p>` : ''}`;
+    }
+    const tools = editing === m.id ? '' : `<div class="row"><button class="btn small ghost" type="button" data-edit="${esc(m.id)}">${m.status === 'waiting' ? 'Enter numbers' : 'Edit'}</button><button class="btn small ghost" type="button" data-delmeal="${esc(m.id)}">Delete</button></div>`;
+    return `<div class="fd-meal" data-id="${esc(m.id)}">${thumb}<div class="fd-mb"><header><b>${esc(title)}</b><span class="fine">${time} · ${badge}${m.status === 'waiting' ? '' : ` · ${n(x.cal)} cal · ${n(x.protein)}g protein`}</span></header>${body}${tools}</div></div>`;
+  }
+  function renderFood() {
+    const $ = (id) => root.querySelector('#' + id);
+    if (!$('fdCard')) return;
+    const t = food.targets;
+    const d = R.day(food, fToday());
+    const bar = (label, v, goal, unit) => `<div class="fd-bar"><div><span>${label}</span><b>${n(v)}${goal ? ` of ${n(goal)}` : ''}${unit}</b></div><i><u style="width:${goal ? Math.min(100, Math.round((v / goal) * 100)) : 0}%"></u></i></div>`;
+    $('fdToday').innerHTML = bar('Calories', d.cal, t.cal, ' cal') + bar('Protein', d.protein, t.protein, ' g protein') + bar('Carbs', d.carbs, t.carbs, ' g carbs') + bar('Fat', d.fat, t.fat, ' g fat');
+    for (const [id, k] of [['fdCal', 'cal'], ['fdPro', 'protein'], ['fdCarb', 'carbs'], ['fdFat', 'fat']]) if (document.activeElement !== $(id)) $(id).value = t[k] || '';
+    $('fdMsg').textContent = fmsg;
+    const ms = food.meals.filter((m) => m.day === fToday()).sort((a, b) => (a.at < b.at ? 1 : -1));
+    $('fdList').innerHTML = ms.length ? ms.map(mealHtml).join('') : '<p class="empty">Nothing logged today. Snap a meal, type it, or add numbers.</p>';
+    $('fdWeek').innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const k = dayKey(back(6 - i));
+      const x = R.day(food, k);
+      const over = t.cal && x.cal > t.cal * 1.1 ? ' over' : t.cal && x.cal >= t.cal * 0.9 ? ' hit' : '';
+      return `<div class="fd-day${over}"><span>${back(6 - i).toLocaleDateString('en-US', { weekday: 'short' })}</span><b>${x.meals ? n(x.cal) : '·'}</b><small>${x.meals ? `${n(x.protein)}g P` : ''}</small></div>`;
+    }).join('');
+  }
+
   function render() {
     if (!root) return;
+    renderFood();
     const t = C.today();
     const $ = (id) => root.querySelector('#' + id);
     $('coTrain').innerHTML = ['trained', 'rest']
@@ -2853,6 +3132,26 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   function onClick(e) {
+    const ed = e.target.closest('[data-edit]');
+    if (ed) {
+      editing = ed.dataset.edit;
+      return render();
+    }
+    if (e.target.closest('[data-cancel]')) {
+      editing = null;
+      return render();
+    }
+    const sv = e.target.closest('[data-save]');
+    if (sv) {
+      const box = root.querySelector(`.fd-meal[data-id="${sv.dataset.save}"]`);
+      const rows = {};
+      box.querySelectorAll('input[data-f]').forEach((inp) => ((rows[inp.dataset.i] ||= {})[inp.dataset.f] = inp.value));
+      const items = Object.keys(rows).sort((a, b) => a - b).map((i) => rows[i]).filter((it) => it.name && it.name.trim());
+      editing = null;
+      return foodChange({ op: 'meal.items', id: sv.dataset.save, items });
+    }
+    const dm = e.target.closest('[data-delmeal]');
+    if (dm) return foodChange({ op: 'meal.del', id: dm.dataset.delmeal });
     const tb = e.target.closest('[data-train]');
     if (tb) return C.setTrain(tb.dataset.train);
     const del = e.target.closest('[data-del]');
@@ -2863,12 +3162,36 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
   }
   function onChange(e) {
+    if (e.target.id === 'fdPhoto' && e.target.files && e.target.files[0]) {
+      const inp = e.target;
+      const note = root.querySelector('#fdNote');
+      fmsg = 'Sending photo…';
+      render();
+      shrink(inp.files[0])
+        .then((photo) => foodChange({ op: 'meal.add', kind: 'photo', photo, note: note.value }).then((j) => j.ok && (note.value = '')))
+        .catch((err) => {
+          fmsg = err.message;
+          render();
+        })
+        .finally(() => (inp.value = ''));
+      return;
+    }
     const cb = e.target.closest('[data-habit]');
     if (cb) C.toggleHabit(cb.dataset.habit);
     if (e.target.id === 'coNote') C.setNote(e.target.value);
   }
   function onSubmit(e) {
     e.preventDefault();
+    const v = (id) => root.querySelector('#' + id).value;
+    if (e.target.id === 'fdTargets') return foodChange({ op: 'targets.set', cal: v('fdCal'), protein: v('fdPro'), carbs: v('fdCarb'), fat: v('fdFat') });
+    if (e.target.id === 'fdText') {
+      if (!v('fdTextIn').trim()) return;
+      return foodChange({ op: 'meal.add', kind: 'text', text: v('fdTextIn') }).then((j) => j.ok && (root.querySelector('#fdTextIn').value = ''));
+    }
+    if (e.target.id === 'fdManual') {
+      if (!v('fdmName').trim()) return;
+      return foodChange({ op: 'meal.add', kind: 'manual', items: [{ name: v('fdmName'), cal: v('fdmCal'), protein: v('fdmPro') }] }).then((j) => j.ok && e.target.reset());
+    }
     const inp = root.querySelector('#coNew');
     const name = inp.value.trim().slice(0, 40);
     if (!name) return;
@@ -2880,14 +3203,29 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   CM.panels.coach = {
-    eyebrow: 'Coach · daily check-in',
-    sub: 'Did you train or rest today, and which habits did you hit. One tap a day.',
+    eyebrow: 'Coach · food and check-in',
+    sub: 'Snap or type what you eat and see it against your targets. Then one tap: did you train or rest, and which habits did you hit.',
     status: () => C.status(),
-    summary: () => `Coach: ${C.status()}. Trained ${C.trainedThisWeek()} of the last 7 days.`,
+    summary: () => `Coach: ${C.status()}. Trained ${C.trainedThisWeek()} of the last 7 days. Food today: ${F.status()}.`,
     mount(el) {
       root = el;
       el.innerHTML = `
       <div class="grid">
+        <article class="card s12" id="fdCard"><header class="card-h"><h3>Food</h3><span class="fine" id="fdMsg" role="status"></span></header>
+          <div class="fd-today" id="fdToday"></div>
+          <div class="fd-add">
+            <label class="btn fd-snap" for="fdPhoto">Snap a meal</label><input id="fdPhoto" class="sr" type="file" accept="image/*" capture="environment">
+            <label class="sr" for="fdNote">Note for the photo</label><input id="fdNote" class="grow" maxlength="200" placeholder="Optional note, like “large bowl”" autocomplete="off">
+          </div>
+          <form class="row" id="fdText"><label class="sr" for="fdTextIn">What you ate</label><input id="fdTextIn" class="grow" maxlength="300" placeholder="Or type it: 2 eggs, toast, a protein shake" autocomplete="off"><button class="btn" type="submit">Log it</button></form>
+          <p class="fine">Photos and typed meals are estimated by the content loop within about 3 hours. Estimates are guesses, so fix any number.</p>
+          <div class="fd-list" id="fdList"></div>
+          <form class="row fd-man" id="fdManual"><label class="sr" for="fdmName">Food</label><input id="fdmName" class="grow" maxlength="60" placeholder="Add numbers yourself: food" autocomplete="off"><label class="sr" for="fdmCal">Calories</label><input id="fdmCal" type="number" inputmode="numeric" min="0" placeholder="cal"><label class="sr" for="fdmPro">Protein</label><input id="fdmPro" type="number" inputmode="numeric" min="0" placeholder="protein g"><button class="btn" type="submit">Add</button></form>
+          <form class="fd-targets" id="fdTargets"><span class="fine">Daily targets</span>
+            <label><span>Calories</span><input id="fdCal" type="number" inputmode="numeric" min="0"></label><label><span>Protein g</span><input id="fdPro" type="number" inputmode="numeric" min="0"></label><label><span>Carbs g</span><input id="fdCarb" type="number" inputmode="numeric" min="0"></label><label><span>Fat g</span><input id="fdFat" type="number" inputmode="numeric" min="0"></label>
+            <button class="btn" type="submit">Save targets</button></form>
+          <h4 class="fd-h">Last 7 days</h4><div class="fd-week" id="fdWeek"></div>
+        </article>
         <article class="card s6"><header class="card-h"><h3>Today</h3><span class="fine" id="coSum"></span></header>
           <div class="seg co-seg" id="coTrain" role="group" aria-label="Training today"></div>
           <div class="co-habits" id="coHabits"></div>
@@ -2905,6 +3243,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
       render();
+      if (CM.server && CM.store.pull) {
+        CM.store.pull(FKEY).then((v) => {
+          if (v && root) {
+            takeFood(v);
+            render();
+          }
+        });
+      }
     },
     unmount() {
       if (root) {
@@ -10328,7 +10674,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'jarvis', name: 'Jarvis', role: 'Chief of staff', col: '#9fc4ff', live: true, job: 'Talk or type. Jarvis answers out loud, tells you how everything is doing, and opens any page by name.' },
     { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', live: true, open: 'planner', job: 'Today and the next 6 days in one list: work shifts, school, the training check-in, posts and bills, plus your own to-dos.' },
     { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
-    { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
+    { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'Food by photo or text against your targets, and one tap a day: trained or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Logs spending from your email, plans savings and trips. Look-only: it never connects to your bank or moves money.' },
     { id: 'career', name: 'Career', role: 'Jobs and internships', col: '#8fd0a0', live: true, open: 'career', job: 'Banking, finance and accounting jobs and internships, with each application written for you to proofread. Nothing is sent until you tap Approve; then Claude in Chrome applies on company sites and you tap Submit on LinkedIn, Indeed and Handshake.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
@@ -10677,7 +11023,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return `<p>${esc(a.job)}</p><div class="st-seg" role="group" aria-label="Training today">${['trained', 'rest'].map((v) => `<button type="button" data-train="${v}" aria-pressed="${t.train === v}">${v === 'trained' ? 'Trained' : 'Rest day'}</button>`).join('')}</div>
         ${C.habits().map((h) => `<label class="st-habit"><input type="checkbox" data-habit="${h.id}"${t.done.includes(h.id) ? ' checked' : ''}><span>${esc(h.name)}</span></label>`).join('')}
         <dl class="st-kv" style="margin-top:12px"><dt>This week</dt><dd>Trained ${C.trainedThisWeek()} of the last 7 days</dd><dt>Streak</dt><dd>${streak} day${streak === 1 ? '' : 's'} checked in</dd></dl>
-        <div class="st-acts">${open('coach', 'History and habits')}</div>`;
+        ${CM.food ? `<h3>Food today</h3><p class="st-food">${esc(CM.food.status())}</p>` : ''}
+        <div class="st-acts">${open('coach', CM.food ? 'Log food, history and habits' : 'History and habits')}</div>`;
     }
     if (a.id === 'writer' && CM.writer) {
       const W = CM.writer;

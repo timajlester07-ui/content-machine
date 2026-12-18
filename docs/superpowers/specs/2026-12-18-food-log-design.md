@@ -11,7 +11,7 @@
 - **Log a meal on the Coach page** in one of three ways: a photo (phone camera), a typed description, or numbers he types himself.
 - **Estimates fill in on their own.** A waiting meal shows "Waiting for an estimate". The next loop run fills in each item's name, portion, calories, protein, carbs and fat.
 - **He can correct anything.** Any item can be edited, and a meal he edits is never overwritten by a later run.
-- **Today against targets.** Calories and protein so far against targets he types in, plus the last 7 days.
+- **Today against targets.** Calories, protein, carbs and fat so far against targets he types in, plus the last 7 days. Starting numbers were given to the owner in chat; they live only in his record, never in the repo.
 - **Food shows elsewhere.** Today's food line appears in the Coach status, on the Studio's Coach desk and in the summary Jarvis reads.
 
 ## Non-goals

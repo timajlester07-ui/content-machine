@@ -26,7 +26,7 @@
     { id: 'jarvis', name: 'Jarvis', role: 'Chief of staff', col: '#9fc4ff', live: true, job: 'Talk or type. Jarvis answers out loud, tells you how everything is doing, and opens any page by name.' },
     { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', live: true, open: 'planner', job: 'Today and the next 6 days in one list: work shifts, school, the training check-in, posts and bills, plus your own to-dos.' },
     { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
-    { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
+    { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'Food by photo or text against your targets, and one tap a day: trained or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Logs spending from your email, plans savings and trips. Look-only: it never connects to your bank or moves money.' },
     { id: 'career', name: 'Career', role: 'Jobs and internships', col: '#8fd0a0', live: true, open: 'career', job: 'Banking, finance and accounting jobs and internships, with each application written for you to proofread. Nothing is sent until you tap Approve; then Claude in Chrome applies on company sites and you tap Submit on LinkedIn, Indeed and Handshake.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
@@ -375,7 +375,8 @@
       return `<p>${esc(a.job)}</p><div class="st-seg" role="group" aria-label="Training today">${['trained', 'rest'].map((v) => `<button type="button" data-train="${v}" aria-pressed="${t.train === v}">${v === 'trained' ? 'Trained' : 'Rest day'}</button>`).join('')}</div>
         ${C.habits().map((h) => `<label class="st-habit"><input type="checkbox" data-habit="${h.id}"${t.done.includes(h.id) ? ' checked' : ''}><span>${esc(h.name)}</span></label>`).join('')}
         <dl class="st-kv" style="margin-top:12px"><dt>This week</dt><dd>Trained ${C.trainedThisWeek()} of the last 7 days</dd><dt>Streak</dt><dd>${streak} day${streak === 1 ? '' : 's'} checked in</dd></dl>
-        <div class="st-acts">${open('coach', 'History and habits')}</div>`;
+        ${CM.food ? `<h3>Food today</h3><p class="st-food">${esc(CM.food.status())}</p>` : ''}
+        <div class="st-acts">${open('coach', CM.food ? 'Log food, history and habits' : 'History and habits')}</div>`;
     }
     if (a.id === 'writer' && CM.writer) {
       const W = CM.writer;

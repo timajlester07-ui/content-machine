@@ -3,7 +3,7 @@
  * server/food.mjs), so a change works the same in both places.
  *
  * The record (store.food, v 1), kept by the server:
- *   targets { cal, protein }: his daily targets, typed in (0 = not set)
+ *   targets { cal, protein, carbs, fat }: his daily targets, typed in (0 = not set)
  *   meals   [{ id, day 'YYYY-MM-DD', at ISO, kind 'photo'|'text'|'manual', text, note, photo bool,
  *              status 'waiting'|'estimated'|'manual', by 'you'|'job', edited, estNote,
  *              items [{ name, portion, cal, protein, carbs, fat }] }]
@@ -38,7 +38,7 @@
   function migrate(v) {
     const st = v && typeof v === 'object' && v.v === 1 ? v : { v: 1 };
     const t = st.targets && typeof st.targets === 'object' ? st.targets : {};
-    st.targets = { cal: num(t.cal, 20000), protein: num(t.protein, 2000) };
+    st.targets = { cal: num(t.cal, 20000), protein: num(t.protein, 2000), carbs: num(t.carbs, 2000), fat: num(t.fat, 2000) };
     st.meals = Array.isArray(st.meals) ? st.meals.filter((m) => m && okId(m.id) && isDay(m.day)) : [];
     for (const m of st.meals) m.items = cleanItems(m.items);
     if (!st.lastRun || typeof st.lastRun !== 'object') st.lastRun = null;
@@ -57,7 +57,7 @@
   function op(st, body, today, newId) {
     const b = body || {};
     if (b.op === 'targets.set') {
-      st.targets = { cal: num(b.cal, 20000), protein: num(b.protein, 2000) };
+      st.targets = { cal: num(b.cal, 20000), protein: num(b.protein, 2000), carbs: num(b.carbs, 2000), fat: num(b.fat, 2000) };
       return { ok: true };
     }
     if (b.op === 'meal.add') {
