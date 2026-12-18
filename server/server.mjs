@@ -20,6 +20,7 @@ import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
 import { loadMoney } from './money.mjs';
 import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
+import { loadFood, photoBytes, photoStore } from './food.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -79,6 +80,11 @@ const walletId = () => crypto.randomBytes(5).toString('hex');
 // Career's rules (js/career-rules.js, shared with the page), loaded and migrated the same way.
 const Career = loadCareer();
 store.career = Career.migrate(store.career);
+// Coach's food log (js/food-rules.js, shared with the page). Photos are files in DATA/food; meals older than 30 days go.
+const Food = loadFood();
+const photos = photoStore(DATA);
+store.food = Food.migrate(store.food);
+await photos.remove(Food.tidy(store.food, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())));
 
 // ---- Email inbox: what the daily email check found, for Wallet, Sales or Deals ----
 // A scheduled job reads your email (read-only) and posts what it found here. Wallet findings (purchases,
@@ -551,7 +557,7 @@ function loopRec() {
   return store.loop;
 }
 // Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
-const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet', 'career']);
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet', 'career', 'food']);
 
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -779,7 +785,8 @@ const server = http.createServer(async (req, res) => {
     // targets, never his contact details) and POST /api/career/jobs (adds jobs, fills missing applications and prep);
     // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
     // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs') && req.method === 'POST')) && inboxAuthed(req);
+    // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/food/estimates') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -856,6 +863,40 @@ const server = http.createServer(async (req, res) => {
       } else r = Money.op(store.wallet, b || {}, nyDay(), walletId);
       if (r.ok) await writeJSON('store.json', store);
       return send(res, r.ok ? 200 : 400, { ...r, wallet: store.wallet });
+    }
+
+    // Coach's food log. His changes (passcode) come one at a time and get the record back; a photo meal saves its
+    // picture as a file. The content loop reads what's waiting and posts estimates (job token or passcode).
+    if (p === '/api/food' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 1_000_000)) || '{}') || {};
+      const today = nyDay();
+      let buf = null;
+      if (b.op === 'meal.add' && b.kind === 'photo') {
+        buf = photoBytes(b.photo);
+        if (!buf) return send(res, 400, { ok: false, error: 'That photo didn’t come through. Try again.', food: store.food });
+      }
+      const r = Food.op(store.food, { ...b, photo: undefined }, today, walletId);
+      if (r.ok && buf) await photos.save(r.id, buf);
+      if (r.ok) {
+        await photos.remove([r.removed, ...Food.tidy(store.food, today)].filter(Boolean));
+        await writeJSON('store.json', store);
+      }
+      return send(res, r.ok ? 200 : 400, { ...r, food: store.food });
+    }
+    if (p === '/api/food/pending' && req.method === 'GET') {
+      const meals = Food.pending(store.food).map((m) => ({ id: m.id, day: m.day, at: m.at, kind: m.kind, text: m.text, note: m.note, photo: m.photo ? `${PUBLIC_URL}/api/food/photo/${m.id}` : null }));
+      return send(res, 200, { meals, targets: store.food.targets, how: 'Estimate each meal: items [{ name, portion, cal, protein, carbs, fat }] and a short note; POST { estimates: [{ id, items, note }] } to /api/food/estimates.' });
+    }
+    if (p === '/api/food/estimates' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 100_000)) || '{}') || {};
+      const r = Food.addEstimates(store.food, b.estimates);
+      await writeJSON('store.json', store);
+      return send(res, 200, { ok: true, ...r });
+    }
+    const fp = p.match(/^\/api\/food\/photo\/([a-z0-9]{1,20})$/i);
+    if (fp && req.method === 'GET') {
+      const img = store.food.meals.some((m) => m.id === fp[1] && m.photo) ? await photos.read(fp[1]) : null;
+      return img ? send(res, 200, img, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' }) : send(res, 404, 'Not found');
     }
 
     // Career: the daily Career check reads the brief and adds jobs (job token or passcode); the page changes the
