@@ -79,9 +79,11 @@
   // (through CM.inbox below).
   let inbox = Object.assign({ items: [], lastRun: null, logged: [] }, (CM.server && CM.server.inbox) || {});
   if (!Array.isArray(inbox.logged)) inbox.logged = [];
-  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals' };
+  // Job emails (applied, interview, rejected, offer) belong to Career; they never show here.
+  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals', applied: 'career', interview: 'career', rejected: 'career', offer: 'career' };
   const deskOf = (it) => DESK_OF[it.kind] || 'wallet';
   const mine = () => inbox.items.filter((i) => deskOf(i) === 'wallet');
+  const myLogged = () => inbox.logged.filter((i) => deskOf(i) === 'wallet');
   const watchers = new Set();
   const told = () => {
     redraw();
@@ -288,7 +290,7 @@
   }
   /** Undo one finding the email check applied. The server reverses it and sends the record back. */
   function undoMail(id) {
-    const it = inbox.logged.find((i) => i.id === id);
+    const it = myLogged().find((i) => i.id === id);
     if (!it || it.status !== 'auto' || !CM.server) return;
     it.status = 'undone';
     redraw();
@@ -304,6 +306,8 @@
   /** Email items for another desk. `done` means you added it there; `dismissed` means you skipped it. */
   CM.inbox = {
     items: (desk) => inbox.items.filter((i) => deskOf(i) === desk),
+    /** What the email check applied by itself for a desk (status 'auto', or 'undone' after Undo). */
+    logged: (desk) => inbox.logged.filter((i) => deskOf(i) === desk),
     lastRun: () => inbox.lastRun,
     resolve: (id, status) => resolveMail(id, status === 'done' ? 'done' : 'dismissed'),
     refresh: () => refreshInbox(),
@@ -330,7 +334,8 @@
       .join('');
   }
   function loggedHTML() {
-    const list = inbox.logged.slice(0, 25);
+    const all = myLogged();
+    const list = all.slice(0, 25);
     if (!list.length) return '<li class="empty">Nothing logged from your email in the last 30 days.</li>';
     return (
       list
@@ -339,7 +344,7 @@
           const src = CM.inbox.source(it);
           return `<li class="w-mail${undone ? ' w-undone' : ''}"><div><b>${esc(it.title)}</b><small>${esc(facts(it))}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${undone ? '<span class="tag">Undone</span>' : `<button class="btn small" type="button" data-mail-undo="${esc(it.id)}">Undo</button>`}</div></li>`;
         })
-        .join('') + (inbox.logged.length > list.length ? `<li class="empty">And ${inbox.logged.length - list.length} more from the last 30 days.</li>` : '')
+        .join('') + (all.length > list.length ? `<li class="empty">And ${all.length - list.length} more from the last 30 days.</li>` : '')
     );
   }
 
@@ -423,7 +428,7 @@
     $('wNeedsCard').hidden = !needs;
     setHTML($('wNeeds'), needs);
     const run = inbox.lastRun;
-    $('wLogCard').hidden = !run && !inbox.logged.length;
+    $('wLogCard').hidden = !run && !myLogged().length;
     $('wLogWhen').textContent = run ? `Last check ${D.rel(D.key(new Date(run.at)))}` : '';
     setHTML($('wLog'), loggedHTML());
 

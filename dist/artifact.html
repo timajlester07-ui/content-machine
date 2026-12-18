@@ -566,6 +566,49 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .banner.stop { border-color: rgba(255, 97, 97, 0.6); background: rgba(255, 97, 97, 0.08); }
 .banner.warn { border-color: rgba(255, 176, 59, 0.55); background: rgba(255, 176, 59, 0.07); }
 .banner.info { border-color: rgba(255, 179, 71, 0.4); background: rgba(255, 179, 71, 0.05); }
+
+/* Career */
+.cr-line { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.cr-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(143, 208, 160, 0.45); color: #8fd0a0; font-size: 13px; }
+.cr-job { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 12px; display: grid; gap: 10px; min-width: 0; }
+.cr-job:first-child { margin-top: 0; }
+.cr-top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; justify-content: space-between; }
+.cr-top > div { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cr-t { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.cr-top small { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.cr-job .fine, .cr-job .w-h4 { margin: 0; }
+.cr-exp { display: grid; gap: 6px; }
+.cr-exp > b { font-weight: 500; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.cr-b { display: grid; gap: 4px; }
+.cr-bul { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.cr-bul input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: #8fd0a0; }
+.cr-bul span { min-width: 0; overflow-wrap: anywhere; }
+.cr-reword { margin-left: 28px; width: calc(100% - 28px); min-width: 0; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; color: var(--ink); font: 13px var(--f-ui); outline: none; }
+.cr-reword:focus { border-color: var(--accent); }
+.cr-msg { display: grid; gap: 8px; }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.cr-grid .field, .cr-msg .field, .cr-job > .field { flex: none; }
+.cr-on { max-width: 260px; }
+.cr-copy { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.cr-copy > div { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cr-copy small { color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-prep { margin-top: 6px; font-size: 13px; }
+.cr-prep summary { cursor: pointer; color: var(--dim); font-size: 12px; }
+.cr-prep ol { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; }
+.cr-prep li { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.cr-prep li small { color: var(--dim); white-space: pre-wrap; }
+.cr-mexp { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; display: grid; gap: 8px; min-width: 0; }
+.cr-mb { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.cr-mb > input, .cr-mb > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cr-mb > input { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 13px var(--f-ui); outline: none; }
+.cr-mb > input:focus { border-color: var(--accent); }
+.cr-chips, .cr-kinds { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.cr-chips { gap: 6px; }
+.cr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; max-width: 100%; overflow-wrap: anywhere; }
+.cr-kinds label { display: flex; gap: 6px; align-items: center; margin: 0; }
+.cr-form > input, .cr-form > select { flex: 1 1 140px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; color: var(--ink); font: 14px var(--f-ui); outline: none; }
+.cr-job a.btn, #crMatches a.btn { text-decoration: none; color: var(--ink); }
+#crTrack select[data-status] { width: auto; min-width: 150px; }
 </style>
 <style>
 /* The Studio: Jarvis's home page. A ring of desks around Jarvis; working desks are lit, the rest wait
@@ -3972,9 +4015,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   // (through CM.inbox below).
   let inbox = Object.assign({ items: [], lastRun: null, logged: [] }, (CM.server && CM.server.inbox) || {});
   if (!Array.isArray(inbox.logged)) inbox.logged = [];
-  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals' };
+  // Job emails (applied, interview, rejected, offer) belong to Career; they never show here.
+  const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals', applied: 'career', interview: 'career', rejected: 'career', offer: 'career' };
   const deskOf = (it) => DESK_OF[it.kind] || 'wallet';
   const mine = () => inbox.items.filter((i) => deskOf(i) === 'wallet');
+  const myLogged = () => inbox.logged.filter((i) => deskOf(i) === 'wallet');
   const watchers = new Set();
   const told = () => {
     redraw();
@@ -4181,7 +4226,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
   /** Undo one finding the email check applied. The server reverses it and sends the record back. */
   function undoMail(id) {
-    const it = inbox.logged.find((i) => i.id === id);
+    const it = myLogged().find((i) => i.id === id);
     if (!it || it.status !== 'auto' || !CM.server) return;
     it.status = 'undone';
     redraw();
@@ -4197,6 +4242,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   /** Email items for another desk. `done` means you added it there; `dismissed` means you skipped it. */
   CM.inbox = {
     items: (desk) => inbox.items.filter((i) => deskOf(i) === desk),
+    /** What the email check applied by itself for a desk (status 'auto', or 'undone' after Undo). */
+    logged: (desk) => inbox.logged.filter((i) => deskOf(i) === desk),
     lastRun: () => inbox.lastRun,
     resolve: (id, status) => resolveMail(id, status === 'done' ? 'done' : 'dismissed'),
     refresh: () => refreshInbox(),
@@ -4223,7 +4270,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       .join('');
   }
   function loggedHTML() {
-    const list = inbox.logged.slice(0, 25);
+    const all = myLogged();
+    const list = all.slice(0, 25);
     if (!list.length) return '<li class="empty">Nothing logged from your email in the last 30 days.</li>';
     return (
       list
@@ -4232,7 +4280,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           const src = CM.inbox.source(it);
           return `<li class="w-mail${undone ? ' w-undone' : ''}"><div><b>${esc(it.title)}</b><small>${esc(facts(it))}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${undone ? '<span class="tag">Undone</span>' : `<button class="btn small" type="button" data-mail-undo="${esc(it.id)}">Undo</button>`}</div></li>`;
         })
-        .join('') + (inbox.logged.length > list.length ? `<li class="empty">And ${inbox.logged.length - list.length} more from the last 30 days.</li>` : '')
+        .join('') + (all.length > list.length ? `<li class="empty">And ${all.length - list.length} more from the last 30 days.</li>` : '')
     );
   }
 
@@ -4316,7 +4364,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('wNeedsCard').hidden = !needs;
     setHTML($('wNeeds'), needs);
     const run = inbox.lastRun;
-    $('wLogCard').hidden = !run && !inbox.logged.length;
+    $('wLogCard').hidden = !run && !myLogged().length;
     $('wLogWhen').textContent = run ? `Last check ${D.rel(D.key(new Date(run.at)))}` : '';
     setHTML($('wLog'), loggedHTML());
 
@@ -4657,6 +4705,1256 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     },
   };
   W._importCSV = importCSV; // for tests
+})();
+</script>
+<script>
+/*
+ * Career desk rules, shared by the page (js/panels/career.js) and the server (loaded in a vm sandbox by
+ * server/career.mjs), so a change works the same in both places.
+ *
+ * The record (store.career, v 1):
+ *   profile    { name, city, phone, email, linkedin }: only on the résumé print page and the apply page
+ *   school     { name, place, degree, grad 'YYYY-MM', gpa, coursework[] }
+ *   experience [{ id, section 'work'|'venture', title, org, place, from, to, bullets [{ id, text }] }]
+ *   skills, wins [{ id, text }]: wins are true facts that aren't on the résumé yet
+ *   answers    his standard answers (work authorization, start dates, hours, self-ID ...), filled once
+ *   targets    { kinds, where { city, remote }, fields, companies[], never[] (normalized orgs), perDay, weekly }
+ *   jobs       [{ id, key, title, org, place, where 'city'|'remote', kind, url, source, applyOn, posted, deadline,
+ *                 pay, score, why[], gaps[], status, want, pack, prep, applied, followUp { due, done },
+ *                 interview { date, note }, history [{ at, from, to, by 'you'|'job'|'email' }] }]
+ *   seen       { keys[], urls[] }: every job ever added, so a skipped or archived one never comes back
+ *   lastRun    { at, found, drafted, summary } from the daily Career check
+ *
+ * A pack's résumé bullets, skills and coursework must come from the master file; only he rewords a bullet.
+ * Nothing here submits anything: Approve is his tap, and the apply page shows APPROVED only after it.
+ */
+(function (CM) {
+  'use strict';
+  const KINDS = ['intern', 'parttime', 'fulltime'];
+  const STATUSES = ['new', 'ready', 'approved', 'applied', 'interview', 'offer', 'no', 'skipped', 'closed'];
+  const SOURCES = ['linkedin', 'indeed', 'handshake', 'company', 'web'];
+  const APPLY_ON = ['company', 'linkedin', 'indeed', 'handshake'];
+  const EMAIL_KINDS = ['applied', 'interview', 'rejected', 'offer'];
+  const FIELDS = ['accounting', 'finance', 'banking'];
+  const SECTIONS = ['work', 'venture'];
+  const ANSWER_KEYS = ['authorized', 'sponsorship', 'startIntern', 'startPart', 'startFull', 'hours', 'relocate', 'howHeard', 'selfId'];
+  const SELF_ID = "I don't wish to answer";
+  const FOLLOW_DAYS = 5;
+  const ID = /^[a-z0-9]{1,20}$/i;
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const MONTH = /^\d{4}-\d{2}$/;
+
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const has = (b, k) => Object.prototype.hasOwnProperty.call(b, k);
+  /** One line of text: no control characters, single spaces, trimmed and cut to n. */
+  const str = (x, n) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  /** Text that may keep its line breaks (answers, notes). */
+  const para = (x, n) =>
+    String(x ?? '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/ ?\n ?/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, n);
+  /** A list from an array or a comma string, each item cleaned and cut. */
+  const list = (x, max, each) => (Array.isArray(x) ? x : typeof x === 'string' ? x.split(',') : []).map((s) => str(s, each)).filter(Boolean).slice(0, max);
+  const uniq = (xs) => [...new Set(xs)];
+  const ok = () => ({ ok: true });
+  const fail = (error) => ({ ok: false, error });
+
+  function addDays(day, n) {
+    const [y, m, d] = String(day).split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  }
+  const words = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  const SUFFIX = new Set(['inc', 'llc', 'corp', 'corporation', 'co', 'company', 'ltd', 'plc']);
+  /** A company name for matching: lowercase, no punctuation, without Inc, LLC, Corp and the like at the end. */
+  function normOrg(s) {
+    const w = words(s);
+    while (w.length > 1 && SUFFIX.has(w[w.length - 1])) w.pop();
+    return w.join(' ');
+  }
+  /** One posting, whichever site it came from: company, title, kind of work and where. */
+  const keyOf = (j) => [normOrg(j.org), words(j.title).join(' '), j.kind || '', j.where || ''].join('|');
+
+  const gpaOk = (g) => g === '' || (isFinite(Number(g)) && Number(g) >= 0 && Number(g) <= 4);
+  const intIn = (x, lo, hi) => Number.isInteger(Number(x)) && Number(x) >= lo && Number(x) <= hi && String(x).trim() !== '';
+  const cleanItem = (x, n) => (ID.test(obj(x).id) && str(x.text, n) ? { id: x.id, text: str(x.text, n) } : null);
+  function cleanExp(x) {
+    const e = obj(x);
+    if (!ID.test(e.id) || !str(e.title, 80) || !str(e.org, 80)) return null;
+    return {
+      id: e.id,
+      section: SECTIONS.includes(e.section) ? e.section : 'work',
+      title: str(e.title, 80),
+      org: str(e.org, 80),
+      place: str(e.place, 80),
+      from: str(e.from, 20),
+      to: str(e.to, 20),
+      bullets: arr(e.bullets).map((b) => cleanItem(b, 300)).filter(Boolean),
+    };
+  }
+  function cleanTargets(x) {
+    const t = obj(x);
+    const kinds = arr(t.kinds).filter((k) => KINDS.includes(k));
+    const fields = list(t.fields, 10, 30);
+    const where = obj(t.where);
+    return {
+      kinds: kinds.length ? uniq(kinds) : KINDS.slice(),
+      where: { city: str(where.city, 80), remote: where.remote !== false },
+      fields: fields.length ? fields : FIELDS.slice(),
+      companies: list(t.companies, 40, 80),
+      never: uniq(list(t.never, 200, 80).map(normOrg).filter(Boolean)),
+      perDay: intIn(t.perDay, 1, 10) ? Number(t.perDay) : 3,
+      weekly: intIn(t.weekly, 1, 30) ? Number(t.weekly) : 5,
+    };
+  }
+
+  /** Any saved value to a v1 record; old valid data is kept, junk is dropped. */
+  function migrate(v) {
+    const o = obj(v);
+    const p = obj(o.profile);
+    const s = obj(o.school);
+    const a = obj(o.answers);
+    const seen = obj(o.seen);
+    const answers = {};
+    for (const k of ANSWER_KEYS) answers[k] = str(a[k], 300);
+    if (!answers.selfId) answers.selfId = SELF_ID;
+    return {
+      v: 1,
+      profile: { name: str(p.name, 120), city: str(p.city, 120), phone: str(p.phone, 120), email: str(p.email, 120), linkedin: str(p.linkedin, 120) },
+      school: { name: str(s.name, 80), place: str(s.place, 80), degree: str(s.degree, 80), grad: MONTH.test(s.grad) ? s.grad : '', gpa: gpaOk(str(s.gpa, 5)) ? str(s.gpa, 5) : '', coursework: list(s.coursework, 12, 60) },
+      experience: arr(o.experience).map(cleanExp).filter(Boolean),
+      skills: arr(o.skills).map((x) => cleanItem(x, 60)).filter(Boolean),
+      wins: arr(o.wins).map((x) => cleanItem(x, 300)).filter(Boolean),
+      answers,
+      targets: cleanTargets(o.targets),
+      jobs: arr(o.jobs)
+        .filter((j) => ID.test(obj(j).id) && str(j.title, 120) && STATUSES.includes(j.status))
+        .map((j) => Object.assign({}, j, { history: arr(j.history) })),
+      seen: { keys: arr(seen.keys).filter((k) => typeof k === 'string').slice(-2000), urls: arr(seen.urls).filter((k) => typeof k === 'string').slice(-2000) },
+      lastRun: o.lastRun && typeof o.lastRun === 'object' ? o.lastRun : null,
+    };
+  }
+
+  // ---------- helpers on a record ----------
+  const bulletIds = (c) => c.experience.flatMap((e) => e.bullets.map((b) => b.id));
+  const findBullet = (c, id) => {
+    for (const e of c.experience) for (const b of e.bullets) if (b.id === id) return b;
+    return null;
+  };
+  const takenId = (c, id) => c.experience.some((e) => e.id === id) || bulletIds(c).includes(id) || c.skills.some((x) => x.id === id) || c.wins.some((x) => x.id === id);
+  const pickId = (c, b, newId) => {
+    if (b.id != null && !ID.test(b.id)) return null;
+    const id = b.id || newId();
+    return ID.test(id) && !takenId(c, id) ? id : null;
+  };
+  const unlocked = (j) => j.status === 'new' || j.status === 'ready';
+  /** Take bullet ids out of every pack he hasn't approved or sent. */
+  function dropFromPacks(c, ids) {
+    for (const j of c.jobs) {
+      if (!j.pack || !unlocked(j)) continue;
+      j.pack.bullets = arr(j.pack.bullets).filter((x) => !ids.includes(x));
+      for (const id of ids) if (j.pack.edits) delete j.pack.edits[id];
+    }
+  }
+  function move(j, to, by, today) {
+    j.history = arr(j.history);
+    j.history.push({ at: today, from: j.status, to, by });
+    j.status = to;
+  }
+  /** Answers from the job or from him: up to max (6) of { q, a }. Null if any is malformed. */
+  function cleanAnswers(x, max = 6) {
+    if (!Array.isArray(x) || x.length > max) return null;
+    const out = [];
+    for (const it of x) {
+      const q = str(obj(it).q, 200);
+      const a = para(obj(it).a, 1200);
+      if (!q || !a) return null;
+      out.push({ q, a });
+    }
+    return out;
+  }
+  /** A note: { subject ≤ 120, body 1–600 }. Null if malformed. */
+  function cleanMsg(x) {
+    const m = obj(x);
+    const body = para(m.body, 600);
+    return body ? { subject: str(m.subject, 120), body } : null;
+  }
+
+  // ---------- the page's changes ----------
+  const job = (c, b) => c.jobs.find((j) => j.id === b.id);
+  const GONE = 'That job is gone. Reload the page.';
+  const NOPE = 'Can’t move that job there.';
+  const EDIT_FIRST = 'Tap Edit first.';
+  function canMove(from, to) {
+    if (to === 'skipped' || to === 'closed') return ['new', 'ready', 'approved'].includes(from);
+    if (to === 'new') return ['skipped', 'closed'].includes(from);
+    if (to === 'ready') return from === 'approved';
+    if (['interview', 'offer', 'no'].includes(to)) return ['applied', 'interview', 'offer', 'no'].includes(from) && from !== to;
+    return false;
+  }
+  const withJob = (fn) => (c, b, today, newId) => {
+    const j = job(c, b);
+    return j ? fn(c, b, today, j, newId) : fail(GONE);
+  };
+  const withPack = (fn) =>
+    withJob((c, b, today, j) => {
+      if (j.status !== 'ready' || !j.pack) return fail(EDIT_FIRST);
+      const r = fn(c, b, today, j);
+      if (r.ok) j.pack.edited = true;
+      return r;
+    });
+
+  const OPS = {
+    'profile.set'(c, b) {
+      if (has(b, 'linkedin') && str(b.linkedin, 120) && !/^https:\/\//.test(str(b.linkedin, 120))) return fail('The LinkedIn link needs to start with https://');
+      for (const k of ['name', 'city', 'phone', 'email', 'linkedin']) if (has(b, k)) c.profile[k] = str(b[k], 120);
+      return ok();
+    },
+    'school.set'(c, b) {
+      if (has(b, 'grad') && str(b.grad, 7) && !MONTH.test(str(b.grad, 7))) return fail('Graduation needs a month, like 2027-12.');
+      if (has(b, 'gpa') && !gpaOk(str(b.gpa, 5))) return fail('GPA must be between 0 and 4.0.');
+      for (const k of ['name', 'place', 'degree']) if (has(b, k)) c.school[k] = str(b[k], 80);
+      if (has(b, 'grad')) c.school.grad = str(b.grad, 7);
+      if (has(b, 'gpa')) c.school.gpa = str(b.gpa, 5);
+      if (has(b, 'coursework')) c.school.coursework = list(b.coursework, 12, 60);
+      return ok();
+    },
+    'exp.add'(c, b, today, newId) {
+      if (has(b, 'section') && !SECTIONS.includes(b.section)) return fail('Pick work or a venture.');
+      const id = pickId(c, b, newId);
+      const e = cleanExp(Object.assign({}, b, { id, bullets: [] }));
+      if (!id || !e) return fail('Needs a title and an employer.');
+      c.experience.push(e);
+      return ok();
+    },
+    'exp.set'(c, b) {
+      const e = c.experience.find((x) => x.id === b.id);
+      if (!e) return fail('That entry is gone. Reload the page.');
+      if (has(b, 'section') && !SECTIONS.includes(b.section)) return fail('Pick work or a venture.');
+      if ((has(b, 'title') && !str(b.title, 80)) || (has(b, 'org') && !str(b.org, 80))) return fail('Needs a title and an employer.');
+      if (has(b, 'section')) e.section = b.section;
+      for (const k of ['title', 'org', 'place']) if (has(b, k)) e[k] = str(b[k], 80);
+      for (const k of ['from', 'to']) if (has(b, k)) e[k] = str(b[k], 20);
+      return ok();
+    },
+    'exp.drop'(c, b) {
+      const e = c.experience.find((x) => x.id === b.id);
+      if (!e) return fail('That entry is gone. Reload the page.');
+      dropFromPacks(c, e.bullets.map((x) => x.id));
+      c.experience = c.experience.filter((x) => x !== e);
+      return ok();
+    },
+    'bullet.add'(c, b, today, newId) {
+      const e = c.experience.find((x) => x.id === b.expId);
+      if (!e) return fail('That job isn’t in your master file.');
+      const text = str(b.text, 300);
+      const id = pickId(c, b, newId);
+      if (!text || !id) return fail('Type the bullet first.');
+      e.bullets.push({ id, text });
+      return ok();
+    },
+    'bullet.set'(c, b) {
+      const x = findBullet(c, b.id);
+      if (!x) return fail('That bullet is gone. Reload the page.');
+      if (!str(b.text, 300)) return fail('Type the bullet first.');
+      x.text = str(b.text, 300);
+      return ok();
+    },
+    'bullet.drop'(c, b) {
+      if (!findBullet(c, b.id)) return fail('That bullet is gone. Reload the page.');
+      for (const e of c.experience) e.bullets = e.bullets.filter((x) => x.id !== b.id);
+      dropFromPacks(c, [b.id]);
+      return ok();
+    },
+    'skill.add'(c, b, today, newId) {
+      const id = pickId(c, b, newId);
+      if (!id || !str(b.text, 60)) return fail('Type the skill first.');
+      c.skills.push({ id, text: str(b.text, 60) });
+      return ok();
+    },
+    'skill.drop'(c, b) {
+      c.skills = c.skills.filter((x) => x.id !== b.id);
+      for (const j of c.jobs) if (j.pack && unlocked(j)) j.pack.skills = arr(j.pack.skills).filter((x) => x !== b.id);
+      return ok();
+    },
+    'win.add'(c, b, today, newId) {
+      const id = pickId(c, b, newId);
+      if (!id || !str(b.text, 300)) return fail('Type the win first.');
+      c.wins.push({ id, text: str(b.text, 300) });
+      return ok();
+    },
+    'win.drop'(c, b) {
+      c.wins = c.wins.filter((x) => x.id !== b.id);
+      return ok();
+    },
+    'answers.set'(c, b) {
+      for (const k of ANSWER_KEYS) if (has(b, k)) c.answers[k] = str(b[k], 300);
+      if (!c.answers.selfId) c.answers.selfId = SELF_ID;
+      return ok();
+    },
+    'targets.set'(c, b) {
+      const t = c.targets;
+      let kinds = null;
+      if (has(b, 'kinds')) {
+        kinds = uniq(arr(b.kinds).filter((k) => KINDS.includes(k)));
+        if (!kinds.length) return fail('Pick at least one kind of work.');
+      }
+      if (has(b, 'perDay') && !intIn(b.perDay, 1, 10)) return fail('Applications a day must be 1 to 10.');
+      if (has(b, 'weekly') && !intIn(b.weekly, 1, 30)) return fail('The weekly goal must be 1 to 30.');
+      if (kinds) t.kinds = kinds;
+      if (has(b, 'city')) t.where.city = str(b.city, 80);
+      if (has(b, 'remote')) t.where.remote = !!b.remote;
+      if (has(b, 'companies')) t.companies = list(b.companies, 40, 80);
+      if (has(b, 'perDay')) t.perDay = Number(b.perDay);
+      if (has(b, 'weekly')) t.weekly = Number(b.weekly);
+      return ok();
+    },
+    'never.add'(c, b, today) {
+      const n = normOrg(b.org);
+      if (!n) return fail('Which company?');
+      if (!c.targets.never.includes(n)) c.targets.never.push(n);
+      for (const j of c.jobs) if (normOrg(j.org) === n && ['new', 'ready', 'approved'].includes(j.status)) move(j, 'skipped', 'you', today);
+      return ok();
+    },
+    'never.drop'(c, b) {
+      const n = normOrg(b.org);
+      c.targets.never = c.targets.never.filter((x) => x !== n);
+      return ok();
+    },
+    'job.status': withJob((c, b, today, j) => {
+      if (!STATUSES.includes(b.to) || !canMove(j.status, b.to)) return fail(NOPE);
+      move(j, b.to === 'new' && j.pack ? 'ready' : b.to, 'you', today);
+      return ok();
+    }),
+    'job.want': withJob((c, b, today, j) => {
+      if (j.status !== 'new') return fail('Only a new match can ask for an application.');
+      j.want = true;
+      return ok();
+    }),
+    'job.approve': withJob((c, b, today, j) => {
+      if (j.status !== 'ready' || !j.pack) return fail('Approve needs an application to proofread.');
+      move(j, 'approved', 'you', today);
+      return ok();
+    }),
+    'job.applied': withJob((c, b, today, j) => {
+      if (!['new', 'ready', 'approved'].includes(j.status)) return fail(NOPE);
+      const day = DAY.test(b.date) ? b.date : today;
+      move(j, 'applied', 'you', today);
+      j.applied = day;
+      j.followUp = { due: addDays(day, FOLLOW_DAYS), done: false };
+      return ok();
+    }),
+    'job.followed': withJob((c, b, today, j) => {
+      if (!j.followUp) return fail('There’s no follow-up on that one.');
+      j.followUp.done = true;
+      return ok();
+    }),
+    'job.applyOn': withJob((c, b, today, j) => {
+      if (!APPLY_ON.includes(b.applyOn)) return fail('Pick where the Apply button leads.');
+      j.applyOn = b.applyOn;
+      return ok();
+    }),
+    'pack.set': withPack((c, b, today, j) => {
+      const next = {};
+      if (has(b, 'summary')) next.summary = str(b.summary, 300);
+      if (has(b, 'answers')) {
+        next.answers = cleanAnswers(b.answers);
+        if (!next.answers) return fail('Each answer needs a question and an answer.');
+      }
+      for (const k of ['note', 'followUp']) {
+        if (!has(b, k)) continue;
+        next[k] = cleanMsg(b[k]);
+        if (!next[k]) return fail('The note needs a message.');
+      }
+      Object.assign(j.pack, next);
+      return ok();
+    }),
+    'pack.bullets': withPack((c, b, today, j) => {
+      const ids = arr(b.bullets);
+      const all = bulletIds(c);
+      if (ids.length > 9 || uniq(ids).length !== ids.length || !ids.every((x) => all.includes(x))) return fail('Those bullets aren’t all in your master file.');
+      j.pack.bullets = ids.slice();
+      return ok();
+    }),
+    'pack.reword': withPack((c, b, today, j) => {
+      if (!findBullet(c, b.bullet)) return fail('That bullet is gone. Reload the page.');
+      j.pack.edits = obj(j.pack.edits);
+      const text = str(b.text, 300);
+      if (text) j.pack.edits[b.bullet] = text;
+      else delete j.pack.edits[b.bullet];
+      return ok();
+    }),
+  };
+
+  /** One change from the page. Changes c in place; { ok } or { ok: false, error }. */
+  function op(c, body, today, newId) {
+    const b = obj(body);
+    const fn = has(OPS, b.op) ? OPS[b.op] : null;
+    return fn ? fn(c, b, today, newId) : fail('Unknown change.');
+  }
+
+  // ---------- what the daily Career check adds ----------
+  /**
+   * An application from the job, checked against the master file. The résumé's bullets, skills and
+   * coursework must all be his; the summary, answers and notes are new text he proofreads.
+   */
+  function checkPack(c, pack) {
+    const p = obj(pack);
+    const bad = (error) => ({ ok: false, error });
+    const summary = str(p.summary, 300);
+    if (!summary) return bad('summary');
+    const all = bulletIds(c);
+    const bl = arr(p.bullets);
+    if (bl.length < 6 || bl.length > 9 || uniq(bl).length !== bl.length || !bl.every((x) => all.includes(x))) return bad('bullets');
+    const skillIds = c.skills.map((s) => s.id);
+    const sk = arr(p.skills);
+    if (sk.length > 12 || uniq(sk).length !== sk.length || !sk.every((x) => skillIds.includes(x))) return bad('skills');
+    const cw = arr(p.coursework);
+    if (!cw.every((x) => c.school.coursework.includes(x))) return bad('coursework');
+    const answers = cleanAnswers(p.answers == null ? [] : p.answers);
+    if (!answers) return bad('answers');
+    const note = cleanMsg(p.note);
+    if (!note) return bad('note');
+    const followUp = cleanMsg(p.followUp);
+    if (!followUp) return bad('followUp');
+    return { ok: true, pack: { summary, bullets: bl.slice(), skills: sk.slice(), coursework: uniq(cw), answers, note, followUp, edits: {}, edited: false } };
+  }
+  /** Interview prep: up to 10 questions with his answers, and up to 5 questions to ask them. Null if malformed. */
+  function cleanPrep(x) {
+    const p = obj(x);
+    const questions = cleanAnswers(p.questions, 10);
+    const ask = arr(p.ask).map((s) => str(s, 200)).filter(Boolean);
+    if (!questions || !questions.length || arr(p.ask).length > 5) return null;
+    return { questions, ask };
+  }
+  const capSeen = (c) => {
+    c.seen.keys = c.seen.keys.slice(-2000);
+    c.seen.urls = c.seen.urls.slice(-2000);
+  };
+  const OPEN_CAP = 100;
+
+  /**
+   * Jobs from the daily check (by 'job') or typed in (by 'you'), at most 20 a call. A new job passes the
+   * filters or is refused with a reason; one already known can only get what it's missing (a pack while
+   * it's a new match without one, or prep while it's in interview without it), so his edits stay his.
+   */
+  function addJobs(c, items, today, newId, by) {
+    const out = { added: 0, filled: 0, skipped: 0, reasons: [] };
+    for (const raw of Array.isArray(items) ? items.slice(0, 20) : []) {
+      const x = obj(raw);
+      const url = str(x.url, 500);
+      const known = (x.id && c.jobs.find((j) => j.id === x.id)) || c.jobs.find((j) => j.key === keyOf(x) || (url && j.url === url));
+      const say = (why) => {
+        out.skipped++;
+        out.reasons.push({ title: str(x.title, 120) || (known ? known.title : ''), why });
+      };
+      if (known) {
+        if (x.pack !== undefined && known.status === 'new' && !known.pack) {
+          const p = checkPack(c, x.pack);
+          if (!p.ok) {
+            say('pack: ' + p.error);
+            continue;
+          }
+          known.pack = p.pack;
+          known.want = false;
+          move(known, 'ready', by, today);
+          out.filled++;
+        } else if (x.prep !== undefined && known.status === 'interview' && !known.prep) {
+          const pr = cleanPrep(x.prep);
+          if (!pr) {
+            say('prep');
+            continue;
+          }
+          known.prep = pr;
+          out.filled++;
+        } else say('known');
+        continue;
+      }
+      const key = keyOf(x);
+      if (c.seen.keys.includes(key) || (url && c.seen.urls.includes(url))) {
+        say('known');
+        continue;
+      }
+      const title = str(x.title, 120);
+      const org = str(x.org, 80);
+      const why = arr(x.why).map((s) => str(s, 200)).filter(Boolean).slice(0, 3);
+      const fault = !title || !org ? 'incomplete'
+        : !/^https:\/\/\S+$/.test(url) ? 'nourl'
+        : !c.targets.kinds.includes(x.kind) ? 'kind'
+        : x.where !== 'city' && x.where !== 'remote' ? 'where'
+        : c.targets.never.includes(normOrg(org)) ? 'never'
+        : !(typeof x.score === 'number' && Number.isInteger(x.score) && x.score >= 0 && x.score <= 100) ? 'score'
+        : !why.length ? 'why'
+        : c.jobs.filter((j) => j.status === 'new').length >= OPEN_CAP ? 'full'
+        : '';
+      if (fault) {
+        say(fault);
+        continue;
+      }
+      let id = newId();
+      for (let i = 0; i < 5 && (!ID.test(id) || c.jobs.some((j) => j.id === id)); i++) id = newId();
+      if (!ID.test(id) || c.jobs.some((j) => j.id === id)) {
+        say('id');
+        continue;
+      }
+      const j = {
+        id,
+        key,
+        title,
+        org,
+        place: str(x.place, 80),
+        where: x.where,
+        kind: x.kind,
+        url,
+        source: SOURCES.includes(x.source) ? x.source : 'web',
+        applyOn: APPLY_ON.includes(x.applyOn) ? x.applyOn : 'company',
+        posted: DAY.test(x.posted) ? x.posted : '',
+        deadline: DAY.test(x.deadline) ? x.deadline : '',
+        pay: str(x.pay, 60),
+        score: x.score,
+        why,
+        gaps: arr(x.gaps).map((s) => str(s, 200)).filter(Boolean).slice(0, 3),
+        status: 'new',
+        want: false,
+        found: today,
+        history: [],
+      };
+      if (x.pack !== undefined) {
+        const p = checkPack(c, x.pack);
+        if (p.ok) {
+          j.pack = p.pack;
+          j.status = 'ready';
+        } else out.reasons.push({ title, why: 'pack: ' + p.error });
+      }
+      j.history.push({ at: today, from: null, to: j.status, by });
+      c.jobs.push(j);
+      c.seen.keys.push(key);
+      c.seen.urls.push(url);
+      capSeen(c);
+      out.added++;
+    }
+    return out;
+  }
+
+  const weekday = (day) => {
+    const [y, m, d] = String(day).split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  };
+  /** Monday of the week that holds this day. */
+  const monday = (day) => addDays(day, -((weekday(day) + 6) % 7));
+  const appliedWeek = (c, today) => c.jobs.filter((j) => j.applied && j.applied >= monday(today) && j.applied <= today).length;
+
+  /** What the daily Career check reads: the master file and targets, never his contact details. */
+  function brief(c, today) {
+    const copy = (x) => JSON.parse(JSON.stringify(x));
+    return copy({
+      today,
+      targets: c.targets,
+      school: c.school,
+      experience: c.experience,
+      skills: c.skills,
+      wins: c.wins,
+      answers: c.answers,
+      keys: c.seen.keys,
+      urls: c.seen.urls,
+      want: c.jobs.filter((j) => j.status === 'new' && j.want).map((j) => ({ id: j.id, key: j.key, title: j.title, org: j.org, url: j.url })),
+      needPrep: c.jobs.filter((j) => j.status === 'interview' && !j.prep).map((j) => ({ id: j.id, title: j.title, org: j.org, url: j.url || '' })),
+      tracker: c.jobs.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)).map((j) => ({ title: j.title, org: j.org, status: j.status })),
+      appliedThisWeek: appliedWeek(c, today),
+    });
+  }
+
+  const lastDay = (j) => {
+    const h = arr(j.history);
+    return (h.length && h[h.length - 1].at) || j.found || '';
+  };
+  /**
+   * Matches past their deadline close. New, skipped and closed jobs untouched for more than 30 days drop
+   * off the list; their keys stay in seen so they never come back. Returns how many dropped off.
+   */
+  function tidy(c, today) {
+    for (const j of c.jobs) if ((j.status === 'new' || j.status === 'ready') && DAY.test(j.deadline || '') && j.deadline < today) move(j, 'closed', 'job', today);
+    const cut = addDays(today, -30);
+    const before = c.jobs.length;
+    c.jobs = c.jobs.filter((j) => !(['new', 'skipped', 'closed'].includes(j.status) && lastDay(j) && lastDay(j) < cut));
+    return before - c.jobs.length;
+  }
+
+  // ---------- what the email check finds: the tracker moves itself, with Undo ----------
+  const overlap = (a, b) => {
+    const x = new Set(words(a));
+    const y = new Set(words(b));
+    if (!x.size || !y.size) return 0;
+    let both = 0;
+    for (const w of x) if (y.has(w)) both++;
+    return both / (x.size + y.size - both);
+  };
+  /** The job a title names among this company's jobs: the one clear best title, or the only job there (when allowed). */
+  function pick(cands, title, single) {
+    if (single && cands.length === 1) return cands[0];
+    const scored = cands.map((j) => [overlap(j.title, title), j]).sort((a, b) => b[0] - a[0]);
+    if (!scored.length || scored[0][0] === 0 || (scored[1] && scored[1][0] === scored[0][0])) return null;
+    return scored[0][1];
+  }
+  const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const LATER = ['applied', 'interview', 'offer', 'no'];
+  const TO = { interview: 'interview', rejected: 'no', offer: 'offer' };
+
+  /**
+   * One email finding: { kind 'applied'|'interview'|'rejected'|'offer', name (the company), title, date?, note? }.
+   * 'applied' moves his new, ready or approved job for that title (a title has to match: the only job at a
+   * company may be a different one), and adds a tracker entry when he applied somewhere Jarvis didn't list.
+   * The others move his applied job; when the email doesn't name the job and the company has only one,
+   * it's that one. Returns { ok, undo } or { ok: false, reason: 'dupe'|'nojob'|'kind' }.
+   */
+  function applyEmail(c, it, today, newId) {
+    const x = obj(it);
+    const org = normOrg(x.name);
+    const title = str(x.title, 120);
+    if (!EMAIL_KINDS.includes(x.kind) || !org) return { ok: false, reason: 'kind' };
+    const at = c.jobs.filter((j) => normOrg(j.org) === org);
+    const day = DAY.test(x.date) ? x.date : today;
+    if (x.kind === 'applied') {
+      const j = pick(at.filter((j) => ['new', 'ready', 'approved'].includes(j.status)), title, false);
+      if (!j) {
+        if (pick(at.filter((j) => LATER.includes(j.status)), title, false)) return { ok: false, reason: 'dupe' };
+        let id = newId();
+        for (let i = 0; i < 5 && c.jobs.some((y) => y.id === id); i++) id = newId();
+        c.jobs.push({
+          id,
+          key: keyOf({ org: x.name, title, kind: '', where: '' }),
+          title: title || str(x.name, 80),
+          org: str(x.name, 80),
+          place: '',
+          where: '',
+          kind: '',
+          url: '',
+          source: 'web',
+          applyOn: 'company',
+          status: 'applied',
+          byEmail: true,
+          found: today,
+          applied: day,
+          followUp: { due: addDays(day, FOLLOW_DAYS), done: false },
+          history: [{ at: today, from: null, to: 'applied', by: 'email' }],
+        });
+        return { ok: true, undo: { id, added: true } };
+      }
+      const undo = { id: j.id, set: 'applied', prev: { status: j.status, applied: clone(j.applied), followUp: clone(j.followUp), interview: clone(j.interview) }, histLen: arr(j.history).length };
+      move(j, 'applied', 'email', today);
+      j.applied = day;
+      j.followUp = { due: addDays(day, FOLLOW_DAYS), done: false };
+      return { ok: true, undo };
+    }
+    const j = pick(at.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)), title, true);
+    if (!j) return { ok: false, reason: 'nojob' };
+    const to = TO[x.kind];
+    const undo = { id: j.id, set: to, prev: { status: j.status, applied: clone(j.applied), followUp: clone(j.followUp), interview: clone(j.interview) }, histLen: arr(j.history).length };
+    if (j.status !== to) move(j, to, 'email', today);
+    if (to === 'interview') j.interview = { date: DAY.test(x.date) ? x.date : '', note: str(x.note, 200) };
+    if (j.followUp) j.followUp.done = true;
+    return { ok: true, undo };
+  }
+
+  /**
+   * Reverse one email finding. Only while the job is still where the email put it: if he has moved it
+   * since, or it's gone, nothing changes and this returns false.
+   */
+  function undoEmail(c, undo) {
+    const u = obj(undo);
+    const j = c.jobs.find((y) => y.id === u.id);
+    if (!j) return false;
+    if (u.added) {
+      if (j.status !== 'applied') return false;
+      c.jobs = c.jobs.filter((y) => y !== j);
+      return true;
+    }
+    if (j.status !== u.set) return false;
+    const prev = obj(u.prev);
+    for (const k of ['status', 'applied', 'followUp', 'interview']) {
+      if (prev[k] === undefined) delete j[k];
+      else j[k] = clone(prev[k]);
+    }
+    j.history = arr(j.history).slice(0, Number(u.histLen) || 0);
+    return true;
+  }
+
+  // ---------- what the other desks show ----------
+  const followDue = (c, day) => c.jobs.filter((j) => j.status === 'applied' && j.followUp && !j.followUp.done && j.followUp.due <= day);
+  /** How the desk is doing today. */
+  function counts(c, today) {
+    const by = (s) => c.jobs.filter((j) => j.status === s).length;
+    const end = addDays(today, 6);
+    return {
+      proofread: by('ready'),
+      approved: by('approved'),
+      matches: by('new'),
+      appliedWeek: appliedWeek(c, today),
+      weekly: c.targets.weekly,
+      followDue: followDue(c, today),
+      interviews: c.jobs
+        .filter((j) => j.status === 'interview' && j.interview && j.interview.date >= today && j.interview.date <= end)
+        .sort((a, b) => (a.interview.date < b.interview.date ? -1 : 1)),
+    };
+  }
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const when = (day, today) => {
+    if (day === today) return 'today';
+    if (day === addDays(today, 1)) return 'tomorrow';
+    const [, m, d] = day.split('-').map(Number);
+    return `${DOW[weekday(day)]} ${m}/${d}`;
+  };
+  /** The career line in the 8 AM phone message, or nothing when there's nothing to say. */
+  function line(c, today) {
+    const k = counts(c, today);
+    const parts = [];
+    if (k.proofread) parts.push(`${k.proofread} to proofread`);
+    const orgs = uniq(k.followDue.map((j) => j.org));
+    if (orgs.length) parts.push(`follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''}`);
+    for (const j of k.interviews) parts.push(`interview ${j.org} ${when(j.interview.date, today)}`);
+    return parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+  }
+  /** Planner's items for one day: follow-ups due (overdue ones show today) and interviews. */
+  function plannerOn(c, day, today) {
+    const out = [];
+    for (const j of c.jobs) {
+      const f = j.followUp;
+      if (j.status === 'applied' && f && !f.done && (f.due === day || (day === today && f.due < today))) out.push({ id: 'fu-' + j.id, job: j.id, title: `Follow up with ${j.org}`, sub: j.title });
+      if (j.status === 'interview' && j.interview && j.interview.date === day) out.push({ id: 'iv-' + j.id, job: j.id, title: `Interview: ${j.org}`, sub: j.title, note: j.interview.note || '' });
+    }
+    return out;
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
+})(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
+</script>
+<script>
+/*
+ * Career: job and internship matches, applications he proofreads and approves, and a tracker that moves
+ * itself from his email. A daily Career check (a scheduled Claude task) finds matches and writes the
+ * applications; nothing is sent until he taps Approve, and Claude in Chrome applies only on company sites
+ * from the apply page (/career/apply/<id>). On LinkedIn, Indeed and Handshake he taps Submit himself.
+ * The server keeps the record under 'career': the page sends one change at a time to POST /api/career and
+ * takes the copy it sends back. The rules are js/career-rules.js, shared with the server.
+ * Job text comes from postings and is shown as text, never as markup.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const R = CM.careerRules;
+  const KEY = 'career';
+  const KIND = { intern: 'Internship', parttime: 'Part-time', fulltime: 'Full-time' };
+  const SOURCE = { linkedin: 'LinkedIn', indeed: 'Indeed', handshake: 'Handshake', company: 'company site', web: 'the web' };
+  const APPLY = { company: 'Company site', linkedin: 'LinkedIn Easy Apply', indeed: 'Indeed Apply', handshake: 'Handshake' };
+  const STATUS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', no: 'Not moving forward' };
+  const MAIL = { applied: 'Application received', interview: 'Interview', rejected: 'Not moving forward', offer: 'Offer' };
+  const ANSWERS = [
+    ['authorized', 'Are you legally authorized to work in the US?', 'Yes'],
+    ['sponsorship', 'Will you now or later need visa sponsorship?', 'No'],
+    ['startIntern', 'Earliest start for an internship', 'May 2027'],
+    ['startPart', 'Earliest start for part-time work', 'Now'],
+    ['startFull', 'Earliest start for full-time work', 'Now'],
+    ['hours', 'Hours a week you can work during school', '20 to 25'],
+    ['relocate', 'Willing to relocate?', 'No'],
+    ['howHeard', 'How did you hear about the job? (usual answer)', 'Company website'],
+    ['selfId', 'Voluntary self-ID (gender, race, veteran, disability)', ''],
+  ];
+
+  const okState = (v) => v && v.v === 1 && Array.isArray(v.jobs);
+  let st = R.migrate(CM.store.get(KEY, null));
+  let root = null;
+  let msg = '';
+  let note = '';
+  let unwatch = null;
+  const redraw = () => root && render();
+  const newId = () => {
+    let s = '';
+    while (s.length < 10) s += Math.random().toString(36).slice(2);
+    return s.slice(0, 10);
+  };
+
+  /** Show a change now, then send it; the server's copy replaces ours once no other change is on its way. */
+  function change(body) {
+    body = Object.assign({}, body);
+    if (/\.add$/.test(body.op) && !body.id) body.id = newId();
+    const r = R.op(st, body, D.today(), newId);
+    if (!r.ok) {
+      msg = r.error || 'That didn’t work.';
+      redraw();
+      return r;
+    }
+    msg = '';
+    CM.store.keep(KEY, st);
+    redraw();
+    if (CM.server) {
+      CM.store.send(KEY, '/api/career', body).then((j) => {
+        if (j.last && okState(j.career)) take(j.career);
+        if (!j.ok) msg = j.error || 'Couldn’t save that change.';
+        redraw();
+      });
+    }
+    return r;
+  }
+  function take(v) {
+    st = R.migrate(v);
+    CM.store.keep(KEY, st);
+  }
+  function pull() {
+    if (CM.store.pull) {
+      CM.store.pull(KEY).then((v) => {
+        if (!okState(v)) return;
+        take(v);
+        redraw();
+      });
+    }
+    if (CM.inbox) CM.inbox.refresh();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && root) pull();
+  });
+
+  const jobById = (id) => st.jobs.find((j) => j.id === id);
+  const counts = () => R.counts(st, D.today());
+  const of = (s) => st.jobs.filter((j) => j.status === s);
+  const link = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  const mail = (kind) => (CM.inbox ? (kind === 'logged' ? (CM.inbox.logged ? CM.inbox.logged('career') : []) : CM.inbox.items('career')) : []);
+  const mgrUrl = (org) => 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`${org} finance manager OR controller OR recruiter`);
+  const applyText = (j) => `Open ${location.origin}/career/apply/${j.id} and follow it to apply for ${j.title} at ${j.org}.`;
+  function practiceText(j) {
+    const p = j.prep || {};
+    const qs = (p.questions || []).map((x, i) => `${i + 1}. ${x.q}`).join('\n');
+    return `Run a mock interview with me for the ${j.title} job at ${j.org}. Ask one question at a time, wait for my answer, then tell me what was strong and what to tighten before the next question.${qs ? `\n\nStart with these:\n${qs}` : ''}${p.ask && p.ask.length ? `\n\nAt the end, check my questions for them: ${p.ask.join(' / ')}` : ''}\n\nFinish with how I come across overall.`;
+  }
+
+  function copy(text, done, then) {
+    const ok = () => {
+      note = done;
+      msg = '';
+      redraw();
+      if (then) then();
+    };
+    const fallback = () => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.setAttribute('readonly', '');
+      t.style.position = 'fixed';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      let worked = false;
+      try {
+        worked = document.execCommand('copy');
+      } catch (e) {
+        worked = false;
+      }
+      t.remove();
+      if (worked) ok();
+      else {
+        msg = 'Couldn’t copy. Select the text and copy it yourself.';
+        redraw();
+        if (then) then();
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+    else fallback();
+  }
+
+  /** Undo one tracker move the email check made. The server reverses it unless he moved the job since. */
+  function undoMail(id) {
+    const it = mail('logged').find((i) => i.id === id);
+    if (!it || it.status !== 'auto' || !CM.server) return;
+    it.status = 'undone';
+    redraw();
+    CM.store.send(KEY, '/api/career', { op: 'email.undo', id }).then((j) => {
+      if (j.last && okState(j.career)) take(j.career);
+      if (!j.ok) {
+        it.status = 'auto';
+        msg = j.error || 'Couldn’t undo that.';
+      } else if (j.gone) note = 'Marked undone. You moved that job since, so it stays where you put it.';
+      redraw();
+    });
+  }
+
+  const C = (CM.career = {
+    counts,
+    jobs: () => st.jobs.slice(),
+    plannerOn: (day) => R.plannerOn(st, day, D.today()),
+    /** Planner's tick: a follow-up sent. */
+    tick(kind, id) {
+      if (kind === 'followed' && jobById(id)) change({ op: 'job.followed', id });
+    },
+    status() {
+      const k = counts();
+      const parts = [];
+      if (k.proofread) parts.push(`${k.proofread} to proofread`);
+      if (k.approved) parts.push(`${k.approved} to send`);
+      if (k.followDue.length) parts.push(`${plural(k.followDue.length, 'follow-up')} due`);
+      if (k.interviews.length) parts.push(plural(k.interviews.length, 'interview'));
+      if (!parts.length) parts.push(k.matches ? plural(k.matches, 'match', 'matches') : 'No matches yet');
+      return parts.join(' · ');
+    },
+  });
+
+  /* ---------- pieces ---------- */
+  function factsLine(j) {
+    return [j.org, j.place || (j.where === 'remote' ? 'Remote' : ''), KIND[j.kind], j.pay, j.deadline ? `apply by ${D.label(j.deadline)}` : '', j.source ? `from ${SOURCE[j.source] || j.source}` : '', j.score != null ? `score ${j.score}` : ''].filter(Boolean).join(' · ');
+  }
+  const posting = (j, label = 'Open posting') => (link(j.url) ? `<a class="btn small" href="${esc(link(j.url))}" target="_blank" rel="noopener noreferrer">${label}</a>` : '');
+  const whyLine = (j) =>
+    (j.why && j.why.length ? `<p class="fine">Why it fits: ${esc(j.why.join('; '))}</p>` : '') + (j.gaps && j.gaps.length ? `<p class="fine">Gaps: ${esc(j.gaps.join('; '))}</p>` : '');
+  const msgFields = (k, label, m) => {
+    const v = Object.assign({ subject: '', body: '' }, m || {});
+    return `<div class="cr-msg"><h4 class="w-h4">${label}</h4><label class="field">Subject<input data-pack-msg="${k}.subject" maxlength="120" value="${esc(v.subject)}"></label><label class="field">Message<textarea data-pack-msg="${k}.body" rows="4" maxlength="600">${esc(v.body)}</textarea></label></div>`;
+  };
+
+  function readyHTML(j) {
+    const p = j.pack;
+    const on = new Set(p.bullets || []);
+    const edits = p.edits || {};
+    const bullets = st.experience
+      .map(
+        (e) =>
+          `<div class="cr-exp"><b>${esc(e.title)} · ${esc(e.org)}</b>${e.bullets
+            .map(
+              (b) =>
+                `<div class="cr-b"><label class="cr-bul"><input type="checkbox" data-bul="${esc(b.id)}"${on.has(b.id) ? ' checked' : ''}><span>${esc(b.text)}</span></label>${
+                  on.has(b.id) ? `<input class="cr-reword" data-reword="${esc(b.id)}" maxlength="300" value="${esc(edits[b.id] || '')}" placeholder="Reword for this job (optional)" aria-label="Reword for this job">` : ''
+                }</div>`
+            )
+            .join('')}</div>`
+      )
+      .join('');
+    const skills = (p.skills || []).map((id) => (st.skills.find((s) => s.id === id) || {}).text).filter(Boolean);
+    const answers = (p.answers || []).map((a, i) => `<label class="field">${esc(a.q)}<textarea data-pack-ans="${i}" rows="3" maxlength="1200">${esc(a.a)}</textarea></label>`).join('');
+    return `<div class="cr-job" data-job="${esc(j.id)}">
+      <div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${posting(j)}</div>
+      ${whyLine(j)}
+      <label class="field">Summary at the top of the résumé<textarea data-pack="summary" rows="3" maxlength="300">${esc(p.summary || '')}</textarea></label>
+      <h4 class="w-h4">Résumé bullets · ${on.size} picked from your master file</h4>
+      ${bullets}
+      <p class="fine">Skills: ${esc(skills.join(', ') || 'none picked')}${p.coursework && p.coursework.length ? ` · Coursework: ${esc(p.coursework.join(', '))}` : ''}</p>
+      ${answers ? `<h4 class="w-h4">This job’s questions</h4>${answers}` : ''}
+      ${msgFields('note', 'Note to the hiring manager', p.note)}
+      ${msgFields('followUp', 'Follow-up, 5 days after you apply', p.followUp)}
+      <div class="row">
+        <label class="field cr-on">Apply button leads to<select data-apply-on>${Object.entries(APPLY).map(([k, v]) => `<option value="${k}"${j.applyOn === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <div class="row">
+        <a class="btn small" data-mgr href="${esc(mgrUrl(j.org))}" target="_blank" rel="noopener noreferrer">Find the hiring manager</a>
+        <a class="btn small" data-pdf href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a>
+        <button class="btn primary small" type="button" data-approve="${esc(j.id)}">Approve</button>
+        <button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button>
+        <button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button>
+      </div>
+    </div>`;
+  }
+
+  function approvedHTML(j) {
+    const company = j.applyOn === 'company';
+    const answers = (j.pack && j.pack.answers) || [];
+    const how = company
+      ? `<p class="fine">Apply with Claude copies one line and opens the posting. Paste the line into Claude in Chrome: it fills the company’s form from your apply page, submits, and marks it applied here.</p>
+         <div class="row"><button class="btn primary small" type="button" data-claude="${esc(j.id)}">Apply with Claude</button><button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`
+      : `<p class="fine">This one is ${esc(APPLY[j.applyOn] || 'another site')}: tap Submit yourself. Save the PDF, then copy each answer in.</p>
+         ${answers.map((a, i) => `<div class="cr-copy"><div><b>${esc(a.q)}</b><small>${esc(a.a)}</small></div><button class="btn small" type="button" data-copy-ans="${esc(j.id)}|${i}">Copy</button></div>`).join('')}
+         <div class="row">${posting(j, 'Open posting')}<a class="btn small" href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a><button class="btn primary small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`;
+    return `<div class="cr-job" data-job="${esc(j.id)}"><div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${company ? posting(j) : ''}</div>${how}</div>`;
+  }
+
+  function matchHTML(j) {
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(factsLine(j))}</small>${j.why && j.why.length ? `<small>${esc(j.why.join('; '))}</small>` : ''}</div>
+      <div class="row tight">${j.want ? '<span class="tag">Asked: the next check writes it</span>' : `<button class="btn small primary" type="button" data-want="${esc(j.id)}">Write the application</button>`}${posting(j, 'Posting')}<button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button><button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button></div></li>`;
+  }
+
+  const MOVES = ['interview', 'offer', 'no'];
+  function trackHTML(j) {
+    const today = D.today();
+    const f = j.followUp;
+    const due = j.status === 'applied' && f && !f.done;
+    const facts = [j.org, j.applied ? `applied ${D.label(j.applied)}` : '', due ? (f.due <= today ? 'follow up today' : `follow up ${D.rel(f.due)}`) : '', j.status === 'interview' && j.interview && j.interview.date ? `interview ${D.label(j.interview.date)}` : '', j.interview && j.interview.note, j.byEmail ? 'from your email' : '']
+      .filter(Boolean)
+      .join(' · ');
+    const opts = [j.status, ...MOVES.filter((s) => s !== j.status)].map((s) => `<option value="${s}"${s === j.status ? ' selected' : ''}>${STATUS[s]}</option>`).join('');
+    const p = j.prep;
+    const prep =
+      j.status === 'interview'
+        ? `<details class="cr-prep"><summary>Interview prep</summary>${
+            p
+              ? `<ol>${p.questions.map((x) => `<li><b>${esc(x.q)}</b><small>${esc(x.a)}</small></li>`).join('')}</ol>${p.ask && p.ask.length ? `<p class="fine">Ask them: ${esc(p.ask.join(' · '))}</p>` : ''}`
+              : '<p class="fine">The next Career check writes likely questions with answers from your master file.</p>'
+          }<button class="btn small" type="button" data-practice="${esc(j.id)}">Practice with Claude</button></details>`
+        : '';
+    const fu = due && f.due <= today && j.pack && j.pack.followUp ? `<button class="btn small" type="button" data-copy-fu="${esc(j.id)}">Copy the follow-up</button>` : '';
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(facts)}</small>${prep}</div><div class="row tight">${fu}${due ? `<button class="btn small" type="button" data-followed="${esc(j.id)}">Followed up</button>` : ''}<select data-status="${esc(j.id)}" aria-label="Status">${opts}</select></div></li>`;
+  }
+
+  function loggedHTML() {
+    const list = mail('logged').slice(0, 15);
+    if (!list.length) return '<li class="empty">Nothing from your email yet. Application, interview and offer emails move the tracker here by themselves.</li>';
+    return list
+      .map((it) => {
+        const undone = it.status === 'undone';
+        const src = CM.inbox.source(it);
+        return `<li class="w-mail${undone ? ' w-undone' : ''}"><div><b>${esc(it.title)}</b><small>${esc([MAIL[it.kind], it.name, it.date ? D.label(it.date) : ''].filter(Boolean).join(' · '))}</small>${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${undone ? '<span class="tag">Undone</span>' : `<button class="btn small" type="button" data-cr-undo="${esc(it.id)}">Undo</button>`}</div></li>`;
+      })
+      .join('');
+  }
+  function waitHTML() {
+    return mail('items')
+      .map((it) => `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc([MAIL[it.kind], it.name, it.date ? D.label(it.date) : ''].filter(Boolean).join(' · '))} · didn’t match a job here</small></div><div class="row tight"><button class="btn small" type="button" data-cr-dismiss="${esc(it.id)}">Got it</button></div></li>`)
+      .join('');
+  }
+
+  const answersHTML = () =>
+    `<div class="cr-grid">${ANSWERS.map(([k, label, ph]) => `<label class="field">${esc(label)}<input data-ans="${k}" maxlength="300" value="${esc(st.answers[k] || '')}"${ph ? ` placeholder="e.g. ${esc(ph)}"` : ''}></label>`).join('')}</div>`;
+
+  function masterHTML() {
+    const pr = st.profile;
+    const sc = st.school;
+    const t = st.targets;
+    const field = (attr, k, label, v, extra = '') => `<label class="field">${label}<input data-${attr}="${k}" value="${esc(v || '')}" ${extra}></label>`;
+    const exp = st.experience
+      .map(
+        (e) => `<div class="cr-mexp" data-exp-id="${esc(e.id)}">
+        <div class="cr-grid">${field('exp', 'title', 'Title', e.title, 'maxlength="80"')}${field('exp', 'org', 'Employer', e.org, 'maxlength="80"')}${field('exp', 'place', 'Place', e.place, 'maxlength="80"')}${field('exp', 'from', 'From', e.from, 'maxlength="20" placeholder="2025-02"')}${field('exp', 'to', 'To', e.to, 'maxlength="20" placeholder="Present"')}
+        <label class="field">Section<select data-exp="section"><option value="work"${e.section === 'work' ? ' selected' : ''}>Experience</option><option value="venture"${e.section === 'venture' ? ' selected' : ''}>Entrepreneurship</option></select></label></div>
+        <ul class="sc-list">${e.bullets.map((b) => `<li class="cr-mb"><input data-bullet-text="${esc(b.id)}" maxlength="300" value="${esc(b.text)}" aria-label="Bullet"><button class="icon" type="button" data-bullet-drop="${esc(b.id)}" aria-label="Remove bullet">×</button></li>`).join('')}</ul>
+        <form class="row tight cr-form" data-bullet-add="${esc(e.id)}"><input class="grow" maxlength="300" placeholder="Add a true bullet" aria-label="New bullet"><button class="btn small" type="submit">Add</button><button class="btn small" type="button" data-exp-drop="${esc(e.id)}">Remove this job</button></form>
+      </div>`
+      )
+      .join('');
+    return `
+      <h4 class="w-h4">You</h4>
+      <div class="cr-grid">${field('prof', 'name', 'Name', pr.name, 'maxlength="120"')}${field('prof', 'city', 'City', pr.city, 'maxlength="120"')}${field('prof', 'phone', 'Phone', pr.phone, 'maxlength="120"')}${field('prof', 'email', 'Email', pr.email, 'maxlength="120"')}${field('prof', 'linkedin', 'LinkedIn', pr.linkedin, 'maxlength="120" placeholder="https://www.linkedin.com/in/…"')}</div>
+      <p class="fine">Your contact details show only on your résumé and the apply page, never in what the Career check reads.</p>
+      <h4 class="w-h4">School</h4>
+      <div class="cr-grid">${field('school', 'name', 'School', sc.name, 'maxlength="80"')}${field('school', 'degree', 'Degree', sc.degree, 'maxlength="80"')}${field('school', 'place', 'Place', sc.place, 'maxlength="80"')}${field('school', 'grad', 'Graduation', sc.grad, 'maxlength="7" placeholder="2027-12"')}${field('school', 'gpa', 'GPA', sc.gpa, 'maxlength="5"')}${field('school', 'coursework', 'Coursework (commas)', sc.coursework.join(', '), 'maxlength="700"')}</div>
+      <h4 class="w-h4">Experience</h4>
+      ${exp || '<p class="fine">No jobs yet.</p>'}
+      <form class="row tight cr-form" id="crExpForm"><input id="crExpTitle" maxlength="80" placeholder="Title" aria-label="Title"><input id="crExpOrg" maxlength="80" placeholder="Employer" aria-label="Employer"><select id="crExpSec" aria-label="Section"><option value="work">Experience</option><option value="venture">Entrepreneurship</option></select><button class="btn small" type="submit">Add a job</button></form>
+      <h4 class="w-h4">Skills</h4>
+      <div class="cr-chips">${st.skills.map((s) => `<span class="cr-chip">${esc(s.text)}<button class="icon" type="button" data-skill-drop="${esc(s.id)}" aria-label="Remove ${esc(s.text)}">×</button></span>`).join('') || '<span class="fine">None yet.</span>'}</div>
+      <form class="row tight cr-form" id="crSkillForm"><input id="crSkillNew" maxlength="60" placeholder="Add a skill" aria-label="New skill"><button class="btn small" type="submit">Add</button></form>
+      <h4 class="w-h4">Wins not on the résumé yet</h4>
+      <ul class="sc-list">${st.wins.map((w) => `<li class="cr-mb"><span>${esc(w.text)}</span><button class="icon" type="button" data-win-drop="${esc(w.id)}" aria-label="Remove">×</button></li>`).join('')}</ul>
+      <form class="row tight cr-form" id="crWinForm"><input class="grow" id="crWinNew" maxlength="300" placeholder="A true fact the check can turn into a bullet" aria-label="New win"><button class="btn small" type="submit">Add</button></form>
+      ${st.answers.authorized ? `<h4 class="w-h4">Standard answers</h4>${answersHTML()}` : ''}
+      <h4 class="w-h4">What to look for</h4>
+      <div class="cr-kinds">${R.KINDS.map((k) => `<label class="fine"><input type="checkbox" data-tgt-kind="${k}"${t.kinds.includes(k) ? ' checked' : ''}> ${KIND[k]}</label>`).join('')}<label class="fine"><input type="checkbox" data-tgt="remote"${t.where.remote ? ' checked' : ''}> Remote too</label></div>
+      <div class="cr-grid">${field('tgt', 'city', 'City', t.where.city, 'maxlength="80"')}${field('tgt', 'perDay', 'Applications a day', t.perDay, 'type="number" min="1" max="10"')}${field('tgt', 'weekly', 'Weekly goal', t.weekly, 'type="number" min="1" max="30"')}</div>
+      <label class="field">Employers to watch (commas)<textarea data-tgt="companies" rows="2" maxlength="3000">${esc(t.companies.join(', '))}</textarea></label>
+      <h4 class="w-h4">Never show jobs from</h4>
+      <div class="cr-chips">${t.never.map((n) => `<span class="cr-chip">${esc(n)}<button class="icon" type="button" data-never-drop="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('') || '<span class="fine">Nobody.</span>'}</div>
+      <form class="row tight cr-form" id="crNeverForm"><input id="crNeverNew" maxlength="80" placeholder="Company" aria-label="Company to never show"><button class="btn small" type="submit">Add</button></form>`;
+  }
+
+  /** Replace a list's HTML unless you are typing in it (a server answer shouldn't wipe what you're typing). */
+  function setHTML(el, html) {
+    const a = document.activeElement;
+    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
+  /* ---------- page ---------- */
+  function render() {
+    if (!root) return;
+    const $ = (id) => root.querySelector('#' + id);
+    const k = counts();
+    $('crMsg').hidden = !msg;
+    $('crMsg').textContent = msg;
+    $('crNote').hidden = !note;
+    $('crNote').textContent = note;
+    const orgs = [...new Set(k.followDue.map((j) => j.org))];
+    $('crLine').textContent = [`${k.proofread} to proofread`, `${k.appliedWeek} of ${k.weekly} applied this week`, orgs.length ? `follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''} today` : '', ...k.interviews.map((j) => `interview ${j.org} ${D.label(j.interview.date)}`)].filter(Boolean).join(' · ');
+    const run = st.lastRun;
+    $('crRun').textContent = run && run.at ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.found != null ? ` · ${plural(run.found, 'new match', 'new matches')}` : ''}${run.drafted ? ` · ${run.drafted} written` : ''}` : 'The daily Career check hasn’t run yet.';
+
+    const fill = !st.answers.authorized;
+    $('crFillCard').hidden = !fill;
+    setHTML($('crFill'), fill ? answersHTML() : '');
+
+    const ready = of('ready');
+    setHTML($('crReady'), ready.length ? ready.map(readyHTML).join('') : `<p class="empty">Nothing to proofread.${k.matches ? ' Tap Write the application on a match and the next check writes it.' : ''}</p>`);
+    const appr = of('approved');
+    $('crApprovedCard').hidden = !appr.length;
+    setHTML($('crApproved'), appr.map(approvedHTML).join(''));
+    const matches = of('new').sort((a, b) => (b.score || 0) - (a.score || 0));
+    setHTML($('crMatches'), matches.length ? matches.map(matchHTML).join('') : '<li class="empty">No matches yet. The daily Career check adds them.</li>');
+    const track = st.jobs.filter((j) => ['applied', 'interview', 'offer', 'no'].includes(j.status)).sort((a, b) => ((b.applied || '') > (a.applied || '') ? 1 : -1));
+    setHTML($('crTrack'), track.length ? track.map(trackHTML).join('') : '<li class="empty">Nothing applied yet.</li>');
+    setHTML($('crLog'), loggedHTML());
+    const wait = waitHTML();
+    $('crWaitWrap').hidden = !wait;
+    setHTML($('crWait'), wait);
+    setHTML($('crMaster'), masterHTML());
+  }
+
+  const idOf = (el) => {
+    const x = el.closest('[data-job]');
+    return x ? x.dataset.job : '';
+  };
+  function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b || !root.contains(b)) return;
+    const d = b.dataset;
+    note = '';
+    if (d.approve) return change({ op: 'job.approve', id: d.approve });
+    if (d.skip) return change({ op: 'job.status', id: d.skip, to: 'skipped' });
+    if (d.never) {
+      const j = jobById(d.never);
+      return j && change({ op: 'never.add', org: j.org });
+    }
+    if (d.want) return change({ op: 'job.want', id: d.want });
+    if (d.applied) return change({ op: 'job.applied', id: d.applied });
+    if (d.edit) return change({ op: 'job.status', id: d.edit, to: 'ready' });
+    if (d.followed) return change({ op: 'job.followed', id: d.followed });
+    if (d.claude) {
+      const j = jobById(d.claude);
+      if (!j) return;
+      const url = link(j.url);
+      return copy(applyText(j), 'Copied. Paste it into Claude in Chrome on the posting.', () => url && window.open(url, '_blank', 'noopener'));
+    }
+    if (d.copyAns) {
+      const [id, i] = d.copyAns.split('|');
+      const a = ((jobById(id) || {}).pack || {}).answers || [];
+      return a[i] && copy(a[i].a, 'Answer copied.');
+    }
+    if (d.copyFu) {
+      const fu = ((jobById(d.copyFu) || {}).pack || {}).followUp;
+      return fu && copy(`${fu.subject ? `Subject: ${fu.subject}\n\n` : ''}${fu.body}`, 'Follow-up copied. Send it, then tap Followed up.');
+    }
+    if (d.practice) {
+      const j = jobById(d.practice);
+      return j && copy(practiceText(j), 'Copied. Paste it into Claude to practice.');
+    }
+    if (d.crUndo) return undoMail(d.crUndo);
+    if (d.crDismiss) return CM.inbox && CM.inbox.resolve(d.crDismiss, 'dismissed');
+    if (d.expDrop) return change({ op: 'exp.drop', id: d.expDrop });
+    if (d.bulletDrop) return change({ op: 'bullet.drop', id: d.bulletDrop });
+    if (d.skillDrop) return change({ op: 'skill.drop', id: d.skillDrop });
+    if (d.winDrop) return change({ op: 'win.drop', id: d.winDrop });
+    if (d.neverDrop) return change({ op: 'never.drop', org: d.neverDrop });
+  }
+
+  function onChange(e) {
+    const el = e.target;
+    const d = el.dataset;
+    const v = el.type === 'checkbox' ? el.checked : el.value;
+    const id = idOf(el);
+    const j = id && jobById(id);
+    if (d.pack === 'summary' && j) return change({ op: 'pack.set', id, summary: v });
+    if (d.reword && j) return change({ op: 'pack.reword', id, bullet: d.reword, text: v });
+    if (d.bul && j && j.pack) {
+      const cur = (j.pack.bullets || []).filter((x) => x !== d.bul);
+      return change({ op: 'pack.bullets', id, bullets: el.checked ? [...cur, d.bul] : cur });
+    }
+    if (d.packAns != null && j && j.pack) {
+      const i = Number(d.packAns);
+      return change({ op: 'pack.set', id, answers: j.pack.answers.map((a, k) => (k === i ? { q: a.q, a: v } : a)) });
+    }
+    if (d.packMsg && j && j.pack) {
+      const [k, part] = d.packMsg.split('.');
+      return change({ op: 'pack.set', id, [k]: Object.assign({ subject: '', body: '' }, j.pack[k], { [part]: v }) });
+    }
+    if (el.matches('[data-apply-on]') && j) return change({ op: 'job.applyOn', id, applyOn: v });
+    if (d.status) return v !== (jobById(d.status) || {}).status && change({ op: 'job.status', id: d.status, to: v });
+    if (d.ans) return change({ op: 'answers.set', [d.ans]: v });
+    if (d.prof) return change({ op: 'profile.set', [d.prof]: v });
+    if (d.school) return change({ op: 'school.set', [d.school]: v });
+    if (d.exp) return change({ op: 'exp.set', id: el.closest('[data-exp-id]').dataset.expId, [d.exp]: v });
+    if (d.bulletText) return change({ op: 'bullet.set', id: d.bulletText, text: v });
+    if (d.tgtKind) {
+      const kinds = st.targets.kinds.filter((x) => x !== d.tgtKind);
+      return change({ op: 'targets.set', kinds: el.checked ? [...kinds, d.tgtKind] : kinds });
+    }
+    if (d.tgt) return change({ op: 'targets.set', [d.tgt]: v });
+  }
+
+  function onSubmit(e) {
+    const f = e.target;
+    e.preventDefault();
+    const $ = (id) => root.querySelector('#' + id);
+    const clear = (r, ...els) => r.ok && els.forEach((x) => (x.value = ''));
+    if (f.dataset.bulletAdd) {
+      const inp = f.querySelector('input');
+      return clear(change({ op: 'bullet.add', expId: f.dataset.bulletAdd, text: inp.value }), inp);
+    }
+    if (f.id === 'crSkillForm') return clear(change({ op: 'skill.add', text: $('crSkillNew').value }), $('crSkillNew'));
+    if (f.id === 'crWinForm') return clear(change({ op: 'win.add', text: $('crWinNew').value }), $('crWinNew'));
+    if (f.id === 'crNeverForm') return clear(change({ op: 'never.add', org: $('crNeverNew').value }), $('crNeverNew'));
+    if (f.id === 'crExpForm') return clear(change({ op: 'exp.add', title: $('crExpTitle').value, org: $('crExpOrg').value, section: $('crExpSec').value }), $('crExpTitle'), $('crExpOrg'));
+  }
+
+  CM.panels.career = {
+    eyebrow: 'Career · you approve every application',
+    sub: 'Banking, finance and accounting jobs and internships from LinkedIn, Indeed, Handshake and company sites, with applications written for you to proofread. Nothing is sent until you tap Approve.',
+    status: () => C.status(),
+    summary: () => {
+      const k = counts();
+      const list = (xs) => xs.map((j) => `${j.title} at ${j.org}`).join('; ');
+      const top = of('new').sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+      return `Career: ${C.status()}. ${k.appliedWeek} of ${k.weekly} applied this week.${of('ready').length ? ` To proofread: ${list(of('ready'))}.` : ''}${of('approved').length ? ` Approved, waiting to send: ${list(of('approved'))}.` : ''}${k.followDue.length ? ` Follow up with: ${[...new Set(k.followDue.map((j) => j.org))].join(', ')}.` : ''}${k.interviews.length ? ` Interviews: ${k.interviews.map((j) => `${j.org} ${D.label(j.interview.date)}`).join(', ')}.` : ''}${top.length ? ` Top matches: ${top.map((j) => `${j.title} at ${j.org} (score ${j.score})`).join('; ')}.` : ''}`;
+    },
+    mount(el) {
+      root = el;
+      el.innerHTML = `
+      <p class="w-err s12" id="crMsg" role="alert" hidden></p>
+      <p class="cr-note" id="crNote" aria-live="polite" hidden></p>
+      <div class="grid">
+        <article class="card s12" id="crHeadCard"><header class="card-h"><h3>This week</h3><span class="fine" id="crRun"></span></header>
+          <p class="cr-line" id="crLine"></p>
+        </article>
+        <article class="card s12" id="crFillCard" hidden><header class="card-h"><h3>Fill these once</h3><span class="fine">every application uses them</span></header>
+          <p class="fine">Applications ask these every time. Answer once and Claude uses your words; anything left blank makes it stop and ask you.</p>
+          <div id="crFill"></div>
+        </article>
+        <article class="card s12" id="crReadyCard"><header class="card-h"><h3>To proofread</h3><span class="fine">edit anything, then Approve</span></header>
+          <div id="crReady"></div>
+        </article>
+        <article class="card s12" id="crApprovedCard" hidden><header class="card-h"><h3>Approved</h3><span class="fine">ready to send</span></header>
+          <div id="crApproved"></div>
+        </article>
+        <article class="card s7" id="crMatchesCard"><header class="card-h"><h3>Matches</h3><span class="fine">best fit first</span></header>
+          <ul class="sc-list" id="crMatches"></ul>
+        </article>
+        <article class="card s5" id="crTrackCard"><header class="card-h"><h3>Tracker</h3><span class="fine">applied and later</span></header>
+          <ul class="sc-list" id="crTrack"></ul>
+          <h4 class="w-h4">Logged from email</h4>
+          <ul class="sc-list" id="crLog"></ul>
+          <div id="crWaitWrap" hidden><h4 class="w-h4">Couldn’t match these</h4><ul class="sc-list" id="crWait"></ul></div>
+        </article>
+        <article class="card s12" id="crMasterCard"><header class="card-h"><h3>Master file</h3><span class="fine">every application is built only from this</span></header>
+          <div id="crMaster"></div>
+        </article>
+      </div>`;
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onChange);
+      el.addEventListener('submit', onSubmit);
+      if (CM.inbox) unwatch = CM.inbox.watch(redraw);
+      msg = '';
+      note = '';
+      render();
+      pull();
+    },
+    unmount() {
+      if (root) {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        root.removeEventListener('submit', onSubmit);
+      }
+      if (unwatch) unwatch();
+      unwatch = null;
+      root = null;
+    },
+  };
 })();
 </script>
 <script>
@@ -8244,7 +9542,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 /*
  * Planner: one list for today and the next 7 days, pulled from every desk:
  * work shifts and to-dos you add here, School due dates and study sessions, the Coach check-in,
- * Producer's planned posts and Wallet's bills. Ticking an item here ticks it on its own desk.
+ * Producer's planned posts, Wallet's bills and Career's follow-ups and interviews. Ticking an item here ticks it on its own desk.
  * Saved in the store under 'planner' (shared by every device through the server).
  */
 (function () {
@@ -8253,7 +9551,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const esc = CM.esc;
   const D = CM.day;
   const KEY = 'planner';
-  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a', deals: '#ffd98f', newsletter: '#9fd3ff' };
+  const COL = { work: '#f2d06b', todo: '#ece8df', school: '#7aa7ff', coach: '#ffb03b', producer: '#ff4f7b', wallet: '#43d99a', career: '#8fd0a0', deals: '#ffd98f', newsletter: '#9fd3ff' };
 
   let st = CM.store.get(KEY, null);
   if (!st || st.v !== 1) st = { v: 1, todos: [], shifts: [] };
@@ -8296,6 +9594,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (W) for (const b of W.billsOn(k)) out.push({ key: 'b' + b.id + k, src: 'wallet', title: `Pay ${b.name}`, sub: `${money(b.amount)} · ${b.kind === 'sub' ? 'subscription' : 'bill'}`, done: false, check: `wallet|bill|${b.id}|${k}` });
     if (CM.deals) for (const d of CM.deals.dueOn(k)) out.push({ key: 'd' + d.id, src: 'deals', title: `Sponsored post: ${d.brand}`, sub: '#ad on screen and in the caption · paid partnership label on', done: false, check: `deals|posted|${d.id}` });
     if (CM.newsletter && CM.newsletter.dueOn(k)) out.push({ key: 'nl' + k, src: 'newsletter', title: 'Send this week’s email', sub: 'drafted in Newsletter', open: 'newsletter' });
+    if (CM.career) for (const c of CM.career.plannerOn(k)) out.push(c.id.startsWith('fu-') ? { key: 'c' + c.id, src: 'career', title: c.title, sub: `${c.sub} · tick once you’ve sent it`, done: false, check: `career|followed|${c.job}` } : { key: 'c' + c.id, src: 'career', title: c.title, sub: [c.sub, c.note].filter(Boolean).join(' · '), open: 'career' });
     if (k === D.today() && CM.coach) {
       const t = CM.coach.today();
       out.push({ key: 'coach', src: 'coach', title: t.train ? `Checked in: ${t.train === 'trained' ? 'trained' : 'rest day'}` : 'Check in: trained or rest', sub: CM.coach.status(), done: !!t.train, open: 'coach' });
@@ -8581,6 +9880,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (notOpen && CM.panels.newsletter && /\b(newsletter|email list|subscribers?|weekly email)\b/.test(l)) return say(CM.panels.newsletter.summary());
     if (notOpen && CM.panels.rules && /\b(rules|llc|ein|disclosures?|legal)\b/.test(l)) return say(CM.panels.rules.summary());
     if (notOpen && CM.panels.ads && /\b(ads|ad budget|ad spend|paid ads)\b/.test(l)) return say(CM.panels.ads.summary());
+    if (notOpen && CM.panels.career && /\b(jobs?|career|internships?|applications?|resume|interviews?)\b/.test(l)) return say(CM.panels.career.summary());
     if (notOpen && CM.panels.writer && /\b(writer|scripts?)\b/.test(l)) return say(CM.panels.writer.summary());
     if (notOpen && CM.panels.editor && /\b(editor|edit|edits|editing|edited|clips?|ready to post|schedule (my |the )?(posts?|videos?))\b/.test(l)) return say(CM.panels.editor.summary());
     if (notOpen && CM.panels.producer && /\b(post|posts|posting|producer|shot list|film)\b/.test(l)) return say(CM.panels.producer.summary());
@@ -8745,6 +10045,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
     { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Logs spending from your email, plans savings and trips. Look-only: it never connects to your bank or moves money.' },
+    { id: 'career', name: 'Career', role: 'Jobs and internships', col: '#8fd0a0', live: true, open: 'career', job: 'Banking, finance and accounting jobs and internships, with each application written for you to proofread. Nothing is sent until you tap Approve; then Claude in Chrome applies on company sites and you tap Submit on LinkedIn, Indeed and Handshake.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The content loop keeps the next 14 days written, six runs a day. Reviewer approves the clean ones on its own and sends the rest back to be rewritten; after 3 tries one waits for you.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. The content loop researches six times a day, re-ranks the list and writes scripts from the top ideas.' },
@@ -8765,17 +10066,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
   const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'writer', 'scout', 'reviewer', 'producer', 'editor', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
+  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'career', 'writer', 'scout', 'reviewer', 'producer', 'editor', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
 
   /* ---------- where everyone sits ---------- */
   const D = Math.PI / 180;
   const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
   // Working desks sit at the front of each side, where the camera arrives.
-  ['trader', 'coach', 'planner', 'school', 'wallet'].forEach((id, i) => seat(by[id], -42 - i * 27, 14));
+  ['trader', 'coach', 'planner', 'school', 'wallet', 'career'].forEach((id, i) => seat(by[id], -42 - i * 24, 14));
   ['writer', 'analyst', 'producer', 'editor', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 15.5, 14));
   ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
   seat(by.reviewer, -6, 9.5);
@@ -8829,6 +10130,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.planner.head = safe(() => CM.planner.status(), 'Today');
     by.school.head = safe(() => CM.school.status(), 'Add your classes');
     by.wallet.head = safe(() => CM.wallet.status(), 'Set a budget');
+    by.career.head = safe(() => CM.career.status(), 'No matches yet');
     by.producer.head = safe(() => CM.producer.status(), 'Plan this week');
     by.editor.head = safe(() => CM.editor.status(), 'No posts planned');
     by.scout.head = safe(() => CM.scout.status(), 'No ideas yet');
@@ -8934,6 +10236,19 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         ${bills.length ? `<h3>Bills this week</h3>${bills.map((x) => tick(`wallet|bill|${x.bill.id}|${x.date}`, false, `Pay ${x.bill.name}`, `${f.usd(x.bill.amount)} · ${D.rel(x.date)}`, a.col)).join('')}` : ''}
         ${W.inbox && W.inbox().length ? `<h3>From your email</h3>${W.inbox().slice(0, 3).map((i) => plain(i.title, i.amount ? f.usd(i.amount) : i.date ? D.label(i.date) : '', 'wallet')).join('')}${W.inbox().length > 3 ? `<p class="st-empty">And ${W.inbox().length - 3} more in Wallet.</p>` : ''}` : ''}
         <div class="st-acts">${open('wallet', W.budget() == null && !W.tx().length ? 'Set a budget' : 'Open Wallet')}</div>`;
+    }
+    if (a.id === 'career' && CM.career) {
+      const K = CM.career;
+      const k = K.counts();
+      const jobs = K.jobs();
+      const ready = jobs.filter((j) => j.status === 'ready').slice(0, 3);
+      const fu = K.plannerOn(D.today());
+      const top = jobs.filter((j) => j.status === 'new').sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 3);
+      return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${k.appliedWeek} of ${k.weekly} applied</dd><dt>Proofread</dt><dd>${k.proofread} waiting</dd>${k.approved ? `<dt>Approved</dt><dd>${k.approved} to send</dd>` : ''}</dl>
+        ${ready.length ? `<h3>To proofread</h3>${ready.map((j) => plain(j.title, j.org, 'career')).join('')}` : ''}
+        ${fu.length ? `<h3>Today</h3>${fu.map((x) => (x.id.startsWith('fu-') ? tick(`career|followed|${x.job}`, false, x.title, x.sub, a.col) : plain(x.title, x.sub, 'career'))).join('')}` : ''}
+        ${!ready.length && top.length ? `<h3>Best matches</h3>${top.map((j) => plain(j.title, `${j.org} · score ${j.score}`, 'career')).join('')}` : ''}
+        <div class="st-acts">${open('career', 'Open Career')}</div>`;
     }
     if (a.id === 'producer' && CM.producer) {
       const P = CM.producer;
@@ -9757,6 +11072,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'planner', name: 'Planner', pos: [1, -33], color: '#f2d06b', aliases: ['plan', 'today', 'my day', 'schedule', 'to-do', 'todo', 'to do', 'shifts', 'work'] },
     { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
     { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
+    { id: 'career', name: 'Career', pos: [-36, -33], color: '#8fd0a0', aliases: ['jobs', 'job search', 'internship', 'internships', 'applications', 'resume', 'career desk'] },
     { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
     { id: 'editor', name: 'Editor', pos: [-6, -56], color: '#ff7ad9', aliases: ['edit', 'editing', 'edits', 'clips', 'my clips', 'video edits', 'edit queue', 'ready to post'] },
     { id: 'writer', name: 'Writer', pos: [-16, -61], color: '#ff8fb1', aliases: ['scripts', 'script', 'my scripts', 'full scripts', 'write a script', 'writer desk'] },

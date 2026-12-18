@@ -12,6 +12,7 @@
     { id: 'planner', name: 'Planner', pos: [1, -33], color: '#f2d06b', aliases: ['plan', 'today', 'my day', 'schedule', 'to-do', 'todo', 'to do', 'shifts', 'work'] },
     { id: 'school', name: 'School', pos: [13, -29], color: '#7aa7ff', aliases: ['classes', 'homework', 'assignments', 'exams', 'tests', 'study'] },
     { id: 'wallet', name: 'Wallet', pos: [-30, -31], color: '#43d99a', aliases: ['budget', 'money', 'bills', 'spending', 'subscriptions', 'savings'] },
+    { id: 'career', name: 'Career', pos: [-36, -33], color: '#8fd0a0', aliases: ['jobs', 'job search', 'internship', 'internships', 'applications', 'resume', 'career desk'] },
     { id: 'producer', name: 'Producer', pos: [-12, -45], color: '#ff4f7b', aliases: ['posting', 'posting plan', 'shot list', 'shot lists', 'posts'] },
     { id: 'editor', name: 'Editor', pos: [-6, -56], color: '#ff7ad9', aliases: ['edit', 'editing', 'edits', 'clips', 'my clips', 'video edits', 'edit queue', 'ready to post'] },
     { id: 'writer', name: 'Writer', pos: [-16, -61], color: '#ff8fb1', aliases: ['scripts', 'script', 'my scripts', 'full scripts', 'write a script', 'writer desk'] },
