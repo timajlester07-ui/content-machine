@@ -18,6 +18,7 @@ import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
+import { loadMoney } from './money.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -69,10 +70,17 @@ function saveFile(name, value) {
   return run;
 }
 let store = await readJSON('store.json', {});
+// Wallet's rules (js/money-rules.js, shared with the page). The record is brought to the current version
+// at startup; old data is kept.
+const Money = loadMoney();
+store.wallet = Money.migrate(store.wallet);
+const walletId = () => crypto.randomBytes(5).toString('hex');
 
-// ---- Email inbox: what the daily email check found, waiting for you in Wallet, Sales or Deals ----
-// A scheduled job reads your email (read-only) and posts new bills, cancellations, payments and
-// due dates here. Nothing changes your bills or Planner until you tap Add in Wallet.
+// ---- Email inbox: what the daily email check found, for Wallet, Sales or Deals ----
+// A scheduled job reads your email (read-only) and posts what it found here. Wallet findings (purchases,
+// bill payments, new or changed bills, cancellations, payouts, savings rates) apply themselves to Wallet
+// at once, each kept 30 days with an Undo; a payment for a bill Wallet doesn't know waits for you. To-dos,
+// notes, sales, questions and brands wait for your tap, as before.
 // The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
 // (a read-only summary for writing next week's scripts), POST /api/scout (adds ideas and notes to
 // Scout, never removes anything), POST /api/scripts (adds or fills in Writer's scripts, never
@@ -81,7 +89,10 @@ let store = await readJSON('store.json', {});
 // phone report, read-only), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
 // sale, question and brand show up in Sales and Deals instead of Wallet.
-const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand'];
+const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand', 'spend', 'income', 'apy', 'rates'];
+// The kinds that change Wallet by themselves (through Money.applyEmail). The token can't undo or change Wallet otherwise.
+const WALLET_KINDS = ['spend', 'income', 'paid', 'change', 'bill', 'sub', 'cancel', 'apy', 'rates'];
+const MONTH = 30 * 864e5;
 const TOPICS = ['download', 'refund', 'howto', 'other'];
 let inbox = await readJSON('inbox.json', { v: 1, items: [], keys: [], lastRun: null });
 
@@ -133,7 +144,10 @@ function cleanInboxItem(x) {
   if (!x || typeof x !== 'object' || !INBOX_KINDS.includes(x.kind)) return null;
   const it = { id: crypto.randomBytes(5).toString('hex'), kind: x.kind, title: clip(x.title, 140), status: 'new', added: new Date().toISOString() };
   if (!it.title) return null;
-  const name = clip(x.name, 40);
+  const wallet = WALLET_KINDS.includes(it.kind);
+  // No card or account numbers in Wallet: every run of 4 or more digits goes from names and notes.
+  const noDigits = (v) => (wallet ? String(v ?? '').replace(/\d{4,}/g, ' ') : v);
+  const name = clip(noDigits(x.name), it.kind === 'spend' || it.kind === 'income' ? 60 : 40);
   if (name) it.name = name;
   const amount = Number(x.amount);
   if (isFinite(amount) && amount > 0 && amount < 100000) it.amount = Math.round(amount * 100) / 100;
@@ -142,8 +156,15 @@ function cleanInboxItem(x) {
   if (isDate(x.date)) it.date = x.date;
   if (/^\d{4}-\d{2}$/.test(String(x.month || ''))) it.month = x.month;
   if (/^[a-z0-9]{1,20}$/i.test(String(x.billId || ''))) it.billId = x.billId;
-  const note = clip(x.note, 300);
+  const note = clip(noDigits(x.note), 300);
   if (note) it.note = note;
+  if (wallet) {
+    if (Money.CATS.includes(x.cat)) it.cat = x.cat;
+    if (/^[a-z0-9_-]{1,24}$/i.test(String(x.source || ''))) it.source = x.source;
+    const trip = clip(x.trip, 40);
+    if (trip) it.trip = trip;
+    if (x.varies === true) it.varies = true;
+  }
   const email = { from: clip(x.from, 80), subject: clip(x.subject, 140), date: isDate(x.emailDate) ? x.emailDate : '' };
   if (email.from || email.subject) it.email = email;
   const fee = Number(x.fee);
@@ -154,17 +175,40 @@ function cleanInboxItem(x) {
   if ((it.kind === 'bill' || it.kind === 'sub') && !(it.name && it.amount)) return null;
   if (['cancel', 'paid', 'change'].includes(it.kind) && !(it.name || it.billId)) return null;
   if (it.kind === 'change' && !it.amount) return null;
+  if (it.kind === 'spend' && !it.amount) return null;
+  if ((it.kind === 'apy' || it.kind === 'rates') && !(it.amount < 20)) return null;
   return it;
 }
 
-/** What the email job needs to avoid repeats: waiting items, your bills, open to-dos and the brands already in Deals. */
+/** Wallet findings applied by themselves (or undone) in the last 30 days, newest first, without their undo data. */
+function loggedItems() {
+  const cut = new Date(Date.now() - MONTH).toISOString();
+  return inbox.items
+    .filter((i) => (i.status === 'auto' || i.status === 'undone') && (i.resolved || '') > cut)
+    .sort((a, b) => (a.resolved < b.resolved ? 1 : a.resolved > b.resolved ? -1 : 0))
+    .map(({ undo, ...rest }) => rest);
+}
+/** Handled items are kept 30 days, then dropped (their keys stay, so they don't come back). */
+function trimInbox() {
+  const cut = new Date(Date.now() - MONTH).toISOString();
+  inbox.items = inbox.items.filter((i) => i.status === 'new' || (i.resolved || '') > cut);
+}
+
+/** What the email job needs to avoid repeats: waiting and logged items, your bills, trips, set-aside sources, open to-dos and the brands already in Deals. */
 function inboxView() {
-  const w = store.wallet && Array.isArray(store.wallet.bills) ? store.wallet.bills : [];
+  const wal = store.wallet;
+  const w = arr(wal.bills);
   const pl = store.planner && Array.isArray(store.planner.todos) ? store.planner.todos : [];
+  const sav = (wal.accounts && wal.accounts.savings) || {};
   return {
     items: inbox.items.filter((i) => i.status === 'new'),
+    logged: loggedItems(),
     lastRun: inbox.lastRun,
-    bills: w.map((b) => ({ id: b.id, name: b.name, amount: b.amount, day: b.day, kind: b.kind, paid: Object.keys(b.paid || {}).sort().slice(-3) })),
+    bills: w.map((b) => ({ id: b.id, name: b.name, amount: b.amount, day: b.day, kind: b.kind, varies: !!b.varies, payLater: !!b.payLater, paid: Object.keys(b.paid || {}).sort().slice(-3) })),
+    trips: arr(wal.trips).map((t) => ({ name: t.name, date: t.date })),
+    sources: arr(wal.sources).map((x) => ({ id: x.id, name: x.name })),
+    savingsApy: sav.apy ?? null,
+    rateCheckAt: (sav.rateCheck && sav.rateCheck.at) || '',
     todos: pl.filter((t) => !t.done).map((t) => ({ title: t.title, date: t.date || '' })),
     brands: (store.deals && Array.isArray(store.deals.deals) ? store.deals.deals : []).map((d) => ({ brand: d.brand, stage: d.stage })),
   };
@@ -177,9 +221,29 @@ async function inboxAdd(body, by) {
   const same = (a, b) => a.kind === b.kind && (a.name || a.title).toLowerCase() === (b.name || b.title).toLowerCase() && (a.date || '') === (b.date || '');
   let added = 0;
   let skipped = 0;
+  let logged = 0;
+  const now = new Date().toISOString();
+  const today = nyDay();
   for (const x of list) {
     const it = cleanInboxItem(x);
     const key = clip(x && x.key, 120);
+    // Wallet findings apply themselves. A repeat (same email key, or the same purchase already logged) is skipped;
+    // a payment for a bill Wallet doesn't know waits for him like any other item.
+    if (it && WALLET_KINDS.includes(it.kind) && !(key && keys.has(key))) {
+      const r = Money.applyEmail(store.wallet, it, today, walletId);
+      if (r.ok || r.reason !== 'nobill') {
+        if (key) {
+          it.key = key;
+          keys.add(key);
+        }
+        if (r.ok) {
+          Object.assign(it, { status: 'auto', undo: r.undo, resolved: now });
+          inbox.items.push(it);
+          logged++;
+        } else skipped++;
+        continue;
+      }
+    }
     // Two sales or two questions on the same day are usually different emails, so those match by email key only.
     const loose = !key || !['sale', 'question'].includes(it && it.kind);
     if (!it || (key && keys.has(key)) || (loose && waiting.some((w) => same(w, it))) || waiting.length >= 100) {
@@ -195,9 +259,11 @@ async function inboxAdd(body, by) {
     added++;
   }
   inbox.keys = [...keys].slice(-1000);
-  inbox.lastRun = { at: new Date().toISOString(), added, by, summary: clip(body.summary, 300) };
+  inbox.lastRun = { at: now, added, logged, by, summary: clip(body.summary, 300) };
+  trimInbox();
+  if (logged) await writeJSON('store.json', store);
   await writeJSON('inbox.json', inbox);
-  return { ok: true, added, skipped };
+  return { ok: true, added, skipped, logged };
 }
 
 // ---- Weekly content run: what it reads, and how it hands ideas to Scout ----
@@ -459,7 +525,7 @@ function loopRec() {
   return store.loop;
 }
 // Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
-const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout']);
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet']);
 
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -668,7 +734,7 @@ function authed(req) {
 
 async function serveIndex(res, page = 'index.html') {
   const html = await readFile(path.join(ROOT, page), 'utf8');
-  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true, inbox: { items: inbox.items.filter((i) => i.status === 'new'), lastRun: inbox.lastRun } };
+  const boot = { data: store, claude: !!claude, handle: HANDLE, trader: true, copy: true, pa: true, fx: true, inbox: { items: inbox.items.filter((i) => i.status === 'new'), lastRun: inbox.lastRun, logged: loggedItems() } };
   const inject = `<script>window.__JARVIS_SERVER__=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script>\n`;
   send(res, 200, html.replace('<script src="js/core.js"></script>', inject + '<script src="js/core.js"></script>'), { 'content-type': TYPES['.html'] });
 }
@@ -683,7 +749,8 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     // The scheduled jobs' token opens only /api/inbox, GET /api/brief, GET /api/fx/week (the PO Bot's weekly results, read-only),
-    // POST /api/scout, POST /api/scripts and POST /api/lessons (add only); everything else needs the passcode cookie.
+    // POST /api/scout, POST /api/scripts and POST /api/lessons (add only); everything else needs the passcode cookie
+    // (including /api/wallet: the token can't undo or change Wallet beyond what /api/inbox applies).
     const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
@@ -740,11 +807,27 @@ const server = http.createServer(async (req, res) => {
       if (!it) return send(res, 404, { error: 'Not found' });
       it.status = b.status === 'done' ? 'done' : 'dismissed';
       it.resolved = new Date().toISOString();
-      // Keep handled items for 30 days, then drop them (their keys stay, so they don't come back).
-      const cut = new Date(Date.now() - 30 * 864e5).toISOString();
-      inbox.items = inbox.items.filter((i) => i.status === 'new' || (i.resolved || '') > cut);
+      trimInbox();
       await writeJSON('inbox.json', inbox);
       return send(res, 200, { ok: true });
+    }
+    // Wallet: the page changes it here, one change at a time (never with a whole-key save), and gets the whole record back.
+    // { op: 'email.undo', id } reverses one finding the email check applied; if what it changed is already gone, it is just marked undone.
+    if (p === '/api/wallet' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 500_000)) || '{}');
+      let r;
+      if (b && b.op === 'email.undo') {
+        const it = inbox.items.find((i) => i.id === b.id && i.status === 'auto');
+        if (!it) r = { ok: false, error: 'That item is gone. Reload the page.' };
+        else {
+          const undone = Money.undoEmail(store.wallet, it.undo);
+          it.status = 'undone';
+          await writeJSON('inbox.json', inbox);
+          r = { ok: true, gone: !undone };
+        }
+      } else r = Money.op(store.wallet, b || {}, nyDay(), walletId);
+      if (r.ok) await writeJSON('store.json', store);
+      return send(res, r.ok ? 200 : 400, { ...r, wallet: store.wallet });
     }
 
     if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, trader: true, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
@@ -903,11 +986,18 @@ async function morningMessage() {
     if (!L.digest || L.lastDigest === today || nyHourNow() < DIGEST_HOUR) return;
     L.lastDigest = today; // saved before sending, so a restart never sends it twice
     await writeJSON('store.json', store);
-    const d = Loop.digest(store, today);
+    let money = [];
+    try {
+      money = Money.line(store.wallet, today);
+    } catch (e) {
+      console.warn('Morning message: money lines:', e.message);
+    }
+    const d = Loop.digest(store, today, new Date(), money);
     const topic = process.env.NTFY_TOPIC || '';
     if (!d || !topic) return;
-    const body = { topic, title: d.title, message: d.message, tags: ['clapper'] };
-    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + '/#producer';
+    const moneyOnly = d.title === 'Money today';
+    const body = { topic, title: d.title, message: d.message, tags: [moneyOnly ? 'moneybag' : 'clapper'] };
+    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + (moneyOnly ? '/#wallet' : '/#producer');
     const r = await fetch((process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
     if (!r.ok) console.warn(`Morning message: ntfy answered ${r.status}`);
   } catch (e) {

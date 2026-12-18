@@ -238,8 +238,12 @@ export function loopStale(store, now = new Date()) {
   return L.lastRun ? `Content loop hasn’t run since ${nyLabel(new Date(ref))}` : `Content loop hasn’t run since the server started (${nyLabel(new Date(ref))})`;
 }
 
-/** The 8 AM phone message: today's post and what changed since yesterday. Null when there's nothing to say. */
-export function digest(store, today, now = new Date()) {
+/**
+ * The 8 AM phone message: today's post, what changed since yesterday, then Wallet's money lines.
+ * With nothing from the content side it is titled "Money today"; null when there's nothing at all.
+ */
+export function digest(store, today, now = new Date(), money = []) {
+  const extra = arr(money).filter((x) => typeof x === 'string' && x);
   const yesterday = addDays(today, -1);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const posts = arr(store.producer && store.producer.posts).filter((p) => p.date === today && !p.posted);
@@ -247,7 +251,7 @@ export function digest(store, today, now = new Date()) {
   const approved = scripts(store).filter((s) => s.status === 'ok' && s.okBy === 'auto' && String(s.written || '') >= yesterday).length;
   const stuck = scripts(store).filter((s) => s.status === 'stuck').length;
   const stale = loopStale(store, now);
-  if (!posts.length && !ideas && !approved && !stuck && !stale) return null;
+  if (!posts.length && !ideas && !approved && !stuck && !stale) return extra.length ? { title: 'Money today', message: extra.join('\n') } : null;
   const lines = [];
   for (const p of posts) {
     const n = arr(p.shots).length;
@@ -258,6 +262,7 @@ export function digest(store, today, now = new Date()) {
   if (approved) lines.push(`${plural(approved, 'script')} approved and on the calendar`);
   if (stuck) lines.push(`${plural(stuck, 'script')} need${stuck === 1 ? 's' : ''} you in Writer`);
   if (stale) lines.push(stale);
+  lines.push(...extra);
   const title = posts.length ? clip(`Today: ${posts.map((p) => p.title).join(' + ')}`, 120) : 'No post planned today';
   return { title, message: lines.join('\n') };
 }
