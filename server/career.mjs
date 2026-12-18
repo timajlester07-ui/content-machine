@@ -70,7 +70,7 @@ export function resumeHtml(c, job) {
     if (entries.length) out.push(`<h2>${title}</h2>`, ...entries);
   }
   const skills = pack ? (pack.skills || []).map((id) => c.skills.find((x) => x.id === id)).filter(Boolean) : c.skills;
-  if (skills.length) out.push('<h2>Skills</h2>', `<ul>${skills.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul>`);
+  if (skills.length) out.push('<h2>Skills</h2>', `<p class="skills">${skills.map((x) => esc(x.text)).join(' · ')}</p>`);
   const bar = `<div class="bar">${job ? `${esc(job.title)} at ${esc(job.org)}` : 'Your full résumé'} · <button type="button" onclick="window.print()">Save as PDF</button></div>`;
   return page(fileName(c), RESUME_CSS, `${bar}<main class="sheet">${out.join('\n')}</main>`);
 }
