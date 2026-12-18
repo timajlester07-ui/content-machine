@@ -401,6 +401,33 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .w-mail b { font-weight: 500; overflow-wrap: anywhere; }
 .w-mail small { font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
 .w-mail small.w-src { color: var(--faint); }
+.w-undone { opacity: 0.5; }
+.w-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255, 176, 59, 0.45); color: var(--warn); font-size: 13px; }
+.w-sum { font-size: 13.5px; margin: 12px 0 0; overflow-wrap: anywhere; }
+.w-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.w-steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
+.w-steps li b { font-weight: 500; }
+.w-steps li small { grid-column: 1 / -1; color: var(--dim); font-size: 11.5px; }
+.w-steps li.done b { color: var(--up); }
+.w-short { color: var(--warn); font-size: 13px; margin: 6px 0 0; }
+.w-rate { font-size: 13px; margin: 8px 0 0; color: var(--ink); }
+.w-disc { margin-top: 12px; color: var(--faint); }
+.w-trip { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 6px; font-size: 13.5px; min-width: 0; }
+.w-trip-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.w-trip-h b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.w-trip-h small { color: var(--dim); font-size: 11.5px; }
+.w-trip .w-cost { max-width: 160px; }
+.w-trip .w-prog { margin: 0; }
+.w-pay input[type='number'] { max-width: 140px; }
+.w-cat { font-size: 11.5px; padding: 2px 4px; margin-top: 3px; min-width: 8.5em; max-width: 100%; }
+.tbl input.w-amt { width: 72px; padding-left: 6px; padding-right: 6px; }
+.w-est { color: var(--warn); }
+.w-h4 { margin: 18px 0 8px; font: 500 11px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.w-asof { text-transform: none; letter-spacing: 0; color: var(--faint); }
+.w-usual { max-width: 120px; }
+.w-bill { flex-wrap: wrap; }
+.w-more { flex-basis: 100%; font-size: 12px; color: var(--dim); }
+.w-more summary { cursor: pointer; }
 .pr-post { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
 .pr-top { display: flex; align-items: center; gap: 10px; }
 .pr-top > label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; cursor: pointer; }
@@ -3060,20 +3087,30 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
- * Wallet: personal money, look-only. A monthly budget, bills and subscriptions, a savings goal,
- * and what you spent: typed in, or imported from a CSV file you download from your bank's site.
- * It never connects to a bank and can't move money.
- * Saved in the store under 'wallet' (shared by every device through the server).
+ * Wallet's rules, shared by the Wallet page and the server (server/money.mjs loads this file in a
+ * sandbox), so a change works the same in both places: the page shows it at once, the server keeps it.
+ * Plain functions over the wallet record; nothing here reads the page, the store or the clock.
+ *
+ *   CM.moneyRules.migrate(w)                        -> the record at version 2 (old data kept)
+ *   CM.moneyRules.op(w, body, today, newId)         -> { ok, error? } and w changed
+ *   CM.moneyRules.applyEmail / undoEmail            -> an email finding applied, and its undo
+ *   CM.moneyRules.plan(w, today)                    -> this month's money plan (nothing changed)
+ *   CM.moneyRules.line(w, today)                    -> the morning message's money lines
+ *
+ * Record (v2): { v, budget, goal, bills, tx, takeHome, accounts, trips, sources, fundSpent }
+ *   bills[]:   { id, name, amount, day, kind: 'bill'|'sub', paid: {YYYY-MM: true}, paidAmt: {YYYY-MM: n},
+ *                varies?, payLater?, apr?, balance? }
+ *   tx[]:      { id, date, amount (negative = money out), desc, cat, src: 'typed'|'csv'|'email', batch,
+ *                source?, trip?, estimate? }
+ *   trips[]:   { id, name, date: YYYY-MM or YYYY-MM-DD, cost: n|null, paid }
+ *   sources[]: { id, name, forTrips, usual: n|null }  (income set aside for trips)
+ *   fundSpent: what was paid toward trips out of the set-aside income
  */
-(function () {
+(function (CM) {
   'use strict';
-  const CM = window.CM;
-  const esc = CM.esc;
-  const f = CM.fmt;
-  const D = CM.day;
-  const KEY = 'wallet';
-  const CATS = ['Food', 'Groceries', 'Gas and transport', 'Shopping', 'Gym and supplements', 'Subscriptions', 'Bills', 'Fun', 'Other', 'Income'];
-  // First match wins. Used for bank CSV rows; you can change any category after.
+
+  const CATS = ['Food', 'Groceries', 'Gas and transport', 'Shopping', 'Gym and supplements', 'Subscriptions', 'Bills', 'Fun', 'Trips', 'Other', 'Income'];
+  // First match wins. Used for bank CSV rows and email purchases; any category can be changed after.
   const GUESS = [
     ['Income', /payroll|direct dep|deposit|salary|vitamin shoppe|zelle from|venmo cashout|refund|interest paid/i],
     ['Subscriptions', /spotify|netflix|hulu|disney|apple\.com|itunes|google \*|youtube|prime video|amazon prime|capcut|adobe|chatgpt|openai|anthropic|patreon|subscription/i],
@@ -3085,33 +3122,799 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     ['Fun', /steam|playstation|xbox|nintendo|ticketmaster|cinema|amc|bar |liquor/i],
     ['Shopping', /amazon|amzn|ebay|nike|adidas|best buy|shein|temu|etsy/i],
   ];
+  const GONE = { ok: false, error: 'That item is gone. Reload the page.' };
 
-  let st = CM.store.get(KEY, null);
-  if (!st || st.v !== 1) st = { v: 1, budget: null, goal: null, bills: [], tx: [] };
-  const save = () => {
-    // Keep about a year of rows so the record every device loads stays small.
-    const cut = D.add(D.today(), -400);
-    if (st.tx.length > 500) st.tx = st.tx.filter((t) => t.date >= cut).slice(-4000);
-    CM.store.set(KEY, st);
+  const pad = (n) => String(n).padStart(2, '0');
+  const r2 = (n) => Math.round(Number(n) * 100) / 100;
+  const num = (x) => (x === null || x === '' || x === undefined ? NaN : Number(x));
+  const isDay = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
   };
+  const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
+  const isTripDate = (s) => isMonth(s) || isDay(s);
+  const addDays = (k, n) => {
+    const [y, m, d] = k.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d + n));
+    return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  };
+  const clean = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+
+  /** Category for a row with no category: income for money in, else the first matching store name. */
+  const guess = (desc, amount) => (amount > 0 ? 'Income' : (GUESS.find(([, re]) => re.test(desc || '')) || ['Other'])[0]);
+
+  /** The bill an item is about: by id, else by name (either name containing the other, 3+ letters). */
+  function matchBill(bills, it) {
+    const list = arr(bills);
+    const byId = it && it.billId && list.find((b) => b.id === it.billId);
+    if (byId) return byId;
+    const n = norm(it && it.name);
+    if (n.length < 3) return null;
+    return (
+      list.find((b) => {
+        const m = norm(b.name);
+        return m.length >= 3 && (m.includes(n) || n.includes(m));
+      }) || null
+    );
+  }
+
+  /** The date a monthly bill lands in month 'YYYY-MM' (day 31 becomes the month's last day). */
+  function billDate(b, ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${ym}-${pad(Math.min(b.day || 1, last))}`;
+  }
+
+  /** Bring any stored wallet up to version 2, keeping everything it already has. */
+  function migrate(w) {
+    if (!w || typeof w !== 'object' || Array.isArray(w)) w = {};
+    w.v = 2;
+    if (!('budget' in w)) w.budget = null;
+    if (!('goal' in w)) w.goal = null;
+    w.bills = arr(w.bills);
+    for (const b of w.bills) {
+      b.paid = obj(b.paid);
+      b.paidAmt = obj(b.paidAmt);
+    }
+    w.tx = arr(w.tx);
+    if (!('takeHome' in w)) w.takeHome = null;
+    const a = (w.accounts = obj(w.accounts));
+    a.savings = Object.assign({ balance: null, asOf: '', apy: null, apyAsOf: '', rateCheck: null }, obj(a.savings));
+    a.investing = Object.assign({ balance: null, asOf: '' }, obj(a.investing));
+    a.roth = !!a.roth;
+    w.trips = arr(w.trips);
+    w.sources = arr(w.sources);
+    w.fundSpent = Number(w.fundSpent) || 0;
+    return w;
+  }
+
+  function idFor(w, body, newId) {
+    const want = String((body && body.id) || '');
+    if (/^[a-z0-9]{4,24}$/i.test(want)) {
+      const used = [w.tx, w.bills, w.trips, w.sources].some((l) => l.some((x) => x.id === want));
+      if (!used) return want;
+    }
+    return newId();
+  }
+  /** Keep about a year of rows so the record every device loads stays small. */
+  function trim(w, today) {
+    if (w.tx.length > 500) w.tx = w.tx.filter((t) => t.date >= addDays(today, -400)).slice(-4000);
+  }
+  const money = (x) => {
+    const n = num(x);
+    return isFinite(n) && n !== 0 && Math.abs(n) < 1e7 ? r2(n) : null;
+  };
+  const positiveOrNull = (x) => {
+    const n = num(x);
+    return isFinite(n) && n > 0 && n < 1e7 ? r2(n) : null;
+  };
+
+  /** One change to the wallet. Returns { ok: true, ... } or { ok: false, error }. */
+  function op(w, body, today, newId) {
+    body = obj(body);
+    const find = (list, id) => list.find((x) => x.id === id);
+    switch (body.op) {
+      case 'tx.add': {
+        const amount = money(body.amount);
+        if (!isDay(body.date) || amount == null) return { ok: false, error: 'Add a date and an amount.' };
+        const desc = clean(body.desc, 80);
+        let src = null;
+        if (body.source) {
+          src = find(w.sources, String(body.source));
+          if (!src) return GONE;
+          if (amount <= 0) return { ok: false, error: 'A payout is money in.' };
+        }
+        const t = { id: idFor(w, body, newId), date: body.date, amount, desc, cat: src ? 'Income' : CATS.includes(body.cat) ? body.cat : guess(desc, amount), src: 'typed', batch: '' };
+        if (src) t.source = src.id;
+        w.tx.push(t);
+        trim(w, today);
+        return { ok: true, id: t.id };
+      }
+      case 'tx.del': {
+        const t = find(w.tx, body.id);
+        if (!t) return GONE;
+        const trip = t.trip && find(w.trips, t.trip);
+        if (trip) trip.paid = Math.max(0, r2((trip.paid || 0) + t.amount));
+        w.tx = w.tx.filter((x) => x !== t);
+        return { ok: true };
+      }
+      case 'tx.cat': {
+        const t = find(w.tx, body.id);
+        if (!t) return GONE;
+        if (!CATS.includes(body.cat)) return { ok: false, error: 'Pick a category from the list.' };
+        t.cat = body.cat;
+        return { ok: true };
+      }
+      case 'tx.amount': {
+        const t = find(w.tx, body.id);
+        if (!t) return GONE;
+        const a = money(body.amount);
+        if (a == null) return { ok: false, error: 'Type the amount.' };
+        t.amount = t.amount < 0 ? -Math.abs(a) : Math.abs(a);
+        delete t.estimate;
+        return { ok: true };
+      }
+      case 'tx.import': {
+        const rows = arr(body.rows).slice(0, 5000);
+        const batch = clean(body.batch, 40) || 'csv-' + newId();
+        const key = (d, a, s) => `${d}|${r2(a)}|${String(s || '').toLowerCase()}`;
+        const seen = new Set(w.tx.map((t) => key(t.date, t.amount, t.desc)));
+        const out = { ok: true, added: 0, dupes: 0, bad: 0, batch };
+        for (const row of rows) {
+          const r = obj(row);
+          const amount = money(r.amount);
+          const desc = clean(r.desc, 80);
+          if (!isDay(r.date) || amount == null) {
+            out.bad++;
+            continue;
+          }
+          const k = key(r.date, amount, desc);
+          if (seen.has(k)) {
+            out.dupes++;
+            continue;
+          }
+          seen.add(k);
+          w.tx.push({ id: newId(), date: r.date, amount, desc, cat: guess(desc, amount), src: 'csv', batch });
+          out.added++;
+        }
+        trim(w, today);
+        return out;
+      }
+      case 'tx.undoImport': {
+        const before = w.tx.length;
+        w.tx = w.tx.filter((t) => !(body.batch && t.batch === body.batch));
+        return { ok: true, removed: before - w.tx.length };
+      }
+      case 'bill.add': {
+        const name = clean(body.name, 40);
+        const amount = positiveOrNull(body.amount);
+        if (!name || amount == null) return { ok: false, error: 'Add a name and an amount.' };
+        const day = Math.min(31, Math.max(1, parseInt(body.day, 10) || 1));
+        const b = { id: idFor(w, body, newId), name, amount, day, kind: body.kind === 'sub' ? 'sub' : 'bill', paid: {}, paidAmt: {} };
+        w.bills.push(b);
+        return { ok: true, id: b.id };
+      }
+      case 'bill.del': {
+        if (!find(w.bills, body.id)) return GONE;
+        w.bills = w.bills.filter((b) => b.id !== body.id);
+        return { ok: true };
+      }
+      case 'bill.set': {
+        const b = find(w.bills, body.id);
+        if (!b) return GONE;
+        if ('name' in body && clean(body.name, 40)) b.name = clean(body.name, 40);
+        if ('amount' in body) {
+          const a = positiveOrNull(body.amount);
+          if (a == null) return { ok: false, error: 'Type the amount.' };
+          b.amount = a;
+        }
+        if ('day' in body) b.day = Math.min(31, Math.max(1, parseInt(body.day, 10) || 1));
+        if ('apr' in body) {
+          const a = num(body.apr);
+          b.apr = isFinite(a) && a >= 0 && a <= 100 ? r2(a) : null;
+        }
+        if ('balance' in body) {
+          const a = num(body.balance);
+          b.balance = isFinite(a) && a >= 0 && a < 1e7 ? r2(a) : null;
+        }
+        if ('payLater' in body) b.payLater = !!body.payLater;
+        if ('varies' in body) b.varies = !!body.varies;
+        return { ok: true };
+      }
+      case 'bill.paid': {
+        const b = find(w.bills, body.id);
+        if (!b) return GONE;
+        const ym = isMonth(body.ym) ? body.ym : today.slice(0, 7);
+        if (b.paid[ym]) {
+          delete b.paid[ym];
+          delete b.paidAmt[ym];
+        } else b.paid[ym] = true;
+        return { ok: true };
+      }
+      case 'budget': {
+        const a = num(body.amount);
+        w.budget = isFinite(a) && a > 0 ? Math.round(a) : null;
+        return { ok: true };
+      }
+      case 'goal.set': {
+        const target = num(body.target);
+        if (!(target > 0)) return { ok: false, error: 'Add a target.' };
+        w.goal = { name: clean(body.name, 40) || 'Savings', target: Math.round(target), saved: 0 };
+        return { ok: true };
+      }
+      case 'goal.add': {
+        if (!w.goal) return GONE;
+        const a = money(body.amount);
+        if (a == null) return { ok: false, error: 'Type an amount.' };
+        w.goal.saved = Math.max(0, r2(w.goal.saved + a));
+        return { ok: true };
+      }
+      case 'goal.drop':
+        w.goal = null;
+        return { ok: true };
+      case 'trip.add': {
+        const name = clean(body.name, 40);
+        if (!name || !isTripDate(body.date)) return { ok: false, error: 'Add a name and a month.' };
+        const t = { id: idFor(w, body, newId), name, date: body.date, cost: positiveOrNull(body.cost), paid: 0 };
+        w.trips.push(t);
+        return { ok: true, id: t.id };
+      }
+      case 'trip.set': {
+        const t = find(w.trips, body.id);
+        if (!t) return GONE;
+        if ('date' in body) {
+          if (!isTripDate(body.date)) return { ok: false, error: 'Pick a month.' };
+          t.date = body.date;
+        }
+        if ('name' in body && clean(body.name, 40)) t.name = clean(body.name, 40);
+        if ('cost' in body) t.cost = positiveOrNull(body.cost);
+        return { ok: true };
+      }
+      case 'trip.del': {
+        if (!find(w.trips, body.id)) return GONE;
+        w.trips = w.trips.filter((t) => t.id !== body.id);
+        return { ok: true };
+      }
+      case 'trip.pay': {
+        const t = find(w.trips, body.id);
+        if (!t) return GONE;
+        const a = money(body.amount);
+        if (a == null) return { ok: false, error: 'Type the amount.' };
+        t.paid = r2((t.paid || 0) + a);
+        if (body.fromFund) w.fundSpent = r2(w.fundSpent + a);
+        return { ok: true };
+      }
+      case 'source.add': {
+        const name = clean(body.name, 30);
+        if (!name) return { ok: false, error: 'Add a name.' };
+        const s = { id: idFor(w, body, newId), name, forTrips: body.forTrips !== false, usual: positiveOrNull(body.usual) };
+        w.sources.push(s);
+        return { ok: true, id: s.id };
+      }
+      case 'source.set': {
+        const s = find(w.sources, body.id);
+        if (!s) return GONE;
+        if ('name' in body && clean(body.name, 30)) s.name = clean(body.name, 30);
+        if ('usual' in body) s.usual = positiveOrNull(body.usual);
+        return { ok: true };
+      }
+      case 'source.del': {
+        if (!find(w.sources, body.id)) return GONE;
+        w.sources = w.sources.filter((s) => s.id !== body.id);
+        return { ok: true };
+      }
+      case 'accounts': {
+        const a = w.accounts;
+        const bal = (x) => {
+          const n = num(x);
+          return isFinite(n) && n >= 0 && n < 1e8 ? r2(n) : null;
+        };
+        const sv = obj(body.savings);
+        if ('balance' in sv) {
+          a.savings.balance = bal(sv.balance);
+          a.savings.asOf = today;
+        }
+        if ('apy' in sv) {
+          const n = num(sv.apy);
+          a.savings.apy = isFinite(n) && n >= 0 && n < 20 ? r2(n) : null;
+          a.savings.apyAsOf = today;
+        }
+        const iv = obj(body.investing);
+        if ('balance' in iv) {
+          a.investing.balance = bal(iv.balance);
+          a.investing.asOf = today;
+        }
+        if ('roth' in body) a.roth = !!body.roth;
+        return { ok: true };
+      }
+      case 'takeHome': {
+        w.takeHome = positiveOrNull(body.amount);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: 'Unknown change.' };
+    }
+  }
+
+  /* ---------- what the daily email check found ---------- */
+  const nameMatch = (a, b) => {
+    const x = norm(a);
+    const y = norm(b);
+    return x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x));
+  };
+  const dayOf = (it, today) => (isDay(it.date) ? it.date : isDay(it.email && it.email.date) ? it.email.date : today);
+
+  /**
+   * Apply one email finding to the wallet. Returns { ok: true, undo } with what undoEmail needs, or
+   * { ok: false, reason }: 'dupe' (already here), 'have' (bill already on the list at that amount),
+   * 'nobill' (no bill matches), 'noamount', 'bad' (not a Wallet finding or incomplete).
+   */
+  function applyEmail(w, it, today, newId) {
+    it = obj(it);
+    const amount = positiveOrNull(it.amount);
+    const date = dayOf(it, today);
+    switch (it.kind) {
+      case 'spend': {
+        if (amount == null) return { ok: false, reason: 'bad' };
+        const desc = clean(it.name, 60);
+        if (w.tx.some((t) => t.date === date && t.amount === -amount && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
+        const trip = it.trip ? w.trips.find((t) => nameMatch(t.name, it.trip)) : null;
+        const t = { id: newId(), date, amount: -amount, desc, cat: trip ? 'Trips' : CATS.includes(it.cat) && it.cat !== 'Income' ? it.cat : guess(desc, -amount), src: 'email', batch: '' };
+        if (trip) {
+          t.trip = trip.id;
+          trip.paid = r2((trip.paid || 0) + amount);
+        }
+        w.tx.push(t);
+        trim(w, today);
+        return { ok: true, undo: { t: 'tx', id: t.id } };
+      }
+      case 'income': {
+        const src = it.source ? w.sources.find((s) => s.id === it.source) : null;
+        const a = amount != null ? amount : src && src.usual ? src.usual : null;
+        if (a == null) return { ok: false, reason: 'noamount' };
+        const desc = clean(it.name, 60) || (src ? src.name : 'Money in');
+        if (src ? w.tx.some((t) => t.source === src.id && t.date === date) : w.tx.some((t) => t.date === date && t.amount === a && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
+        const t = { id: newId(), date, amount: a, desc, cat: 'Income', src: 'email', batch: '' };
+        if (src) t.source = src.id;
+        if (amount == null) t.estimate = true;
+        w.tx.push(t);
+        trim(w, today);
+        return { ok: true, undo: { t: 'tx', id: t.id } };
+      }
+      case 'paid': {
+        const ym = isMonth(it.month) ? it.month : date.slice(0, 7);
+        const b = matchBill(w.bills, it);
+        if (b) {
+          const undo = { t: 'paid', billId: b.id, ym, prevPaid: !!b.paid[ym], prevAmt: ym in b.paidAmt ? b.paidAmt[ym] : null };
+          b.paid[ym] = true;
+          if (amount != null) b.paidAmt[ym] = amount;
+          return { ok: true, undo };
+        }
+        if (!it.varies || amount == null || !clean(it.name, 40)) return { ok: false, reason: 'nobill' };
+        const nb = { id: newId(), name: clean(it.name, 40), amount, day: Number(date.slice(8)) || 1, kind: 'bill', paid: { [ym]: true }, paidAmt: { [ym]: amount }, varies: true };
+        w.bills.push(nb);
+        return { ok: true, undo: { t: 'billAdd', id: nb.id } };
+      }
+      case 'change': {
+        const b = matchBill(w.bills, it);
+        if (!b) return { ok: false, reason: 'nobill' };
+        if (amount == null) return { ok: false, reason: 'bad' };
+        const undo = { t: 'amount', billId: b.id, prev: b.amount };
+        b.amount = amount;
+        return { ok: true, undo };
+      }
+      case 'bill':
+      case 'sub': {
+        if (amount == null || !clean(it.name, 40)) return { ok: false, reason: 'bad' };
+        const have = matchBill(w.bills, it);
+        if (have && Math.abs(have.amount - amount) < 0.005) return { ok: false, reason: 'have' };
+        if (have) {
+          const undo = { t: 'amount', billId: have.id, prev: have.amount };
+          have.amount = amount;
+          return { ok: true, undo };
+        }
+        const day = parseInt(it.day, 10);
+        const nb = { id: newId(), name: clean(it.name, 40), amount, day: day >= 1 && day <= 31 ? day : 1, kind: it.kind, paid: {}, paidAmt: {} };
+        if (it.varies) nb.varies = true;
+        w.bills.push(nb);
+        return { ok: true, undo: { t: 'billAdd', id: nb.id } };
+      }
+      case 'cancel': {
+        const b = matchBill(w.bills, it);
+        if (!b) return { ok: false, reason: 'nobill' };
+        const index = w.bills.indexOf(b);
+        w.bills.splice(index, 1);
+        return { ok: true, undo: { t: 'billBack', bill: JSON.parse(JSON.stringify(b)), index } };
+      }
+      case 'apy': {
+        const n = num(it.amount);
+        if (!(isFinite(n) && n >= 0 && n < 20)) return { ok: false, reason: 'bad' };
+        const s = w.accounts.savings;
+        const undo = { t: 'apy', prev: { apy: s.apy, apyAsOf: s.apyAsOf } };
+        s.apy = r2(n);
+        s.apyAsOf = date;
+        return { ok: true, undo };
+      }
+      case 'rates': {
+        const n = num(it.amount);
+        if (!(isFinite(n) && n > 0 && n < 20)) return { ok: false, reason: 'bad' };
+        const s = w.accounts.savings;
+        const undo = { t: 'rates', prev: s.rateCheck ? JSON.parse(JSON.stringify(s.rateCheck)) : null };
+        s.rateCheck = { at: today, best: r2(n), note: clean(it.note, 200) };
+        return { ok: true, undo };
+      }
+      default:
+        return { ok: false, reason: 'bad' };
+    }
+  }
+
+  /** Reverse one applied finding. False when what it changed is already gone. */
+  function undoEmail(w, undo) {
+    undo = obj(undo);
+    const bill = (id) => w.bills.find((b) => b.id === id);
+    switch (undo.t) {
+      case 'tx': {
+        const t = w.tx.find((x) => x.id === undo.id);
+        if (!t) return false;
+        const trip = t.trip && w.trips.find((x) => x.id === t.trip);
+        if (trip) trip.paid = Math.max(0, r2((trip.paid || 0) + t.amount));
+        w.tx = w.tx.filter((x) => x !== t);
+        return true;
+      }
+      case 'paid': {
+        const b = bill(undo.billId);
+        if (!b) return false;
+        if (undo.prevPaid) b.paid[undo.ym] = true;
+        else delete b.paid[undo.ym];
+        if (undo.prevAmt != null) b.paidAmt[undo.ym] = undo.prevAmt;
+        else delete b.paidAmt[undo.ym];
+        return true;
+      }
+      case 'billAdd': {
+        if (!bill(undo.id)) return false;
+        w.bills = w.bills.filter((b) => b.id !== undo.id);
+        return true;
+      }
+      case 'amount': {
+        const b = bill(undo.billId);
+        if (!b) return false;
+        b.amount = undo.prev;
+        return true;
+      }
+      case 'billBack': {
+        if (!undo.bill || bill(undo.bill.id)) return false;
+        w.bills.splice(Math.min(Math.max(0, undo.index | 0), w.bills.length), 0, undo.bill);
+        return true;
+      }
+      case 'apy':
+        w.accounts.savings.apy = undo.prev ? undo.prev.apy : null;
+        w.accounts.savings.apyAsOf = undo.prev ? undo.prev.apyAsOf : '';
+        return true;
+      case 'rates':
+        w.accounts.savings.rateCheck = undo.prev || null;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /* ---------------- the money plan ---------------- */
+
+  const STARTER = 1000;
+  const GAP = 0.5;
+  const STALE_DAYS = 35;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WKD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const LABELS = {
+    starter: 'Starter cushion ($1,000)',
+    payLater: 'Pay off plans that charge interest',
+    trips: 'Trips',
+    cushion: 'Full cushion (3 months)',
+    invest: 'Invest',
+  };
+  const ROTH =
+    'A Roth IRA is a retirement account many people open once they have job income; most brokerage apps offer one. Something to look into, not advice.';
+
+  const usd = (n) => '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const monthOf = (d) => String(d || '').slice(0, 7);
+  const shiftMonth = (ym, n) => {
+    const [y, m] = ym.split('-').map(Number);
+    const t = y * 12 + (m - 1) + n;
+    return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`;
+  };
+  const monthIndex = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    return y * 12 + m;
+  };
+  const daysIn = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  };
+  const utc = (k) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+  const known = (x) => Number.isFinite(num(x));
+
+  /** Monthly cost of a bill: a bill that varies counts as the average of its last 3 recorded payments. */
+  function billMonthly(b) {
+    if (b.varies) {
+      const paid = Object.keys(obj(b.paidAmt)).sort().slice(-3).map((k) => Number(b.paidAmt[k])).filter(Number.isFinite);
+      if (paid.length) return paid.reduce((s, x) => s + x, 0) / paid.length;
+    }
+    return Number(b.amount) || 0;
+  }
+
+  /** Spending that counts as everyday: money out, not a bill and not a trip. */
+  const isEveryday = (t) => t.amount < 0 && t.cat !== 'Bills' && t.cat !== 'Trips';
+
+  /** This month's plan from the record. Pure: same record and day, same plan. */
+  function plan(w0, today) {
+    const w = migrate(JSON.parse(JSON.stringify(w0 || {})));
+    const ym = monthOf(today);
+    const lastYm = shiftMonth(ym, -1);
+    const day = Number(today.slice(8, 10));
+    const sideIds = new Set(w.sources.filter((s) => s.forTrips).map((s) => s.id));
+    const isSide = (t) => t.amount > 0 && t.source && sideIds.has(t.source);
+    const inMonth = (k) => w.tx.filter((t) => monthOf(t.date) === k);
+    const sum = (list) => list.reduce((s, t) => s + Number(t.amount || 0), 0);
+
+    const bills = r2(w.bills.reduce((s, b) => s + billMonthly(b), 0));
+    const last = inMonth(lastYm);
+    const everyday = last.some(isEveryday)
+      ? r2(-sum(last.filter(isEveryday)))
+      : Math.round((-sum(inMonth(ym).filter(isEveryday)) / day) * daysIn(ym));
+    const pay = (k) => sum(inMonth(k).filter((t) => t.amount > 0 && t.cat === 'Income' && !isSide(t)));
+    const p1 = pay(lastYm);
+    const p2 = pay(shiftMonth(ym, -2));
+    const takeHomeSuggest = p1 > 0 && p2 > 0 ? Math.round((p1 + p2) / 2) : null;
+    const takeHome = known(w.takeHome) ? Number(w.takeHome) : null;
+    const leftover = takeHome === null ? null : r2(takeHome - bills - everyday);
+
+    // The trip fund: set-aside income minus what was paid toward trips out of it.
+    const sideTx = w.tx.filter(isSide);
+    const fundBalance = r2(Math.max(0, sum(sideTx) - (Number(w.fundSpent) || 0)));
+    const firstSide = sideTx.map((t) => monthOf(t.date)).sort()[0];
+    let perMonth = 0;
+    if (firstSide && firstSide <= lastYm) {
+      const months = [];
+      for (let k = firstSide; k <= lastYm; k = shiftMonth(k, 1)) months.push(k);
+      const recent = months.slice(-2);
+      perMonth = r2(recent.reduce((s, k) => s + sum(inMonth(k).filter(isSide)), 0) / recent.length);
+    } else if (firstSide) {
+      perMonth = Math.round((sum(inMonth(ym).filter(isSide)) / day) * daysIn(ym));
+    }
+
+    // The savings pot: the first $1,000 is the cushion, then trips soonest first, then the cushion again.
+    const savings = w.accounts.savings;
+    const potBalance = known(savings.balance) ? Number(savings.balance) : 0;
+    const cushion1 = Math.min(Math.max(0, potBalance), STARTER);
+    let rest = Math.max(0, potBalance - cushion1);
+    let fund = fundBalance;
+    let sideLeft = 0;
+    let sideUsed = 0;
+    const thisIdx = monthIndex(ym);
+    const trips = w.trips
+      .filter((t) => isTripDate(t.date) && monthOf(t.date) >= ym)
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .map((t) => {
+        const monthsLeft = Math.max(1, monthIndex(monthOf(t.date)) - thisIdx);
+        const out = { id: t.id, name: t.name, date: t.date, cost: known(t.cost) ? Number(t.cost) : null, paid: Number(t.paid) || 0, fromFund: 0, fromSavings: 0, fromSide: 0, still: 0, monthsLeft, monthly: 0, status: 'needsCost' };
+        if (out.cost === null) return out;
+        let still = Math.max(0, out.cost - out.paid);
+        out.fromFund = r2(Math.min(fund, still));
+        fund -= out.fromFund;
+        still -= out.fromFund;
+        out.fromSavings = r2(Math.min(rest, still));
+        rest -= out.fromSavings;
+        still = r2(still - out.fromSavings);
+        out.still = still;
+        sideLeft = Math.max(0, perMonth * monthsLeft - sideUsed);
+        out.fromSide = r2(Math.min(sideLeft, still));
+        sideUsed += out.fromSide;
+        out.monthly = Math.ceil(r2((still - out.fromSide) / monthsLeft));
+        out.status = out.monthly > 0 ? 'saving' : 'covered';
+        return out;
+      });
+    const cushionTotal = cushion1 + rest;
+    const groceriesGas = -sum(last.filter((t) => t.amount < 0 && (t.cat === 'Groceries' || t.cat === 'Gas and transport')));
+    const cushionTarget = Math.round(3 * (bills + groceriesGas));
+
+    // Steps: each takes what it needs from what is left this month; a gap is a shortfall.
+    const interest = w.bills.filter((b) => b.payLater && Number(b.apr) > 0 && Number(b.balance) > 0);
+    const needs = {
+      starter: Math.max(0, STARTER - cushion1),
+      payLater: r2(interest.reduce((s, b) => s + Number(b.balance), 0)),
+      trips: trips.reduce((s, t) => s + t.monthly, 0),
+      cushion: Math.max(0, cushionTarget - cushionTotal),
+    };
+    let left = leftover === null ? 0 : Math.max(0, leftover);
+    const short = [];
+    const steps = ['starter', 'payLater', 'trips', 'cushion'].map((key) => {
+      const need = needs[key];
+      const give = r2(Math.min(need, left));
+      left = r2(left - give);
+      if (leftover !== null && give < need) {
+        if (key === 'trips') {
+          let g = give;
+          for (const t of trips) {
+            if (!t.monthly) continue;
+            const got = Math.min(t.monthly, g);
+            g -= got;
+            if (got < t.monthly) short.push({ key: 'trip', label: t.name, amount: r2(t.monthly - got) });
+          }
+        } else short.push({ key, label: LABELS[key], amount: r2(need - give) });
+      }
+      return { key, label: LABELS[key], need, give };
+    });
+    steps.push({ key: 'invest', label: LABELS.invest, need: left, give: left });
+
+    let rate = null;
+    const best = savings.rateCheck && num(savings.rateCheck.best);
+    if (known(savings.apy) && Number.isFinite(best)) {
+      const gap = r2(best - Number(savings.apy));
+      rate = { apy: Number(savings.apy), best, gap, worth: Math.round((potBalance * gap) / 100), at: savings.rateCheck.at || '', note: savings.rateCheck.note || '', big: gap >= GAP };
+    }
+
+    const nudges = [];
+    if (takeHome === null) nudges.push('Add your monthly take-home.');
+    if (!known(savings.balance)) nudges.push('Add your savings balance.');
+    else if (isDay(savings.asOf) && daysBetween(savings.asOf, today) > STALE_DAYS) nudges.push(`Update your savings balance (last set ${savings.asOf}).`);
+    for (const b of w.bills) if (b.payLater && !known(b.apr)) nudges.push(`Check the rate on ${b.name} in its app.`);
+
+    return {
+      takeHome,
+      takeHomeSuggest,
+      bills,
+      everyday,
+      leftover,
+      steps,
+      trips,
+      fund: { balance: fundBalance, perMonth },
+      pot: { balance: potBalance, cushion: r2(cushionTotal) },
+      cushionTarget,
+      rate,
+      nudges,
+      short,
+      rothNote: w.accounts.roth ? null : ROTH,
+    };
+  }
+
+  /** The morning message's money lines. Whole dollars; [] when the wallet holds nothing yet. */
+  function line(w0, today) {
+    const w = migrate(JSON.parse(JSON.stringify(w0 || {})));
+    if (!w.bills.length && !w.tx.length && !w.trips.length) return [];
+    const p = plan(w, today);
+    const ym = monthOf(today);
+    const out = [];
+
+    const spent = -w.tx.filter((t) => monthOf(t.date) === ym && isEveryday(t)).reduce((s, t) => s + Number(t.amount || 0), 0);
+    let first = `${MON[Number(ym.slice(5)) - 1]}: ${usd(spent)} everyday`;
+    const until = addDays(today, 7);
+    let next = null;
+    for (const b of w.bills) {
+      for (const k of [ym, shiftMonth(ym, 1)]) {
+        if (b.paid[k]) continue;
+        const d = billDate(b, k);
+        if (d >= today && d <= until && (!next || d < next.d)) next = { b, d };
+      }
+    }
+    if (next) {
+      first += ` · next bill ${next.b.name} ${usd(next.b.amount)} ${WKD[new Date(utc(next.d)).getUTCDay()]}`;
+    }
+    out.push(first);
+
+    if (p.trips.some((t) => t.cost !== null)) {
+      const need = p.steps.find((s) => s.key === 'trips').need;
+      const shortTrips = p.short.filter((s) => s.key === 'trip');
+      if (p.leftover === null) out.push(`Trips: ${usd(need)} a month`);
+      else if (shortTrips.length === 1) out.push(`Short ${usd(shortTrips[0].amount)} for ${shortTrips[0].label} this month`);
+      else if (shortTrips.length > 1) out.push(`Short ${usd(shortTrips.reduce((s, t) => s + t.amount, 0))} for trips this month`);
+      else if (need > 0) out.push(`Trips: ${usd(need)} a month, on track`);
+      else out.push('Trips: covered');
+    }
+
+    if (p.rate && p.rate.big && p.rate.at === today) out.push(`Your savings pays ${p.rate.apy}%; top accounts pay ${p.rate.best}%`);
+    return out;
+  }
+
+  CM.moneyRules = { CATS, guess, matchBill, billDate, migrate, op, applyEmail, undoEmail, plan, line, _h: { r2, isDay, isMonth, addDays, norm, clean, arr, obj, pad } };
+})(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
+</script>
+<script>
+/*
+ * Wallet: personal money, look-only. Spending (logged from your email by a daily check, typed in, or
+ * imported from a bank CSV), bills and subscriptions, a money plan (cushion, interest, trips, investing),
+ * trips with their own fund, and the savings and investing balances you type in.
+ * It never connects to a bank and can't move money.
+ * The server keeps the record under 'wallet': the page sends one change at a time to POST /api/wallet and
+ * takes the copy it sends back. The rules are js/money-rules.js, shared with the server, so a change
+ * shows at once here and lands the same way there.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const f = CM.fmt;
+  const D = CM.day;
+  const M = CM.moneyRules;
+  const KEY = 'wallet';
+  const CATS = M.CATS;
+  const DISCLAIMER = 'Rules of thumb, not financial advice. Wallet never moves money.';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const okState = (v) => v && v.v === 2 && Array.isArray(v.bills) && Array.isArray(v.tx);
+  let st = M.migrate(CM.store.get(KEY, null));
   let root = null;
   let lastImport = '';
-  const changed = () => {
-    save();
-    if (root) render();
+  let msg = '';
+  const openBills = new Set(); // bills whose "More" is open, kept across redraws
+  const redraw = () => root && render();
+  /** An id the server will accept as given (letters and digits, 10 long), so page and server agree on it. */
+  const newId = () => {
+    let s = '';
+    while (s.length < 10) s += Math.random().toString(36).slice(2);
+    return s.slice(0, 10);
   };
 
-  // What the daily email check found (see /api/inbox in server.mjs). The server owns this list;
-  // the page only reads it and marks items handled, so it is never saved under a store key.
-  // Wallet keeps the list for every desk: sales and customer emails show in Sales, brand emails in Deals
-  // (through CM.inbox below), and everything else here.
-  let inbox = (CM.server && CM.server.inbox) || { items: [], lastRun: null };
+  /** Show a change now, then send it; the server's copy replaces ours once no other change is on its way. */
+  function change(body) {
+    body = Object.assign({}, body);
+    if (/\.add$/.test(body.op) && !body.id) body.id = newId();
+    const r = M.op(st, body, D.today(), newId);
+    if (!r.ok) {
+      msg = r.error || 'That didn’t work.';
+      redraw();
+      return r;
+    }
+    msg = '';
+    CM.store.keep(KEY, st);
+    redraw();
+    if (CM.server) {
+      CM.store.send(KEY, '/api/wallet', body).then((j) => {
+        if (j.last && okState(j.wallet)) take(j.wallet);
+        if (!j.ok) msg = j.error || 'Couldn’t save that change.';
+        redraw();
+      });
+    }
+    return r;
+  }
+  function take(v) {
+    st = M.migrate(v);
+    CM.store.keep(KEY, st);
+  }
+  function pull() {
+    if (CM.store.pull) {
+      CM.store.pull(KEY).then((v) => {
+        if (!okState(v)) return;
+        take(v);
+        redraw();
+      });
+    }
+    refreshInbox();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+
+  // What the daily email check found (see /api/inbox in server.mjs). The server owns this list.
+  // Wallet findings apply themselves on the server and show under "Logged from email" with an Undo;
+  // a few wait under "Needs a look". Sales and customer emails show in Sales, brand emails in Deals
+  // (through CM.inbox below).
+  let inbox = Object.assign({ items: [], lastRun: null, logged: [] }, (CM.server && CM.server.inbox) || {});
+  if (!Array.isArray(inbox.logged)) inbox.logged = [];
   const DESK_OF = { sale: 'sales', question: 'sales', brand: 'deals' };
   const deskOf = (it) => DESK_OF[it.kind] || 'wallet';
   const mine = () => inbox.items.filter((i) => deskOf(i) === 'wallet');
   const watchers = new Set();
   const told = () => {
-    if (root) render();
+    redraw();
     for (const fn of watchers) {
       try {
         fn();
@@ -3125,39 +3928,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     fetch('/api/inbox')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && Array.isArray(d.items)) inbox = { items: d.items, lastRun: d.lastRun };
+        if (d && Array.isArray(d.items)) inbox = { items: d.items, lastRun: d.lastRun, logged: Array.isArray(d.logged) ? d.logged : [] };
         told();
       })
       .catch(() => {});
-  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  /** The bill an email item is about: by id, else by name (either name containing the other). */
-  function matchBill(it) {
-    const byId = it.billId && st.bills.find((b) => b.id === it.billId);
-    if (byId) return byId;
-    const n = norm(it.name);
-    if (n.length < 3) return null;
-    return st.bills.find((b) => {
-      const m = norm(b.name);
-      return m.length >= 3 && (m.includes(n) || n.includes(m));
-    }) || null;
-  }
 
   const monthOf = (k) => String(k).slice(0, 7);
   const thisMonth = () => monthOf(D.today());
-  const guess = (desc, amount) => (amount > 0 ? 'Income' : (GUESS.find(([, re]) => re.test(desc)) || ['Other'])[0]);
-  /** The date a monthly bill lands in month 'YYYY-MM' (day 31 becomes the month's last day). */
-  const billDate = (b, ym) => {
-    const [y, m] = ym.split('-').map(Number);
-    const last = new Date(y, m, 0).getDate();
-    return `${ym}-${f.pad(Math.min(b.day, last))}`;
-  };
   const nextMonth = (ym) => D.add(`${ym}-01`, 32).slice(0, 7);
+  const billDate = (b, ym) => M.billDate(b, ym);
+  const when = (d) => (String(d).length === 7 ? `${MON[Number(String(d).slice(5)) - 1]} ${String(d).slice(0, 4)}` : D.label(d));
+  const numOrNull = (v) => (String(v).trim() === '' ? null : Number(v));
 
   const W = (CM.wallet = {
     tx: () => st.tx.slice(),
     bills: () => st.bills.slice(),
     budget: () => st.budget,
     goal: () => st.goal,
+    trips: () => st.trips.slice(),
     monthTx: (ym = thisMonth()) => st.tx.filter((t) => monthOf(t.date) === ym),
     spent: (ym = thisMonth()) => -W.monthTx(ym).filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0),
     earned: (ym = thisMonth()) => W.monthTx(ym).filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0),
@@ -3179,30 +3967,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return out.sort((a, b) => (a.date < b.date ? -1 : 1));
     },
     togglePaid(id, ym = thisMonth()) {
-      const b = st.bills.find((x) => x.id === id);
-      if (!b) return;
-      b.paid = b.paid || {};
-      if (b.paid[ym]) delete b.paid[ym];
-      else b.paid[ym] = true;
-      changed();
+      change({ op: 'bill.paid', id, ym });
     },
     /** Studio checkboxes: tick('bill', id, day). */
     tick(kind, id, k) {
       if (kind === 'bill') W.togglePaid(id, monthOf(k || D.today()));
     },
-    addTx({ date, amount, desc, cat, src = 'typed', batch = '' }) {
-      amount = Math.round(Number(amount) * 100) / 100;
-      if (!D.valid(date) || !amount || !isFinite(amount)) return null;
-      desc = String(desc || '').trim().slice(0, 80);
-      const t = { id: CM.uid(), date, amount, desc, cat: CATS.includes(cat) ? cat : guess(desc, amount), src, batch };
-      st.tx.push(t);
-      return t;
+    addTx({ date, amount, desc, cat }) {
+      const r = change({ op: 'tx.add', date, amount, desc, cat });
+      return r.ok ? st.tx.find((t) => t.id === r.id) || null : null;
     },
+    /** This month's money plan (see js/money-rules.js). */
+    plan: () => M.plan(st, D.today()),
     inbox: () => mine(),
     inboxRun: () => inbox.lastRun,
+    logged: () => inbox.logged.slice(),
     status() {
       const n = mine().length;
-      const mail = n ? `${n} from email to review` : '';
+      const mail = n ? `${n} from email to look at` : '';
       if (st.budget == null && !st.tx.length && !st.bills.length) return mail || 'Set a budget';
       const left = W.left();
       const due = W.billsDue(3);
@@ -3259,7 +4041,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const n = parseFloat(s.replace(/[()\-+]/g, ''));
     return isNaN(n) ? 0 : neg ? -n : n;
   };
-  /** Returns { added, dupes, bad, spent, earned } or { error }. flip: charges are positive numbers in this file. */
+  /** Read a bank CSV in the browser and send its rows as one change. Returns { added, dupes, bad, spent, earned, ins, batch } or { error }. flip: charges are positive numbers in this file. */
   function importCSV(text, flip) {
     const rows = parseCSV(text);
     const hi = rows.findIndex((r) => r.some((c) => /date/i.test(c)) && r.some((c) => /amount|debit|credit|withdraw|deposit/i.test(c)));
@@ -3272,71 +4054,82 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const cDebit = col(/debit|withdraw|money out|charge/);
     const cCredit = col(/credit|deposit|money in|payment/, /card/);
     if (cDate < 0 || (cAmt < 0 && cDebit < 0)) return { error: 'Couldn’t find the Date and Amount columns in that file.' };
-    const seen = new Set(st.tx.map((t) => `${t.date}|${t.amount}|${t.desc.toLowerCase()}`));
-    const batch = 'csv-' + Date.now();
-    const out = { added: 0, dupes: 0, bad: 0, spent: 0, earned: 0, ins: 0, batch };
-    for (const r of rows.slice(hi + 1)) {
-      const date = toDate(r[cDate] || '');
+    const out = rows.slice(hi + 1).map((r) => {
       let amount = cAmt >= 0 ? money(r[cAmt]) : money(r[cCredit]) - Math.abs(money(r[cDebit]));
       if (cAmt >= 0 && flip) amount = -amount;
-      const desc = (cDesc >= 0 ? r[cDesc] : '').slice(0, 80);
-      if (!date || !amount) {
-        out.bad++;
-        continue;
-      }
-      const key = `${date}|${Math.round(amount * 100) / 100}|${desc.toLowerCase()}`;
-      if (seen.has(key)) {
-        out.dupes++;
-        continue;
-      }
-      seen.add(key);
-      W.addTx({ date, amount, desc, src: 'csv', batch });
-      out.added++;
-      if (amount < 0) out.spent -= amount;
-      else {
-        out.earned += amount;
-        out.ins++;
-      }
-    }
-    save();
-    return out;
+      return { date: toDate(r[cDate] || ''), amount, desc: (cDesc >= 0 ? r[cDesc] : '').slice(0, 80) };
+    });
+    const batch = 'csv-' + newId();
+    const r = change({ op: 'tx.import', rows: out, batch });
+    if (!r.ok) return { error: r.error };
+    const added = st.tx.filter((t) => t.batch === batch);
+    return {
+      added: r.added,
+      dupes: r.dupes,
+      bad: r.bad,
+      spent: -added.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0),
+      earned: added.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0),
+      ins: added.filter((t) => t.amount > 0).length,
+      batch,
+    };
   }
 
   /* ---------- from your email ---------- */
-  /** The one-tap action for an email item, or null when it is information only. */
+  /** The one-tap action for a waiting email item, or null when it is information only. */
   function mailAction(it) {
-    const b = ['cancel', 'paid', 'change'].includes(it.kind) ? matchBill(it) : null;
+    const b = ['cancel', 'paid', 'change'].includes(it.kind) ? M.matchBill(st.bills, it) : null;
     if (it.kind === 'bill' || it.kind === 'sub') {
-      const have = matchBill(it);
+      const have = M.matchBill(st.bills, it);
       if (have && Math.abs(have.amount - it.amount) < 0.005) return null; // already on the list
       return { label: have ? `Update ${have.name} to ${f.usd(it.amount)}` : `Add ${it.kind === 'sub' ? 'subscription' : 'bill'}` };
     }
     if (it.kind === 'cancel') return b ? { label: `Remove ${b.name}` } : null;
-    if (it.kind === 'paid') return b ? { label: `Mark ${b.name} paid${it.month && it.month !== thisMonth() ? ` for ${it.month}` : ''}` } : null;
+    if (it.kind === 'paid') {
+      const ym = it.month || monthOf(it.date || D.today());
+      if (b) return W.paid(b, ym) ? null : { label: `Mark ${b.name} paid${ym !== thisMonth() ? ` for ${ym}` : ''}` };
+      return it.name && it.amount ? { label: `Add ${it.name} as a bill` } : null;
+    }
     if (it.kind === 'change') return b ? { label: `Update ${b.name} to ${f.usd(it.amount)}` } : null;
     if (it.kind === 'todo') return CM.planner ? { label: 'Add to Planner' } : null;
     return null;
   }
   function applyMail(it) {
+    const b = M.matchBill(st.bills, it);
     if (it.kind === 'bill' || it.kind === 'sub') {
-      const have = matchBill(it);
-      if (have) have.amount = it.amount;
-      else st.bills.push({ id: CM.uid(), name: it.name, amount: it.amount, day: it.day || 1, kind: it.kind, paid: {} });
-    } else if (it.kind === 'todo') {
-      CM.planner.addTodo(it.title, it.date || '');
-    } else {
-      const b = matchBill(it);
-      if (!b) return;
-      if (it.kind === 'cancel') st.bills = st.bills.filter((x) => x.id !== b.id);
-      if (it.kind === 'change') b.amount = it.amount;
-      if (it.kind === 'paid') (b.paid = b.paid || {})[it.month || thisMonth()] = true;
+      if (b) change({ op: 'bill.set', id: b.id, amount: it.amount });
+      else change({ op: 'bill.add', name: it.name, amount: it.amount, day: it.day || 1, kind: it.kind });
+    } else if (it.kind === 'todo') CM.planner.addTodo(it.title, it.date || '');
+    else if (it.kind === 'cancel' && b) change({ op: 'bill.del', id: b.id });
+    else if (it.kind === 'change' && b) change({ op: 'bill.set', id: b.id, amount: it.amount });
+    else if (it.kind === 'paid') {
+      const ym = it.month || monthOf(it.date || D.today());
+      if (b) {
+        if (!W.paid(b, ym)) change({ op: 'bill.paid', id: b.id, ym });
+      } else if (it.name && it.amount) {
+        const id = newId();
+        if (change({ op: 'bill.add', id, name: it.name, amount: it.amount, day: Number(String(it.date || '').slice(8)) || 1 }).ok) change({ op: 'bill.paid', id, ym });
+      }
     }
-    save();
   }
   function resolveMail(id, status) {
     inbox.items = inbox.items.filter((i) => i.id !== id);
     if (CM.server) fetch('/api/inbox/resolve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status }) }).catch(() => {});
     told();
+  }
+  /** Undo one finding the email check applied. The server reverses it and sends the record back. */
+  function undoMail(id) {
+    const it = inbox.logged.find((i) => i.id === id);
+    if (!it || it.status !== 'auto' || !CM.server) return;
+    it.status = 'undone';
+    redraw();
+    CM.store.send(KEY, '/api/wallet', { op: 'email.undo', id }).then((j) => {
+      if (j.last && okState(j.wallet)) take(j.wallet);
+      if (!j.ok) {
+        it.status = 'auto';
+        msg = j.error || 'Couldn’t undo that.';
+      }
+      redraw();
+    });
   }
   /** Email items for another desk. `done` means you added it there; `dismissed` means you skipped it. */
   CM.inbox = {
@@ -3355,35 +4148,116 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return e ? [e.from, e.subject && `“${e.subject}”`, e.date && D.label(e.date)].filter(Boolean).join(' · ') : '';
     },
   };
-  const KIND_LABEL = { bill: 'New bill', sub: 'New subscription', cancel: 'Canceled', paid: 'Payment', change: 'Price change', todo: 'Due date', note: 'Note' };
-  function mailHTML() {
-    const run = inbox.lastRun;
-    const when = run ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.added ? `, ${run.added} new` : ', nothing new'}` : '';
-    const rows = mine()
+  const KIND_LABEL = { bill: 'New bill', sub: 'New subscription', cancel: 'Canceled', paid: 'Payment', change: 'Price change', todo: 'Due date', note: 'Note', spend: 'Purchase', income: 'Money in', apy: 'Savings rate', rates: 'Rate check' };
+  const facts = (it) => [KIND_LABEL[it.kind], it.amount ? (it.kind === 'apy' || it.kind === 'rates' ? `${it.amount}%` : f.usd(it.amount) + (it.kind === 'bill' || it.kind === 'sub' ? ' a month' : '')) : '', it.day ? `day ${it.day}` : '', it.date ? D.label(it.date) : ''].filter(Boolean).join(' · ');
+  function needsHTML() {
+    return mine()
       .map((it) => {
         const a = mailAction(it);
-        const facts = [KIND_LABEL[it.kind], it.amount ? f.usd(it.amount) + (it.kind === 'bill' || it.kind === 'sub' ? ' a month' : '') : '', it.day ? `day ${it.day}` : '', it.date ? D.label(it.date) : ''].filter(Boolean).join(' · ');
         const src = CM.inbox.source(it);
-        return `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc(facts)}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${a ? `<button class="btn small" type="button" data-mail-do="${it.id}">${esc(a.label)}</button>` : ''}<button class="btn small" type="button" data-mail-skip="${it.id}">${a ? 'Dismiss' : 'Got it'}</button></div></li>`;
+        return `<li class="w-mail"><div><b>${esc(it.title)}</b><small>${esc(facts(it))}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${a ? `<button class="btn small" type="button" data-mail-do="${esc(it.id)}">${esc(a.label)}</button>` : ''}<button class="btn small" type="button" data-mail-skip="${esc(it.id)}">${a ? 'Dismiss' : 'Got it'}</button></div></li>`;
       })
       .join('');
-    return { when, rows };
   }
+  function loggedHTML() {
+    const list = inbox.logged.slice(0, 25);
+    if (!list.length) return '<li class="empty">Nothing logged from your email in the last 30 days.</li>';
+    return (
+      list
+        .map((it) => {
+          const undone = it.status === 'undone';
+          const src = CM.inbox.source(it);
+          return `<li class="w-mail${undone ? ' w-undone' : ''}"><div><b>${esc(it.title)}</b><small>${esc(facts(it))}</small>${it.note ? `<small>${esc(it.note)}</small>` : ''}${src ? `<small class="w-src">From ${esc(src)}</small>` : ''}</div><div class="row tight">${undone ? '<span class="tag">Undone</span>' : `<button class="btn small" type="button" data-mail-undo="${esc(it.id)}">Undo</button>`}</div></li>`;
+        })
+        .join('') + (inbox.logged.length > list.length ? `<li class="empty">And ${inbox.logged.length - list.length} more from the last 30 days.</li>` : '')
+    );
+  }
+
+  /* ---------- money plan, trips, accounts ---------- */
+  const STEP_NOTE = {
+    starter: (s) => (s.need ? `${f.usd0(s.need)} to go` : 'Done: your savings covers it'),
+    payLater: (s) => (s.need ? `${f.usd0(s.need)} owed on plans that charge interest` : 'No plans charging interest'),
+    trips: (s, p) => (s.need ? 'Each trip’s monthly share, below' : p.trips.some((t) => t.cost != null) ? 'Trips are covered' : 'No trips with a cost yet'),
+    cushion: (s, p) => (s.need ? `Target ${f.usd0(p.cushionTarget)}: 3 months of bills, groceries and gas` : `Done: ${f.usd0(p.cushionTarget)} covers 3 months`),
+    invest: () => 'What’s left after the steps above',
+  };
+  function planHTML(p) {
+    const out = [];
+    if (p.leftover == null) out.push('<p class="fine">Add your monthly take-home to see where each month’s money goes.</p>');
+    else out.push(`<p class="w-sum num">${f.usd0(p.takeHome)} take-home − ${f.usd0(p.bills)} bills − ${f.usd0(p.everyday)} everyday = <b class="${p.leftover < 0 ? 'down' : 'up'}">${f.usd0(p.leftover)}</b> a month</p>`);
+    out.push('<ol class="w-steps">');
+    for (const s of p.steps) {
+      const amt = p.leftover == null ? '—' : f.usd0(s.give) + (s.give < s.need ? ` of ${f.usd0(s.need)}` : '');
+      const done = s.key !== 'invest' && !s.need;
+      out.push(`<li class="${done ? 'done' : ''}"><span>${esc(s.label)}</span><b class="num">${done ? '✓' : amt}</b><small>${esc(STEP_NOTE[s.key](s, p))}</small></li>`);
+    }
+    out.push('</ol>');
+    for (const s of p.short) out.push(`<p class="w-short">Short ${f.usd0(s.amount)} for ${esc(s.label)} this month.</p>`);
+    const toTrips = p.trips.reduce((x, t) => x + t.fromSavings, 0);
+    out.push(`<p class="fine mt">Savings ${f.usd0(p.pot.balance)}: ${f.usd0(p.pot.cushion)} cushion${toTrips ? `, ${f.usd0(toTrips)} toward trips` : ''}.</p>`);
+    if (p.rate && p.rate.big) out.push(`<p class="w-rate">Your savings pays ${p.rate.apy}%; top accounts pay ${p.rate.best}%${p.rate.note ? ` (${esc(p.rate.note)})` : ''}. On your balance that’s about ${f.usd0(p.rate.worth)} a year more.</p>`);
+    else if (p.rate) out.push(`<p class="fine">Your savings pays ${p.rate.apy}%, within half a point of the top accounts (${p.rate.best}%).</p>`);
+    if (p.nudges.length) out.push(`<ul class="cardlist">${p.nudges.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    if (p.rothNote) out.push(`<p class="fine">${esc(p.rothNote)}</p>`);
+    out.push(`<p class="fine w-disc">${esc(DISCLAIMER)}</p>`);
+    return out.join('');
+  }
+  function tripsHTML(p) {
+    const rows = p.trips.map((t) => {
+      const head = `<div class="w-trip-h"><b>${esc(t.name)}</b><small>${esc(when(t.date))}</small><button class="icon" type="button" data-del-trip="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">×</button></div>`;
+      const cost = `<label class="field w-cost">Cost<input type="number" min="0" step="1" data-trip-cost="${esc(t.id)}" value="${t.cost == null ? '' : t.cost}" placeholder="Add a cost"></label>`;
+      if (t.cost == null) return `<li class="w-trip">${head}${cost}<small class="fine">Add a cost to plan for it.</small></li>`;
+      const saved = Math.min(t.cost, t.paid + t.fromFund + t.fromSavings);
+      const line = [`Saved ${f.usd0(saved)} of ${f.usd0(t.cost)}`, `${f.usd0(t.monthly)} a month from pay`, t.fromSide ? `${f.usd0(t.fromSide)} from set-aside income` : '', `${t.monthsLeft} month${t.monthsLeft === 1 ? '' : 's'} to go`].filter(Boolean).join(' · ');
+      const pay = `<form class="row tight w-pay" data-trip-pay="${esc(t.id)}"><input type="number" min="0" step="0.01" name="amt" placeholder="Paid toward it" aria-label="Paid toward ${esc(t.name)}"><label class="fine"><input type="checkbox" name="fund" checked> from the trip fund</label><button class="btn small" type="submit">Add</button></form>`;
+      return `<li class="w-trip">${head}${cost}<small class="fine">${esc(line)}</small><div class="w-prog"><i style="--w:${Math.min(100, (saved / t.cost) * 100)}%"></i></div>${pay}</li>`;
+    });
+    const shown = new Set(p.trips.map((t) => t.id));
+    const past = st.trips.filter((t) => !shown.has(t.id));
+    if (past.length) rows.push(`<li class="empty">Past: ${past.map((t) => `${esc(t.name)} <button class="icon" type="button" data-del-trip="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">×</button>`).join(' ')}</li>`);
+    return rows.join('') || '<li class="empty">No trips yet. Add one below with its month and what it will cost.</li>';
+  }
+  function txRow(t) {
+    const src = t.src === 'csv' ? 'from CSV' : t.src === 'email' ? 'from email' : '';
+    const srcName = t.source ? (st.sources.find((s) => s.id === t.source) || {}).name : '';
+    const cat = t.amount < 0 ? `<select class="w-cat" data-tx-cat="${esc(t.id)}" aria-label="Category">${CATS.filter((c) => c !== 'Income').map((c) => `<option${c === t.cat ? ' selected' : ''}>${c}</option>`).join('')}</select>` : `<small>${esc(srcName ? `Set aside · ${srcName}` : t.cat)}</small>`;
+    const amt = t.estimate
+      ? `<input class="w-amt" type="number" min="0" step="0.01" data-tx-amt="${esc(t.id)}" value="${Math.abs(t.amount)}" aria-label="Real amount">`
+      : `${t.amount > 0 ? '+' : ''}${f.usd(Math.abs(t.amount))}`;
+    return `<tr><td class="num">${esc(D.label(t.date))}</td><td>${esc(t.desc || '—')}<br>${cat}${src ? ` <small>${src}</small>` : ''}${t.estimate ? '<br><small class="w-est">estimated · tap the amount to fix</small>' : ''}</td><td class="r num ${t.amount > 0 ? 'up' : ''}">${amt}</td><td class="r"><button class="icon" type="button" data-del-tx="${esc(t.id)}" aria-label="Delete">×</button></td></tr>`;
+  }
+  /** Replace a list's HTML unless you are typing in it (a server answer shouldn't wipe what you're typing). */
+  function setHTML(el, html) {
+    const a = document.activeElement;
+    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    el.innerHTML = html;
+  }
+  const setVal = (el, v) => {
+    if (document.activeElement !== el) el.value = v == null ? '' : v;
+  };
 
   /* ---------- page ---------- */
   function render() {
     if (!root) return;
     const $ = (id) => root.querySelector('#' + id);
-    const mail = mailHTML();
-    $('wMailCard').hidden = !mine().length && !inbox.lastRun;
-    $('wMailWhen').textContent = mail.when;
-    $('wMail').innerHTML = mail.rows || '<li class="empty">Nothing new from your email.</li>';
+    const p = M.plan(st, D.today());
+    $('wMsg').hidden = !msg;
+    $('wMsg').textContent = msg;
+
+    const needs = needsHTML();
+    $('wNeedsCard').hidden = !needs;
+    setHTML($('wNeeds'), needs);
+    const run = inbox.lastRun;
+    $('wLogCard').hidden = !run && !inbox.logged.length;
+    $('wLogWhen').textContent = run ? `Last check ${D.rel(D.key(new Date(run.at)))}` : '';
+    setHTML($('wLog'), loggedHTML());
+
     const left = W.left();
     $('wBig').textContent = left == null ? f.usd0(W.spent()) : f.usd0(Math.abs(left));
     $('wBigL').textContent = left == null ? 'spent this month' : left >= 0 ? 'left this month' : 'over budget this month';
     $('wBig').className = 'big num' + (left != null && left < 0 ? ' down' : '');
     $('wMonth').textContent = `${f.usd0(W.spent())} spent · ${f.usd0(W.earned())} in${st.budget != null ? ` · budget ${f.usd0(st.budget)}` : ''}`;
-    if (document.activeElement !== $('wBudget')) $('wBudget').value = st.budget == null ? '' : st.budget;
+    setVal($('wBudget'), st.budget);
     const byCat = {};
     for (const t of W.monthTx()) if (t.amount < 0) byCat[t.cat] = (byCat[t.cat] || 0) - t.amount;
     const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
@@ -3391,31 +4265,76 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('wCats').innerHTML = cats.length
       ? cats.map(([c, v]) => `<div class="w-bar"><span>${esc(c)}</span><i style="--w:${Math.max(3, (v / top) * 100)}%"></i><b class="num">${f.usd0(v)}</b></div>`).join('')
       : '<p class="empty">Nothing spent this month yet.</p>';
+
+    // Money plan
+    setVal($('wTake'), st.takeHome);
+    const sug = p.takeHomeSuggest;
+    $('wTakeUse').hidden = !(sug && sug !== p.takeHome);
+    $('wTakeUse').textContent = sug ? `Use ${f.usd0(sug)} from your income` : '';
+    $('wPlan').innerHTML = planHTML(p);
+
+    // Trips
+    $('wFund').textContent = `Trip fund ${f.usd0(p.fund.balance)}${p.fund.perMonth ? ` · about ${f.usd0(p.fund.perMonth)} a month set aside` : ''}`;
+    setHTML($('wTrips'), tripsHTML(p));
+    const srcs = st.sources;
+    $('wAddPay').hidden = !srcs.length;
+    $('wPayHint').hidden = !!srcs.length;
+    const paySel = $('wPaySrc');
+    if (document.activeElement !== paySel) paySel.innerHTML = srcs.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    if (document.activeElement !== $('wPayAmt') && !$('wPayAmt').value && srcs[0] && srcs[0].usual) $('wPayAmt').placeholder = String(srcs[0].usual);
+
+    // Accounts
+    const sv = st.accounts.savings;
+    setVal($('wSavBal'), sv.balance);
+    setVal($('wSavApy'), sv.apy);
+    setVal($('wInvBal'), st.accounts.investing.balance);
+    $('wSavAsOf').textContent = sv.asOf ? `as of ${D.rel(sv.asOf)}` : '';
+    $('wApyAsOf').textContent = sv.apyAsOf ? `as of ${D.rel(sv.apyAsOf)}` : '';
+    $('wInvAsOf').textContent = st.accounts.investing.asOf ? `as of ${D.rel(st.accounts.investing.asOf)}` : '';
+    $('wRoth').checked = !!st.accounts.roth;
+    setHTML(
+      $('wSrcs'),
+      srcs.length
+        ? srcs.map((s) => `<li class="sc-it"><span><b>${esc(s.name)}</b><small>Set aside for trips</small></span><label class="field w-usual">Usual payout<input type="number" min="0" step="0.01" data-src-usual="${esc(s.id)}" value="${s.usual == null ? '' : s.usual}"></label><button class="icon" type="button" data-del-src="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">×</button></li>`).join('')
+        : '<li class="empty">No set-aside income yet. Add one if money from a side job goes to trips.</li>'
+    );
+
+    // Bills
     const ym = thisMonth();
-    $('wBills').innerHTML = st.bills.length
-      ? st.bills
-          .slice()
-          .sort((a, b) => a.day - b.day)
-          .map((b) => `<li class="sc-it${W.paid(b) ? ' done' : ''}"><label><input type="checkbox" data-paid="${b.id}"${W.paid(b) ? ' checked' : ''}><span><b>${esc(b.name)}</b><small>${b.kind === 'sub' ? 'Subscription' : 'Bill'} · ${esc(D.label(billDate(b, ym)))}${W.paid(b) ? ' · paid' : ''}</small></span></label><span class="num">${f.usd(b.amount)}</span><button class="icon" type="button" data-del-bill="${b.id}" aria-label="Remove ${esc(b.name)}">×</button></li>`)
-          .join('')
-      : '<li class="empty">No bills yet. Add rent, phone, insurance and every subscription.</li>';
-    $('wBillSum').textContent = st.bills.length ? `${f.usd(W.billsMonthly())} a month · subscriptions ${f.usd(st.bills.filter((b) => b.kind === 'sub').reduce((s, b) => s + b.amount, 0))}` : '';
+    setHTML(
+      $('wBills'),
+      st.bills.length
+        ? st.bills
+            .slice()
+            .sort((a, b) => a.day - b.day)
+            .map((b) => {
+              const tags = [b.kind === 'sub' ? 'Subscription' : 'Bill', D.label(billDate(b, ym)), b.varies ? 'amount varies' : '', b.payLater ? `pay later${b.apr != null ? ` · ${b.apr}% APR` : ''}` : '', W.paid(b) ? 'paid' : ''].filter(Boolean).join(' · ');
+              const more = `<details class="w-more" data-bill-more="${esc(b.id)}"${openBills.has(b.id) ? ' open' : ''}><summary>More</summary><div class="row tight"><label class="fine"><input type="checkbox" data-bill-flag="payLater" data-bill="${esc(b.id)}"${b.payLater ? ' checked' : ''}> Pay-later plan</label><label class="fine"><input type="checkbox" data-bill-flag="varies" data-bill="${esc(b.id)}"${b.varies ? ' checked' : ''}> Amount varies</label></div>${b.payLater ? `<div class="row tight"><label class="field">APR %<input type="number" min="0" step="0.01" data-bill-num="apr" data-bill="${esc(b.id)}" value="${b.apr == null ? '' : b.apr}" placeholder="check the app"></label><label class="field">Still owed<input type="number" min="0" step="0.01" data-bill-num="balance" data-bill="${esc(b.id)}" value="${b.balance == null ? '' : b.balance}"></label></div>` : ''}</details>`;
+              return `<li class="sc-it w-bill${W.paid(b) ? ' done' : ''}"><label><input type="checkbox" data-paid="${esc(b.id)}"${W.paid(b) ? ' checked' : ''}><span><b>${esc(b.name)}</b><small>${esc(tags)}</small></span></label><span class="num">${f.usd(b.amount)}</span><button class="icon" type="button" data-del-bill="${esc(b.id)}" aria-label="Remove ${esc(b.name)}">×</button>${more}</li>`;
+            })
+            .join('')
+        : '<li class="empty">No bills yet. Add rent, phone, insurance and every subscription.</li>'
+    );
+    $('wBillSum').textContent = st.bills.length ? `${f.usd(p.bills)} a month · subscriptions ${f.usd(st.bills.filter((b) => b.kind === 'sub').reduce((s, b) => s + b.amount, 0))}` : '';
+
+    // Savings goal
     const g = st.goal;
     $('wGoal').innerHTML = g
       ? `<div class="w-goal"><b>${esc(g.name)}</b><span class="num">${f.usd0(g.saved)} of ${f.usd0(g.target)}</span></div><div class="w-prog"><i style="--w:${Math.min(100, (g.saved / g.target) * 100)}%"></i></div><p class="fine">${g.saved >= g.target ? 'Goal reached.' : `${f.usd0(g.target - g.saved)} to go.`}</p>`
       : '<p class="empty">No savings goal yet.</p>';
     $('wGoalForm').hidden = !g;
     $('wGoalNew').hidden = !!g;
+    $('wGoalDrop').hidden = !g;
+
+    // Spending
     const recent = st.tx.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 40);
-    $('wTx').innerHTML = recent.length
-      ? recent.map((t) => `<tr><td class="num">${esc(D.label(t.date))}</td><td>${esc(t.desc || '—')}<br><small>${esc(t.cat)}${t.src === 'csv' ? ' · from CSV' : ''}</small></td><td class="r num ${t.amount > 0 ? 'up' : ''}">${t.amount > 0 ? '+' : ''}${f.usd(Math.abs(t.amount))}</td><td class="r"><button class="icon" type="button" data-del-tx="${t.id}" aria-label="Delete">×</button></td></tr>`).join('')
-      : '<tr><td colspan="4" class="empty">No spending yet. Type a purchase above or import a bank CSV.</td></tr>';
+    setHTML($('wTx'), recent.length ? recent.map(txRow).join('') : '<tr><td colspan="4" class="empty">No spending yet. The email check logs purchases here, or type one above or import a bank CSV.</td></tr>');
     $('wImpMsg').innerHTML = lastImport;
   }
 
   function onClick(e) {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.type === 'submit') return;
     if (b.dataset.mailDo || b.dataset.mailSkip) {
       const id = b.dataset.mailDo || b.dataset.mailSkip;
       const it = mine().find((x) => x.id === id);
@@ -3423,112 +4342,190 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (b.dataset.mailDo) applyMail(it);
       return resolveMail(id, b.dataset.mailDo ? 'done' : 'dismissed');
     }
-    if (b.dataset.delBill) {
-      st.bills = st.bills.filter((x) => x.id !== b.dataset.delBill);
-      return changed();
-    }
-    if (b.dataset.delTx) {
-      st.tx = st.tx.filter((x) => x.id !== b.dataset.delTx);
-      return changed();
-    }
+    if (b.dataset.mailUndo) return undoMail(b.dataset.mailUndo);
+    if (b.dataset.delBill) return change({ op: 'bill.del', id: b.dataset.delBill });
+    if (b.dataset.delTx) return change({ op: 'tx.del', id: b.dataset.delTx });
+    if (b.dataset.delTrip) return confirm('Remove this trip?') && change({ op: 'trip.del', id: b.dataset.delTrip });
+    if (b.dataset.delSrc) return confirm('Remove this set-aside income? Payouts already logged stay.') && change({ op: 'source.del', id: b.dataset.delSrc });
     if (b.dataset.undo) {
-      const n = st.tx.filter((t) => t.batch === b.dataset.undo).length;
-      st.tx = st.tx.filter((t) => t.batch !== b.dataset.undo);
-      lastImport = `Removed the ${n} imported rows.`;
-      return changed();
+      const r = change({ op: 'tx.undoImport', batch: b.dataset.undo });
+      lastImport = r.ok ? `Removed the ${r.removed} imported rows.` : '';
+      return redraw();
     }
-    if (b.id === 'wGoalDrop' && confirm('Remove the savings goal?')) {
-      st.goal = null;
-      changed();
-    }
+    if (b.id === 'wTakeUse') return change({ op: 'takeHome', amount: M.plan(st, D.today()).takeHomeSuggest });
+    if (b.id === 'wGoalDrop' && confirm('Remove the savings goal?')) change({ op: 'goal.drop' });
   }
   function onChange(e) {
     const $ = (id) => root.querySelector('#' + id);
-    const p = e.target.closest('[data-paid]');
-    if (p) return W.togglePaid(p.dataset.paid);
-    if (e.target.id === 'wBudget') {
-      const v = parseFloat(e.target.value);
-      st.budget = isFinite(v) && v > 0 ? Math.round(v) : null;
-      return changed();
-    }
-    if (e.target.id === 'wFile') {
-      const file = e.target.files && e.target.files[0];
+    const t = e.target;
+    const d = t.dataset;
+    // A value typed in a list row is committed: let go of it so the row redraws with the new numbers.
+    const commit = () => t.closest('ul, tbody') && t.blur();
+    if (d.paid) return W.togglePaid(d.paid);
+    if (d.txCat) return commit(), change({ op: 'tx.cat', id: d.txCat, cat: t.value });
+    if (d.txAmt) return commit(), change({ op: 'tx.amount', id: d.txAmt, amount: t.value });
+    if (d.tripCost) return commit(), change({ op: 'trip.set', id: d.tripCost, cost: numOrNull(t.value) });
+    if (d.srcUsual) return commit(), change({ op: 'source.set', id: d.srcUsual, usual: numOrNull(t.value) });
+    if (d.billFlag) return change({ op: 'bill.set', id: d.bill, [d.billFlag]: t.checked });
+    if (d.billNum) return commit(), change({ op: 'bill.set', id: d.bill, [d.billNum]: numOrNull(t.value) });
+    if (t.id === 'wBudget') return change({ op: 'budget', amount: t.value });
+    if (t.id === 'wTake') return change({ op: 'takeHome', amount: numOrNull(t.value) });
+    if (t.id === 'wSavBal') return change({ op: 'accounts', savings: { balance: numOrNull(t.value) } });
+    if (t.id === 'wSavApy') return change({ op: 'accounts', savings: { apy: numOrNull(t.value) } });
+    if (t.id === 'wInvBal') return change({ op: 'accounts', investing: { balance: numOrNull(t.value) } });
+    if (t.id === 'wRoth') return change({ op: 'accounts', roth: t.checked });
+    if (t.id === 'wFile') {
+      const file = t.files && t.files[0];
       if (!file) return;
       if (file.size > 3e6) {
         lastImport = 'That file is too big. Download one or two months at a time.';
-        return render();
+        return redraw();
       }
       file.text().then((text) => {
         const r = importCSV(text, $('wFlip').checked);
         lastImport = r.error
           ? esc(r.error)
-          : `Imported ${r.added} row${r.added === 1 ? '' : 's'} (${f.usd0(r.spent)} spent, ${f.usd0(r.earned)} in)${r.dupes ? `, skipped ${r.dupes} already here` : ''}${r.bad ? `, ${r.bad} without a date or amount` : ''}. ${r.added ? `<button class="btn small" type="button" data-undo="${r.batch}">Undo import</button>` : ''}${r.added >= 5 && r.ins / r.added > 0.8 ? ' Most rows came in as money in: if they are purchases, undo, tick “Purchases show as positive numbers” and import again.' : ''}`;
-        e.target.value = '';
-        changed();
+          : `Imported ${r.added} row${r.added === 1 ? '' : 's'} (${f.usd0(r.spent)} spent, ${f.usd0(r.earned)} in)${r.dupes ? `, skipped ${r.dupes} already here` : ''}${r.bad ? `, ${r.bad} without a date or amount` : ''}. ${r.added ? `<button class="btn small" type="button" data-undo="${esc(r.batch)}">Undo import</button>` : ''}${r.added >= 5 && r.ins / r.added > 0.8 ? ' Most rows came in as money in: if they are purchases, undo, tick “Purchases show as positive numbers” and import again.' : ''}`;
+        t.value = '';
+        redraw();
       });
     }
+  }
+  function onToggle(e) {
+    const id = e.target.dataset && e.target.dataset.billMore;
+    if (!id) return;
+    if (e.target.open) openBills.add(id);
+    else openBills.delete(id);
   }
   function onSubmit(e) {
     e.preventDefault();
     const $ = (id) => root.querySelector('#' + id);
-    const id = e.target.id;
+    const form = e.target;
+    const id = form.id;
+    if (form.dataset.tripPay) {
+      const amt = parseFloat(form.elements.amt.value);
+      if (!(amt > 0)) return;
+      if (change({ op: 'trip.pay', id: form.dataset.tripPay, amount: amt, fromFund: form.elements.fund.checked }).ok) form.elements.amt.value = '';
+      return;
+    }
     if (id === 'wAddTx') {
       const amt = Math.abs(parseFloat($('wAmt').value));
       const dir = $('wDir').value;
-      const t = W.addTx({ date: $('wDate').value, amount: dir === 'in' ? amt : -amt, desc: $('wDesc').value, cat: dir === 'in' ? 'Income' : $('wCat').value });
-      if (!t) return;
+      if (!amt) return;
+      const r = change({ op: 'tx.add', date: $('wDate').value, amount: dir === 'in' ? amt : -amt, desc: $('wDesc').value, cat: dir === 'in' ? 'Income' : $('wCat').value });
+      if (!r.ok) return;
       $('wAmt').value = '';
       $('wDesc').value = '';
       $('wAmt').focus();
-      return changed();
+      return;
     }
     if (id === 'wAddBill') {
-      const amount = Math.abs(parseFloat($('wBillAmt').value));
-      const day = Math.min(31, Math.max(1, parseInt($('wBillDay').value, 10) || 1));
-      const name = $('wBillName').value.trim().slice(0, 40);
-      if (!name || !amount) return;
-      st.bills.push({ id: CM.uid(), name, amount, day, kind: $('wBillKind').value, paid: {} });
-      $('wBillName').value = '';
-      $('wBillAmt').value = '';
-      return changed();
+      const r = change({ op: 'bill.add', name: $('wBillName').value, amount: Math.abs(parseFloat($('wBillAmt').value)), day: $('wBillDay').value, kind: $('wBillKind').value });
+      if (r.ok) {
+        $('wBillName').value = '';
+        $('wBillAmt').value = '';
+      }
+      return;
     }
-    if (id === 'wGoalNew') {
-      const target = parseFloat($('wGoalTarget').value);
-      const name = $('wGoalName').value.trim().slice(0, 40) || 'Savings';
-      if (!(target > 0)) return;
-      st.goal = { name, target: Math.round(target), saved: 0 };
-      return changed();
+    if (id === 'wAddTrip') {
+      const r = change({ op: 'trip.add', name: $('wTripName').value, date: $('wTripDate').value, cost: numOrNull($('wTripCost').value) });
+      if (r.ok) {
+        $('wTripName').value = '';
+        $('wTripCost').value = '';
+      }
+      return;
     }
+    if (id === 'wAddPay') {
+      const s = st.sources.find((x) => x.id === $('wPaySrc').value);
+      const amt = parseFloat($('wPayAmt').value) || (s && s.usual) || 0;
+      if (!s || !(amt > 0)) return;
+      if (change({ op: 'tx.add', source: s.id, amount: amt, date: $('wPayDate').value, desc: s.name }).ok) $('wPayAmt').value = '';
+      return;
+    }
+    if (id === 'wAddSrc') {
+      const r = change({ op: 'source.add', name: $('wSrcName').value, usual: numOrNull($('wSrcUsual').value) });
+      if (r.ok) {
+        $('wSrcName').value = '';
+        $('wSrcUsual').value = '';
+      }
+      return;
+    }
+    if (id === 'wGoalNew') return change({ op: 'goal.set', name: $('wGoalName').value, target: $('wGoalTarget').value });
     if (id === 'wGoalForm') {
-      const v = parseFloat($('wGoalAdd').value);
-      if (!isFinite(v) || !v) return;
-      st.goal.saved = Math.max(0, Math.round((st.goal.saved + v) * 100) / 100);
-      $('wGoalAdd').value = '';
-      return changed();
+      if (change({ op: 'goal.add', amount: $('wGoalAdd').value }).ok) $('wGoalAdd').value = '';
     }
   }
 
   CM.panels.wallet = {
     eyebrow: 'Wallet · look-only',
-    sub: 'Your budget, bills, subscriptions and savings goal. It never connects to your bank and can’t move money: you type purchases in or import a CSV from your bank’s website.',
+    sub: 'Spending logged from your email, bills, and a money plan for savings, trips and investing. It never connects to your bank and can’t move money.',
     status: () => W.status(),
     summary: () => {
       const due = W.billsDue(7);
       const mail = mine().slice(0, 5).map((i) => i.title);
-      return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for review: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((d) => `${d.bill.name} ${f.usd(d.bill.amount)} ${D.rel(d.date)}`).join(', ')}.` : ''}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
+      const p = W.plan();
+      const plan = p.leftover == null ? '' : ` Money plan: ${f.usd0(p.leftover)} left a month after bills and everyday spending; ${p.steps.filter((s) => s.give > 0).map((s) => `${s.label} ${f.usd0(s.give)}`).join(', ')}.${p.short.length ? ` Short: ${p.short.map((s) => `${s.label} ${f.usd0(s.amount)}`).join(', ')}.` : ''}`;
+      const trips = p.trips.length ? ` Trips: ${p.trips.map((t) => (t.cost == null ? `${t.name} (${when(t.date)}, no cost yet)` : `${t.name} (${when(t.date)}, ${f.usd0(t.monthly)} a month from pay)`)).join('; ')}.` : '';
+      return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for a look: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((x) => `${x.bill.name} ${f.usd(x.bill.amount)} ${D.rel(x.date)}`).join(', ')}.` : ''}${plan}${trips}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
       root = el;
       el.innerHTML = `
+      <p class="w-err s12" id="wMsg" role="alert" hidden></p>
       <div class="grid">
-        <article class="card s12" id="wMailCard" hidden><header class="card-h"><h3>From your email</h3><span class="fine" id="wMailWhen"></span></header>
-          <p class="fine">A daily check reads your email (read-only) for bills, subscriptions, cancellations and due dates. Nothing changes here until you tap.</p>
-          <ul class="sc-list" id="wMail"></ul>
+        <article class="card s12" id="wNeedsCard" hidden><header class="card-h"><h3>Needs a look</h3><span class="fine">from your email</span></header>
+          <ul class="sc-list" id="wNeeds"></ul>
         </article>
         <article class="card s5"><header class="card-h"><h3>This month</h3><span class="fine" id="wMonth"></span></header>
           <p class="big num" id="wBig"></p><p class="fine" id="wBigL"></p>
           <label class="field mt" style="max-width:220px">Monthly spending budget<input id="wBudget" type="number" min="0" step="10" placeholder="e.g. 800"></label>
           <div class="w-cats mt" id="wCats"></div>
+        </article>
+        <article class="card s7" id="wLogCard" hidden><header class="card-h"><h3>Logged from email</h3><span class="fine" id="wLogWhen"></span></header>
+          <p class="fine">A daily check reads your email (read-only) and logs purchases, payments and bill changes here by itself. Undo anything that’s wrong.</p>
+          <ul class="sc-list" id="wLog"></ul>
+        </article>
+        <article class="card s7" id="wPlanCard"><header class="card-h"><h3>Money plan</h3><span class="fine">this month</span></header>
+          <div class="row tight"><label class="field" style="max-width:200px">Monthly take-home<input id="wTake" type="number" min="0" step="10" placeholder="after taxes"></label><button class="btn small" type="button" id="wTakeUse" hidden style="align-self:flex-end"></button></div>
+          <div id="wPlan"></div>
+        </article>
+        <article class="card s5" id="wAcctCard"><header class="card-h"><h3>Accounts</h3><span class="fine">you type these</span></header>
+          <div class="row tight">
+            <label class="field">Savings balance<input id="wSavBal" type="number" min="0" step="1"><small class="w-asof" id="wSavAsOf"></small></label>
+            <label class="field">Savings APY %<input id="wSavApy" type="number" min="0" step="0.01"><small class="w-asof" id="wApyAsOf"></small></label>
+          </div>
+          <div class="row">
+            <label class="field">Investing balance<input id="wInvBal" type="number" min="0" step="1"><small class="w-asof" id="wInvAsOf"></small></label>
+            <label class="fine" style="display:flex;gap:6px;align-items:center;margin:0;align-self:flex-end"><input type="checkbox" id="wRoth"> I have a Roth IRA</label>
+          </div>
+          <h4 class="w-h4">Income set aside for trips</h4>
+          <ul class="sc-list" id="wSrcs"></ul>
+          <form class="row" id="wAddSrc">
+            <label class="field">Name<input id="wSrcName" maxlength="30" placeholder="Side job" autocomplete="off"></label>
+            <label class="field" style="max-width:120px">Usual payout<input id="wSrcUsual" type="number" min="0" step="0.01"></label>
+            <button class="btn small" type="submit" style="align-self:flex-end">Add</button>
+          </form>
+        </article>
+        <article class="card s7" id="wTripsCard"><header class="card-h"><h3>Trips</h3><span class="fine" id="wFund"></span></header>
+          <ul class="sc-list" id="wTrips"></ul>
+          <form class="row" id="wAddTrip">
+            <label class="field" style="flex-basis:150px">Trip<input id="wTripName" maxlength="40" placeholder="Beach trip" autocomplete="off"></label>
+            <label class="field" style="flex-basis:130px">Month<input id="wTripDate" type="month"></label>
+            <label class="field" style="flex-basis:90px">Cost<input id="wTripCost" type="number" min="0" step="1" placeholder="optional"></label>
+            <button class="btn" type="submit" style="align-self:flex-end">Add trip</button>
+          </form>
+          <form class="row" id="wAddPay" hidden>
+            <label class="field">Payout from<select id="wPaySrc"></select></label>
+            <label class="field" style="flex-basis:90px">Amount<input id="wPayAmt" type="number" min="0" step="0.01"></label>
+            <label class="field">Date<input id="wPayDate" type="date" value="${D.today()}"></label>
+            <button class="btn small" type="submit" style="align-self:flex-end">Add payout</button>
+          </form>
+          <p class="fine" id="wPayHint">Money from a side job can go to trips: add it under Accounts, then log each payout here.</p>
+        </article>
+        <article class="card s5"><header class="card-h"><h3>Savings goal</h3><button class="btn small" type="button" id="wGoalDrop">Remove</button></header>
+          <div id="wGoal"></div>
+          <form class="row" id="wGoalForm" hidden><label class="field" style="max-width:160px">Add to it<input id="wGoalAdd" type="number" step="1" placeholder="50 (or -50)"></label><button class="btn" type="submit" style="align-self:flex-end">Add</button></form>
+          <form class="row" id="wGoalNew" hidden><label class="field">Goal<input id="wGoalName" maxlength="40" placeholder="Meet fees and travel" autocomplete="off"></label><label class="field" style="max-width:140px">Target<input id="wGoalTarget" type="number" min="1" step="1" placeholder="1500"></label><button class="btn" type="submit" style="align-self:flex-end">Set</button></form>
         </article>
         <article class="card s7"><header class="card-h"><h3>Spending</h3><span class="fine">newest first</span></header>
           <form class="row tight" id="wAddTx">
@@ -3546,7 +4543,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <p class="fine" id="wImpMsg" aria-live="polite"></p>
           <div class="tbl-wrap mt"><table class="tbl"><tbody id="wTx"></tbody></table></div>
         </article>
-        <article class="card s7"><header class="card-h"><h3>Bills and subscriptions</h3><span class="fine" id="wBillSum"></span></header>
+        <article class="card s5"><header class="card-h"><h3>Bills and subscriptions</h3><span class="fine" id="wBillSum"></span></header>
           <ul class="sc-list" id="wBills"></ul>
           <form class="row" id="wAddBill">
             <label class="field" style="flex-basis:150px">Name<input id="wBillName" maxlength="40" placeholder="Phone" autocomplete="off"></label>
@@ -3556,15 +4553,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
             <button class="btn" type="submit" style="align-self:flex-end">Add</button>
           </form>
         </article>
-        <article class="card s5"><header class="card-h"><h3>Savings goal</h3><button class="btn small" type="button" id="wGoalDrop">Remove</button></header>
-          <div id="wGoal"></div>
-          <form class="row" id="wGoalForm" hidden><label class="field" style="max-width:160px">Add to it<input id="wGoalAdd" type="number" step="1" placeholder="50 (or -50)"></label><button class="btn" type="submit" style="align-self:flex-end">Add</button></form>
-          <form class="row" id="wGoalNew" hidden><label class="field">Goal<input id="wGoalName" maxlength="40" placeholder="Meet fees and travel" autocomplete="off"></label><label class="field" style="max-width:140px">Target<input id="wGoalTarget" type="number" min="1" step="1" placeholder="1500"></label><button class="btn" type="submit" style="align-self:flex-end">Set</button></form>
-        </article>
         <article class="card s12"><header class="card-h"><h3>Bank CSV</h3></header>
           <ul class="cardlist">
             <li>On your bank’s website, open the account, choose Download or Export, and pick CSV for the last month or two. Then tap Import bank CSV here.</li>
-            <li>Rows already imported are skipped, so importing the same month twice is fine. Categories are guessed from the store name.</li>
+            <li>Rows already here are skipped (including purchases the email check logged), so importing the same month twice is fine. Categories are guessed from the store name.</li>
             <li>The file is read in your browser and saved only in your Jarvis. Wallet never logs in to your bank and can’t move money.</li>
           </ul>
         </article>
@@ -3572,15 +4564,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
       el.addEventListener('submit', onSubmit);
+      el.addEventListener('toggle', onToggle, true);
       lastImport = '';
+      msg = '';
       render();
-      refreshInbox();
+      pull();
     },
     unmount() {
       if (root) {
         root.removeEventListener('click', onClick);
         root.removeEventListener('change', onChange);
         root.removeEventListener('submit', onSubmit);
+        root.removeEventListener('toggle', onToggle, true);
       }
       root = null;
     },
@@ -7673,7 +8668,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'planner', name: 'Planner', role: 'Your day and week', col: '#f2d06b', live: true, open: 'planner', job: 'Today and the next 6 days in one list: work shifts, school, the training check-in, posts and bills, plus your own to-dos.' },
     { id: 'school', name: 'School', role: 'Classes, due dates, exams', col: '#7aa7ff', live: true, open: 'school', job: 'Your classes, assignments, quizzes and exams, with study time planned back from each test. It helps you study; it won’t write graded work.' },
     { id: 'coach', name: 'Coach', role: 'Training and habits', col: '#ffb03b', live: true, open: 'coach', job: 'One tap a day: did you train or rest, and which habits you hit.' },
-    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Budget, bills, subscriptions and a savings goal. Look-only: type purchases in or import a bank CSV. It never connects to your bank or moves money.' },
+    { id: 'wallet', name: 'Wallet', role: 'Personal money', col: '#43d99a', live: true, open: 'wallet', job: 'Logs spending from your email, plans savings and trips. Look-only: it never connects to your bank or moves money.' },
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The content loop keeps the next 14 days written, six runs a day. Reviewer approves the clean ones on its own and sends the rest back to be rewritten; after 3 tries one waits for you.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. The content loop researches six times a day, re-ranks the list and writes scripts from the top ideas.' },
