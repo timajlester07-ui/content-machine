@@ -5534,7 +5534,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const mail = (kind) => (CM.inbox ? (kind === 'logged' ? (CM.inbox.logged ? CM.inbox.logged('career') : []) : CM.inbox.items('career')) : []);
   const mgrUrl = (org) => 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`${org} finance manager OR controller OR recruiter`);
-  const applyText = (j) => `Open ${location.origin}/career/apply/${j.id} and follow it to apply for ${j.title} at ${j.org}.`;
+  // Only the apply page's address: the posting's title and company come from job sites, so they stay on that page as
+  // information and never become part of what he pastes to Claude as his own words.
+  const applyText = (j) => `Open ${location.origin}/career/apply/${j.id} and follow it to apply for the job it shows.`;
   function practiceText(j) {
     const p = j.prep || {};
     const qs = (p.questions || []).map((x, i) => `${i + 1}. ${x.q}`).join('\n');
