@@ -1,8 +1,13 @@
 # Jarvis
 
-A personal command center. The home page is **the Studio**: a 3D room of particles where desks stand in a ring of light around Jarvis, with a Life side and a Business side. The camera flies in, Jarvis greets you out loud on your first tap ("Good evening, sir. Still building, I see. 2 things need you."), and the working desks glow. Tap a desk and the camera flies to it and opens its panel; **Esc** closes it. Press **J** or **Talk** to talk.
+A personal command center. It opens with the original particle intro: a swirl of light that forms a glowing ring while Jarvis types a greeting ("Good evening, sir. Still building, I see."); press **Enter** or **Skip intro**. Then comes the home page, **the Studio**: two bright office floors seen from above at night, one at a time.
 
-All twenty-two desks work, all on real data. None of them posts, sends, sells or spends anything without your tap:
+- **Main office:** Jarvis's Central Intel screen at the far end, and glass rooms down both sides of an aisle with a stream and trees: Planner, Coach, School, Wallet, Career, Trader, Watchdog, Maker, Sales & Support, Money and Rules.
+- **Social office:** the Librarian's hub with its brain of light, then Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.
+
+A door room in each office (or the **Main office / Social** tabs at the top) takes you to the other one. Arcs over the rooms show who hands work to whom; a desk that needs you pulses. Tap a desk, its name tag or its card and the camera zooms to it at its desk, with the city outside the window, and opens its panel; **Esc** closes it. Jarvis greets you out loud on your first tap. Press **J** or **Talk** to talk. A link straight to a desk (for example `/#career`) skips the intro.
+
+All twenty-three desks work, all on real data. None of them posts, sends, sells or spends anything without your tap:
 
 | Desk | What it does |
 | --- | --- |
@@ -260,7 +265,7 @@ Edit the top of `js/app.js`:
 - `CM.config.owner` is what Jarvis calls you (`'sir'`).
 - `CM.projects` lists every page Jarvis can open: `id`, `name`, `pos: [x, z]` in the old world (the core sits at `z = -40`), `color`, and `aliases` Jarvis recognizes when you say "open …".
 
-The Studio's desks are listed at the top of `js/studio.js` (`AG`): a desk with `live: true` reads real data and glows; the rest are shown dimmed with `job` and `needs`. A bot page can offer `waiting()` (items for Waiting on you, each with `acts` buttons) and `health()` (`{ ok, text }` for Watchdog).
+The Studio's desks are listed at the top of `js/studio.js` (`AG`), and `OFFICES` says which office each sits in and in what order (the hub first, the door to the other office last). A desk with `live: true` reads real data; the rest are listed under Coming later with `job` and `needs`. A bot page can offer `waiting()` (items for Waiting on you, each with `acts` buttons) and `health()` (`{ ok, text }` for Watchdog).
 
 To add a system, add an entry there and register a dashboard in `js/panels/<name>.js`:
 
@@ -284,7 +289,8 @@ index.html          the Studio (home page)
 classic.html        the old particle world
 css/style.css       dashboard styles
 css/studio.css      Studio styles
-js/studio.js        the Studio: desks, Waiting on you, Watchdog
+js/studio.js        the Studio: the two offices, desks, Waiting on you, Watchdog
+js/intro.js         the original particle intro over the Studio
 js/core.js          storage (local + server sync), formatting, charts
 js/voice.js         speaking and listening
 js/scene.js         old world: Three.js intro, particle world, figures, camera

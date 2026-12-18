@@ -1,6 +1,6 @@
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. The Studio is a ring of desks around Jarvis: Planner, School, Wallet, Coach, the trading desk with your paper bots, TikTok, Scout, Producer, Reviewer, Community, Maker, Sales, Money, Deals, Newsletter, Rules, Ads, the Librarian and a watchdog.">
+<meta name="description" content="Jarvis: a personal command center. The Studio has two offices: the Main office with Jarvis, Planner, Coach, School, Wallet, Career, the trading desk with your paper bots, Watchdog and the business desks, and the Social office with the Librarian, Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -613,25 +613,25 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 #crTrack select[data-status] { width: auto; min-width: 150px; }
 </style>
 <style>
-/* The Studio: Jarvis's home page. A ring of desks around Jarvis; working desks are lit, the rest wait
-   their turn. Same palette and type as the rest of Jarvis. Classes are prefixed st- so they never
-   collide with the dashboard styles in style.css. */
+/* The Studio: Jarvis's home page. Two bright office floors (Main and Social) seen from above at night,
+   name tags over each desk and two rows of desk cards below. Same palette and type as the rest of
+   Jarvis. Classes are prefixed st- so they never collide with the dashboard styles in style.css. */
 #st-gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 
 .st-labels { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.st-lab { --c: #fff; position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 8px; border: 0; background: none; cursor: pointer; pointer-events: auto; white-space: nowrap; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95); transition: opacity 0.3s; }
-.st-lab .nm { font-size: 12.5px; font-weight: 500; letter-spacing: 0.01em; }
-.st-lab .mt { display: none; font: 10.5px var(--f-mono); color: var(--dim); }
+.st-lab { --c: #fff; position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 4px; border: 0; background: none; cursor: pointer; pointer-events: auto; white-space: nowrap; transition: opacity 0.3s; }
+.st-lab .nm { padding: 3px 10px; border-radius: 999px; background: var(--c); color: #0b1220; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; box-shadow: 0 2px 10px rgba(11, 18, 32, 0.35); }
+.st-lab .mt { display: none; padding: 2px 7px; border-radius: 6px; background: rgba(11, 18, 32, 0.86); color: #e6ebf3; font: 10.5px var(--f-mono); }
 .st-lab.hov .mt, .st-lab.sel .mt, .st-lab.wait .mt { display: block; }
-.st-lab::after { content: ''; width: 1px; height: 10px; margin-top: 3px; background: linear-gradient(var(--c), transparent); opacity: 0.8; }
-.st-lab.hov .nm, .st-lab:focus-visible .nm { color: var(--c); }
+.st-lab::after { content: ''; width: 2px; height: 8px; background: var(--c); border-radius: 1px; }
+.st-lab.hov .nm, .st-lab.sel .nm, .st-lab:focus-visible .nm { box-shadow: 0 0 0 2px #fff, 0 2px 12px rgba(11, 18, 32, 0.45); }
+.st-lab.door .nm::after { content: ' →'; }
 .st-lab.off { opacity: 0.6; }
 .st-lab.off .nm { color: var(--dim); font-size: 11.5px; }
 .st-lab.hire { display: none; }
 .st-lab.hire.hov, .st-lab.hire.sel { display: flex; }
 .st-lab.hire .nm { color: var(--faint); }
-.st-lab.wait .nm::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); vertical-align: 1px; animation: st-blink 1.2s ease-in-out infinite; }
-.st-floorlab { position: absolute; left: 0; top: 0; font: 10.5px var(--f-mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+.st-lab.wait .nm::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #0b1220; vertical-align: 0; animation: st-blink 1.2s ease-in-out infinite; }
 @keyframes st-blink { 50% { opacity: 0.25; } }
 
 .st-hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: calc(14px + env(safe-area-inset-top, 0px)) var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
@@ -641,7 +641,13 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--core); box-shadow: 0 0 10px var(--core); }
 .st-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .st-sub { font: 11px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
-.st-tools { display: flex; gap: 6px; margin-top: 6px; }
+.st-tools { display: flex; gap: 6px; margin-top: 2px; }
+.st-tabs { display: inline-flex; gap: 2px; width: max-content; margin-top: 4px; padding: 3px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(9, 9, 11, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.st-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 0; border-radius: 999px; background: transparent; color: var(--dim); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.st-tabs button:hover { color: var(--ink); }
+.st-tabs button[aria-pressed='true'] { background: var(--ink); color: var(--void); font-weight: 600; }
+.st-tabs .n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--core); color: var(--void); font: 600 10px/16px var(--f-mono); text-align: center; }
+.st-tabs .n:empty { display: none; }
 .st-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(9, 9, 11, 0.5); cursor: pointer; font-size: 12.5px; white-space: nowrap; color: var(--ink); text-decoration: none; }
 .st-btn:hover { border-color: rgba(236, 232, 223, 0.4); background: rgba(236, 232, 223, 0.06); }
 .st-btn.pri { background: var(--ink); color: var(--void); border-color: var(--ink); font-weight: 500; }
@@ -655,23 +661,25 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .st-wait .n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--core); color: var(--void); font: 600 12px/22px var(--f-mono); text-align: center; }
 .st-wait .n.zero { background: rgba(236, 232, 223, 0.12); color: var(--dim); }
 
-.st-cap { position: fixed; left: 0; right: 0; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); z-index: 7; display: flex; justify-content: center; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
+.st-cap { position: fixed; left: 0; right: 0; bottom: calc(var(--st-strip, 160px) + 6px); z-index: 7; display: flex; justify-content: center; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
 
-.st-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: stretch; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 10px var(--gutter-r) calc(14px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.st-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 152px; justify-content: safe center; align-items: stretch; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 10px var(--gutter-r) calc(14px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
 .st-strip::-webkit-scrollbar { display: none; }
 .st-sep { flex: 0 0 1px; align-self: center; height: 34px; margin: 0 6px; background: var(--line-2); }
-.st-card { --c: #fff; flex: 0 0 152px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(9, 9, 11, 0.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-align: left; cursor: pointer; transition: border-color 0.15s; }
+.st-card { --c: #fff; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; padding: 9px 12px 9px 11px; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 12px; background: rgba(9, 9, 11, 0.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-align: left; cursor: pointer; transition: border-color 0.15s; }
 .st-card .cn { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
 .st-card .cn i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 .st-card .ch { font-size: 13px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .st-card:hover, .st-card.sel { border-color: var(--c); }
 .st-card.wait { border-color: color-mix(in srgb, var(--c) 55%, transparent); }
 .st-card.wait .cn i { animation: st-blink 1.2s ease-in-out infinite; }
+.st-card.door { background: color-mix(in srgb, var(--c) 22%, rgba(9, 9, 11, 0.8)); }
+.st-card.door .cn b { margin-left: auto; color: var(--c); font-weight: 600; }
 .st-card.later { border-style: dashed; opacity: 0.6; }
 .st-card.later .cn i { background: transparent; box-shadow: none; border: 1px solid var(--c); }
 .st-card.later .ch { color: var(--dim); }
 
-.st-panel { position: fixed; z-index: 6; top: calc(78px + env(safe-area-inset-top, 0px)); right: var(--gutter-r); bottom: calc(104px + env(safe-area-inset-bottom, 0px)); width: min(380px, calc(100vw - 32px)); overflow: auto; overscroll-behavior: contain; padding: 18px 18px 16px; border: 1px solid var(--line-2); border-radius: 16px; background: rgba(9, 9, 11, 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.st-panel { position: fixed; z-index: 6; top: calc(78px + env(safe-area-inset-top, 0px)); right: var(--gutter-r); bottom: calc(var(--st-strip, 160px) + 6px); width: min(380px, calc(100vw - 32px)); overflow: auto; overscroll-behavior: contain; padding: 18px 18px 16px; border: 1px solid var(--line-2); border-radius: 16px; background: rgba(9, 9, 11, 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .st-ph { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .st-ph h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .st-ph .rl { margin-top: 4px; color: var(--dim); font-size: 13px; }
@@ -722,6 +730,13 @@ button.st-go { cursor: pointer; }
 .st-ideas li { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .st-ideas small { font: 10.5px var(--f-mono); color: var(--dim); white-space: nowrap; }
 
+/* The original intro over the room */
+.st-intro { position: fixed; inset: 0; z-index: 20; background: #050506; transition: opacity 1s ease; }
+.st-intro[hidden] { display: none; }
+.st-intro.is-leaving { opacity: 0; pointer-events: none; }
+.st-intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.st-intro .intro { z-index: 1; }
+
 #st-nogl { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--dim); }
 
 .sheet-open .st-hud, .sheet-open .st-strip, .sheet-open .st-panel, .sheet-open .st-labels, .sheet-open .st-cap { visibility: hidden; }
@@ -732,19 +747,28 @@ button.st-go { cursor: pointer; }
   .st-lab .mt, .st-chip .lg, .st-later, #st-replay { display: none; }
   .st-right { flex-wrap: nowrap; }
   .st-panel:not([hidden]) ~ .st-cap { display: none; }
-  .st-card { flex-basis: 138px; }
-  .st-panel { top: auto; left: var(--gutter-l); right: var(--gutter-r); width: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); max-height: 50svh; }
-  .st-cap { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .st-strip { grid-template-rows: auto; grid-auto-columns: 128px; gap: 6px; justify-content: start; padding-top: 8px; }
+  .st-brand { flex: 1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
+  .st-right { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: var(--gutter-r); }
+  .st-brow, .st-sub { flex-basis: 100%; }
+  .st-tabs, .st-tools { margin-top: 2px; }
+  .st-tabs button { padding: 6px 11px; }
+  .st-card { padding: 7px 10px 7px 9px; }
+  .st-card .cn { font-size: 12.5px; }
+  .st-card .ch { font-size: 12px; -webkit-line-clamp: 1; }
+  .st-panel { top: auto; left: var(--gutter-l); right: var(--gutter-r); width: auto; max-height: 50svh; }
+  .st-lab .nm { font-size: 11px; padding: 2px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-lab.wait .nm::before, .st-card.wait .cn i { animation: none; } }
 </style>
-<canvas id="st-gl" aria-label="The Studio: desks in a ring of light around Jarvis. Drag to look around, tap a desk to open it."></canvas>
+<canvas id="st-gl" aria-label="The Studio: an office floor with a glass room for each desk. Drag to look around, tap a desk to open it."></canvas>
 <div class="st-labels" id="st-labels"></div>
 
 <header class="st-hud">
   <div class="st-brand">
     <div class="st-brow"><span class="st-dot" aria-hidden="true"></span><span class="st-title">Jarvis</span></div>
     <span class="st-sub" id="st-counts"></span>
+    <nav class="st-tabs" id="st-tabs" aria-label="Offices"><button type="button" data-office="main" aria-pressed="true">Main office<span class="n"></span></button><button type="button" data-office="social" aria-pressed="false">Social<span class="n"></span></button></nav>
     <div class="st-tools">
       <button class="st-btn" id="st-replay" type="button">Replay entry</button>
       <a class="st-btn" href="classic.html" title="The particle world from before the Studio">Old world</a>
@@ -759,6 +783,15 @@ button.st-go { cursor: pointer; }
 <nav class="st-strip" id="st-strip" aria-label="Desks"></nav>
 <div class="st-cap"><p class="caption" id="caption" aria-live="polite" hidden></p></div>
 <div id="st-nogl" hidden>This browser can’t draw the room (no WebGL). The desk cards below still work.</div>
+
+<section id="st-intro" class="st-intro" hidden aria-label="Intro">
+  <canvas id="st-introgl" aria-hidden="true"></canvas>
+  <div class="intro">
+    <p class="greet" id="greet" aria-live="polite"></p>
+    <button class="btn" id="enterBtn" type="button" hidden>Enter the Studio <kbd>Enter</kbd></button>
+  </div>
+  <button class="skip" id="skipBtn" type="button">Skip intro</button>
+</section>
 
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-scroll">
@@ -10047,8 +10080,231 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
- * The Studio: Jarvis's home page. Desks in a ring of light around Jarvis, a Life side and a
- * Business side. All twenty-one desks work and read real data from their own pages:
+ * The original intro, carried over from the classic world (js/scene.js): a two-armed vortex of particles
+ * pulls into a spiky orb, a hole opens in its middle and the greeting types out. Enter bursts the ring and
+ * fades into the Studio. It draws on its own canvas over the room and lets go of it when it's done.
+ *
+ * CM.intro.play({ canvas, wrap, onGreet, onLeave, onDone }) → false when the browser can't draw (nothing shown).
+ * CM.intro.enter() leaves with the burst; CM.intro.skip() leaves at once; CM.intro.active() while it shows.
+ */
+(function () {
+  'use strict';
+  const CM = (window.CM = window.CM || {});
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const ease = (k) => k * k * (3 - 2 * k);
+
+  const DOT_FRAG = `
+    varying vec3 vC; varying float vA;
+    void main(){
+      vec2 c = gl_PointCoord - 0.5; float d = dot(c, c);
+      if (d > 0.25) discard;
+      float a = 1.0 - d * 4.0;
+      gl_FragColor = vec4(vC, a * a * vA);
+    }`;
+
+  const INTRO_VERT = `
+    uniform float uTime, uMorph, uHole, uFade, uPx;
+    attribute vec4 aSeed;
+    varying vec3 vC; varying float vA;
+    void main(){
+      // Two-armed vortex of fibres.
+      float arm = step(0.5, aSeed.x);
+      float t = aSeed.y;
+      float r = 0.15 + pow(t, 0.75) * 6.2;
+      float ang = arm * 3.14159 + t * 3.4 - uTime * (0.75 - t * 0.38);
+      float spread = aSeed.z - 0.5;
+      float th = spread * (0.35 + t * 1.9);
+      vec2 dir = vec2(cos(ang), sin(ang));
+      vec2 nr = vec2(-dir.y, dir.x);
+      vec3 sw = vec3(dir * r + nr * th, (aSeed.w - 0.5) * 0.4);
+
+      // Spiky orb.
+      vec3 o = position;
+      float ro = uTime * 0.16;
+      o.xz = vec2(cos(ro) * o.x - sin(ro) * o.z, sin(ro) * o.x + cos(ro) * o.z);
+      float tl = 0.35;
+      o.yz = vec2(cos(tl) * o.y - sin(tl) * o.z, sin(tl) * o.y + cos(tl) * o.z);
+      o *= 1.0 + 0.03 * sin(uTime * 1.6 + aSeed.x * 6.283);
+      float len = length(position);
+
+      float m = clamp(uMorph * 1.7 - aSeed.y * 0.7, 0.0, 1.0);
+      m = m * m * (3.0 - 2.0 * m);
+      vec3 p = mix(sw, o, m);
+
+      float edge = pow(abs(spread) * 2.0, 3.0);
+      vec3 cSw = mix(vec3(0.96, 0.94, 0.89), vec3(0.55, 0.75, 1.0), edge * 0.6);
+      cSw = mix(cSw, vec3(1.0, 0.62, 0.45), step(0.97, aSeed.w) * 0.6);
+      float k = clamp((len - 1.0) / 0.9, 0.0, 1.0);
+      vec3 cOrb = mix(vec3(1.0, 0.42, 0.18), vec3(1.0, 0.55, 0.72), smoothstep(0.0, 0.22, k));
+      cOrb = mix(cOrb, vec3(0.5, 0.72, 1.0), smoothstep(0.2, 0.6, k));
+      cOrb = mix(cOrb, vec3(0.86, 0.95, 1.0), smoothstep(0.6, 1.0, k));
+      cOrb = mix(cOrb, vec3(0.55, 1.0, 0.72), step(0.93, aSeed.z) * 0.55);
+      vC = mix(cSw, cOrb, m);
+
+      float hole = uHole * 1.25;
+      float holeMask = mix(1.0, smoothstep(hole, hole + 0.14, length(p.xy)), step(0.001, uHole) * m);
+      vA = mix(0.42, 0.62, m) * holeMask * uFade;
+
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = uPx * mix(2.0, 2.1, m) * (9.0 / -mv.z);
+    }`;
+
+  let st = null;
+
+  function build(T) {
+    const randDir = () => {
+      const u = Math.random() * 2 - 1;
+      const a = Math.random() * Math.PI * 2;
+      const s = Math.sqrt(1 - u * u);
+      return new T.Vector3(s * Math.cos(a), u, s * Math.sin(a));
+    };
+    const N = reduced ? 22000 : 60000;
+    const pos = new Float32Array(N * 3);
+    const seed = new Float32Array(N * 4);
+    const spikes = [];
+    for (let i = 0; i < 420; i++) spikes.push({ d: randDir(), len: 0.3 + Math.random() * 0.62 });
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < 4; j++) seed[i * 4 + j] = Math.random();
+      let d;
+      let len;
+      if (Math.random() < 0.4) {
+        const s = spikes[(Math.random() * spikes.length) | 0];
+        d = s.d.clone();
+        d.x += (Math.random() - 0.5) * 0.025;
+        d.y += (Math.random() - 0.5) * 0.025;
+        d.z += (Math.random() - 0.5) * 0.025;
+        d.normalize();
+        len = 1 + Math.random() * s.len;
+      } else {
+        d = randDir();
+        len = 1 + Math.pow(Math.random(), 3) * 0.25;
+      }
+      pos.set([d.x * len, d.y * len, d.z * len], i * 3);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+    const mat = new T.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uMorph: { value: reduced ? 1 : 0 }, uHole: { value: 0 }, uFade: { value: 0 }, uPx: { value: 1 } },
+      vertexShader: INTRO_VERT,
+      fragmentShader: DOT_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    });
+    const pts = new T.Points(geo, mat);
+    pts.frustumCulled = false;
+    return pts;
+  }
+
+  function resize() {
+    if (!st) return;
+    const W = innerWidth;
+    const H = innerHeight;
+    const px = Math.min(devicePixelRatio || 1, 2);
+    st.renderer.setPixelRatio(px);
+    st.renderer.setSize(W, H, false);
+    st.pts.material.uniforms.uPx.value = px;
+    const a = W / H;
+    st.cam.aspect = a;
+    st.cam.position.z = 9 / Math.min(1, a * 1.25);
+    st.cam.updateProjectionMatrix();
+  }
+
+  function frame(now) {
+    if (!st) return;
+    const dt = Math.min(0.05, (now - st.last) / 1000);
+    st.last = now;
+    st.t += dt;
+    const u = st.pts.material.uniforms;
+    u.uTime.value = st.t;
+    if (st.mode === 'intro') {
+      u.uFade.value = clamp(st.t / 1.2);
+      u.uMorph.value = reduced ? 1 : ease(clamp((st.t - 3.0) / 3.2));
+      u.uHole.value = 0.78 * ease(clamp((st.t - (reduced ? 0.3 : 6.0)) / 3.5));
+      if (!st.greeted && st.t > (reduced ? 0.4 : 5.6)) {
+        st.greeted = true;
+        if (st.hooks.onGreet) st.hooks.onGreet();
+      }
+      if (st.t > 28) enter();
+    } else {
+      const k = st.t - st.exitT;
+      u.uMorph.value = Math.max(u.uMorph.value, ease(clamp(k / 0.8)));
+      u.uHole.value = Math.max(u.uHole.value, 0.78) + dt * 2.2 * ease(clamp(k / 0.6));
+      u.uFade.value = Math.min(u.uFade.value, 1 - clamp((k - 0.4) / 1.2));
+      if (k > 0.45) st.wrap.classList.add('is-leaving');
+      if (k > 1.8) return finish();
+    }
+    st.renderer.render(st.scene, st.cam);
+    st.raf = requestAnimationFrame(frame);
+  }
+
+  function finish() {
+    if (!st) return;
+    const s = st;
+    st = null;
+    cancelAnimationFrame(s.raf);
+    removeEventListener('resize', resize);
+    s.canvas.removeEventListener('click', enter);
+    s.pts.geometry.dispose();
+    s.pts.material.dispose();
+    s.renderer.dispose();
+    if (s.renderer.forceContextLoss) s.renderer.forceContextLoss();
+    s.wrap.hidden = true;
+    s.wrap.classList.remove('is-leaving');
+    if (s.hooks.onDone) s.hooks.onDone();
+  }
+
+  function play(o) {
+    const T = window.THREE;
+    if (st || !T) return false;
+    let renderer;
+    try {
+      if (!document.createElement('canvas').getContext('webgl')) return false;
+      renderer = new T.WebGLRenderer({ canvas: o.canvas, antialias: false, powerPreference: 'high-performance' });
+    } catch (e) {
+      return false;
+    }
+    renderer.setClearColor(0x050506, 1);
+    const scene = new T.Scene();
+    const cam = new T.PerspectiveCamera(45, 1, 0.1, 100);
+    cam.position.set(0, 0, 9);
+    const pts = build(T);
+    scene.add(pts);
+    st = { renderer, scene, cam, pts, canvas: o.canvas, wrap: o.wrap, hooks: o, t: 0, last: performance.now(), mode: 'intro', exitT: 0, greeted: false, raf: 0 };
+    o.wrap.hidden = false;
+    o.wrap.classList.remove('is-leaving');
+    resize();
+    addEventListener('resize', resize);
+    o.canvas.addEventListener('click', enter);
+    st.raf = requestAnimationFrame(frame);
+    return true;
+  }
+
+  function enter() {
+    if (!st || st.mode !== 'intro') return;
+    st.mode = 'leaving';
+    st.exitT = st.t;
+    if (st.hooks.onLeave) st.hooks.onLeave();
+  }
+
+  function skip() {
+    if (!st) return;
+    if (st.mode === 'intro' && st.hooks.onLeave) st.hooks.onLeave();
+    finish();
+  }
+
+  CM.intro = { play, enter, skip, active: () => !!st };
+})();
+</script>
+<script>
+/*
+ * The Studio: Jarvis's home page. Two office floors, one on screen at a time: the Main office
+ * (Jarvis's Central Intel at the far end, the life and business desks in glass rooms down both
+ * sides of an aisle with a stream) and the Social office (the Librarian's hub and every social
+ * desk). A door room in each leads to the other. Every desk works and reads real data from its page:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
  *   Producer (posting plan), Reviewer (checks drafts), Community (comments and DMs),
@@ -10056,7 +10312,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  *   Newsletter, Rules (business setup), Ads (capped tests), Librarian (voice guide and memory),
  *   Watchdog (bot health). Nothing here invents numbers, and nothing posts, sends, sells or spends.
  *
- * CM.studio.init({ open, talk }) builds the room; app.js calls refresh() every second.
+ * CM.studio.init({ open, talk, replay }) builds the room; app.js calls refresh() every second.
  */
 (function () {
   'use strict';
@@ -10078,7 +10334,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'trader', name: 'Trader', role: 'The trading desk', col: '#b48cff', live: true, job: 'Your four paper bots in one place. Tap a bot to open its full page. Paper money only.' },
     { id: 'writer', name: 'Writer', role: 'Full scripts', col: '#ff8fb1', live: true, open: 'writer', job: 'A full script for every post: what to say, the first-frame text, shots and caption, in your voice. The content loop keeps the next 14 days written, six runs a day. Reviewer approves the clean ones on its own and sends the rest back to be rewritten; after 3 tries one waits for you.' },
     { id: 'scout', name: 'Scout', role: 'Research and trends', col: '#4fc3ff', live: true, open: 'scout', job: 'Ranked video ideas from research, with the hook and why each should work. The content loop researches six times a day, re-ranks the list and writes scripts from the top ideas.' },
-    { id: 'analyst', name: 'Analyst', role: 'Numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
+    { id: 'analyst', name: 'TikTok', role: 'Your numbers', col: '#8be37a', live: true, open: 'content', job: 'Your TikTok numbers: followers, likes and your best videos. Later: a weekly report on what worked.' },
     { id: 'community', name: 'Community', role: 'Comments, DMs, collabs', col: '#ffa36c', live: true, open: 'community', job: 'The comments and DMs worth answering, with a reply drafted in your voice to copy. Questions become videos and brands become deals with one tap.' },
     { id: 'producer', name: 'Producer', role: 'Shot lists and posting', col: '#ff4f7b', live: true, open: 'producer', job: 'Keeps you posting on your weekly target: which idea goes out which day, with a shot list to film from. Approved scripts land here on their own, and a post ticks itself when a new TikTok goes up.' },
     { id: 'editor', name: 'Editor', role: 'Clips to finished videos', col: '#ff7ad9', live: true, open: 'editor', job: 'Every planned post from raw clips to a finished video. AirDrop your clips to the Mac, Claude edits them in your style, and each video waits here with its caption and time for you to schedule in TikTok Studio. Nothing posts by itself.' },
@@ -10092,26 +10348,41 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', live: true, open: 'newsletter', job: 'An email list so no app can take your audience, with each week’s email drafted from what you posted and trained. You send it yourself.' },
     { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', live: true, open: 'rules', job: 'Taxes and records, sponsor disclosure, music on paid posts, refunds and sales tax, as a checklist in plain words.' },
     { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
+    // The doors between the two offices
+    { id: 'social', name: 'Social Media', role: 'The social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads work on their own floor.' },
+    { id: 'main', name: 'Main office', role: 'Back to the main office', col: '#9fc4ff', live: true, door: 'main', job: 'Jarvis, Planner, Coach, School, Wallet, Career, Trader, Watchdog and the business desks.' },
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
-  const LIVE = AG.filter((a) => a.live).map((a) => a.id);
-  const ORDER = ['jarvis', 'planner', 'trader', 'coach', 'school', 'wallet', 'career', 'writer', 'scout', 'reviewer', 'producer', 'editor', 'analyst', 'community', 'maker', 'sales', 'money', 'deals', 'newsletter', 'ads', 'rules', 'librarian', 'watchdog'];
+
+  /* ---------- the two offices ---------- */
+  // Each office: a hub room at the far end and glass rooms down both sides of the aisle, the door to the other office last.
+  const OFFICES = {
+    main: { label: 'Main office', hub: 'jarvis', rooms: ['planner', 'coach', 'school', 'wallet', 'career', 'trader', 'watchdog', 'maker', 'sales', 'money', 'rules', 'social'] },
+    social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main'] },
+  };
+  for (const [o, f] of Object.entries(OFFICES)) for (const id of [f.hub, ...f.rooms]) by[id].office = o;
+  const DOOR = { main: 'social', social: 'main' }; // the door room in each office
+  const DESKS = AG.filter((a) => !a.door);
+  const LIVE = DESKS.filter((a) => a.live).map((a) => a.id);
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
-  // Hand-offs: arcs between desks. Only links between working desks are drawn.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money']].filter(([f, t]) => by[f].live && by[t].live);
-
-  /* ---------- where everyone sits ---------- */
-  const D = Math.PI / 180;
-  const seat = (a, th, R) => Object.assign(a, { x: R * Math.sin(th * D), z: R * Math.cos(th * D), th });
-  // Working desks sit at the front of each side, where the camera arrives.
-  ['trader', 'coach', 'planner', 'school', 'wallet', 'career'].forEach((id, i) => seat(by[id], -42 - i * 24, 14));
-  ['writer', 'analyst', 'producer', 'editor', 'scout', 'community', 'maker', 'sales', 'money'].forEach((id, i) => seat(by[id], 30 + i * 15.5, 14));
-  ['deals', 'newsletter', 'rules', 'ads'].forEach((id, i) => seat(by[id], 122 + i * 14.5, 21.5));
-  seat(by.reviewer, -6, 9.5);
-  seat(by.watchdog, -172, 22);
-  Object.assign(by.jarvis, { x: 0, z: 0, th: 0 });
-  Object.assign(by.librarian, { x: 0, z: 0, th: 0 });
+  let office = 'main';
+  const orderOf = (o) => [OFFICES[o].hub, ...OFFICES[o].rooms];
+  // Hand-offs: arcs between desks. A hand-off to the other office ends at this office's door.
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout']].filter(([f, t]) => by[f].live && by[t].live);
+  const linksIn = (o) => {
+    const seen = new Set();
+    const out = [];
+    for (const [f, t] of LINKS) {
+      const a = by[f].office === o ? f : DOOR[o];
+      const b = by[t].office === o ? t : DOOR[o];
+      const k = a + '>' + b;
+      if (a === b || seen.has(k) || (by[f].office !== o && by[t].office !== o)) continue;
+      seen.add(k);
+      out.push([a, b]);
+    }
+    return out;
+  };
   for (const a of AG) a.st = a.hire ? 'hire' : a.live ? 'on' : 'off';
 
   /* ---------- live facts from the other pages ---------- */
@@ -10180,6 +10451,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (!a.live) a.head = a.hire ? 'Not hired yet' : 'Not set up yet';
       else a.st = items.some((w) => w.desk === a.id) ? 'wait' : 'on';
     }
+    // Each door says how the other office is doing, and blinks when a desk there needs you.
+    for (const o of Object.keys(OFFICES)) {
+      const there = orderOf(o === 'main' ? 'social' : 'main').filter((id) => !by[id].door);
+      const need = there.filter((id) => by[id].st === 'wait').length;
+      const d = by[DOOR[o]];
+      d.st = need ? 'wait' : 'on';
+      d.head = need ? `${need} desk${need > 1 ? 's' : ''} need${need > 1 ? '' : 's'} you` : `${there.length} desks · tap to go in`;
+    }
   }
 
   /* ---------- cards along the bottom ---------- */
@@ -10190,11 +10469,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   let lastPanel = '';
   let focusOn = () => {};
   let syncLabels = () => {};
+  let stripH = 160; // the two rows of cards; the room is framed in the space above them
 
   function renderStrip() {
-    const card = (a) => `<button class="st-card ${a.st}${sel === a.id ? ' sel' : ''}" type="button" data-id="${a.id}" style="--c:${a.col}"><span class="cn"><i></i>${esc(a.name)}</span><span class="ch">${esc(a.head)}</span></button>`;
+    const card = (a) => `<button class="st-card ${a.st}${a.door ? ' door' : ''}${sel === a.id ? ' sel' : ''}" type="button" data-id="${a.id}" style="--c:${a.col}"><span class="cn"><i></i>${esc(a.name)}${a.door ? ' <b aria-hidden="true">→</b>' : ''}</span><span class="ch">${esc(a.head)}</span></button>`;
     const html =
-      ORDER.map((id) => card(by[id])).join('') +
+      orderOf(office).map((id) => card(by[id])).join('') +
       (LATER.length + HIRE.length
         ? `<span class="st-sep" aria-hidden="true"></span><button class="st-card later${panelMode === 'later' ? ' sel' : ''}" type="button" data-id="later" style="--c:#8b8a85"><span class="cn"><i></i>Coming later</span><span class="ch">${LATER.length + HIRE.length} desks to build</span></button>`
         : '');
@@ -10202,9 +10482,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       $('st-strip').innerHTML = html;
       lastStrip = html;
     }
+    // The side panel and caption sit just above the cards, however tall the two rows end up.
+    const sh = $('st-strip').offsetHeight;
+    if (sh) stripH = sh;
+    if (sh && document.documentElement.style.getPropertyValue('--st-strip') !== sh + 'px') document.documentElement.style.setProperty('--st-strip', sh + 'px');
     $('st-waitN').textContent = items.length;
     $('st-waitN').classList.toggle('zero', !items.length);
-    const need = AG.filter((a) => a.st === 'wait').length;
+    const need = DESKS.filter((a) => a.st === 'wait').length;
+    document.querySelectorAll('#st-tabs [data-office]').forEach((t) => {
+      const on = t.dataset.office === office;
+      if (t.getAttribute('aria-pressed') !== String(on)) t.setAttribute('aria-pressed', String(on));
+      const n = orderOf(t.dataset.office).filter((id) => !by[id].door && by[id].st === 'wait').length;
+      const nEl = t.querySelector('.n');
+      if (nEl && nEl.textContent !== (n ? String(n) : '')) nEl.textContent = n ? String(n) : '';
+    });
     const later = LATER.length + HIRE.length;
     const counts = `${LIVE.length} working${need ? ` · ${need} need${need > 1 ? '' : 's'} you` : ''}${later ? `<span class="st-later"> · ${later} coming later</span>` : ''}`;
     if ($('st-counts').innerHTML !== counts) $('st-counts').innerHTML = counts;
@@ -10432,7 +10723,22 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
   }
 
+  /** Go to the other floor: the panel closes, the cards and tags change, the room fades across. */
+  let onOffice = () => {};
+  function goOffice(o) {
+    if (!OFFICES[o]) return;
+    const changed = o !== office;
+    office = o;
+    sel = null;
+    panelMode = null;
+    refresh();
+    focusOn(null);
+    if (changed) onOffice(o);
+  }
+
   function select(id) {
+    if (id && by[id] && by[id].door) return goOffice(by[id].door);
+    if (id && by[id] && by[id].office && by[id].office !== office) goOffice(by[id].office);
     sel = id && by[id] ? id : null;
     panelMode = id;
     refresh();
@@ -10458,6 +10764,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       select(sel === c.dataset.id ? null : c.dataset.id);
     });
     $('st-waitBtn').addEventListener('click', () => select(panelMode === 'wait' ? null : 'wait'));
+    $('st-tabs').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-office]');
+      if (t) goOffice(t.dataset.office);
+    });
     const P = $('st-panel');
     P.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
@@ -10515,6 +10825,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   let kick = () => {};
   let replay = () => {};
 
+  // The floor plan, in metres. The aisle runs down the middle; the hub room sits at the far end (−z);
+  // the near end (+z) is the open entrance the camera looks in from. Six glass rooms down each side.
+  const PLAN = { aisle: 4.5, wall: 14.5, depth: 5.6, z0: -15, h: 2.6, hubZ: -16, back: -25, front: 21.5 };
+  function layout() {
+    for (const f of Object.values(OFFICES)) {
+      Object.assign(by[f.hub], { side: 0, cx: 0, cz: -20.4, fx: 0, fz: -18.8, lx: 0, ly: 2.75, lz: -18.8 });
+      f.rooms.forEach((id, i) => {
+        const side = i % 2 ? 1 : -1;
+        const row = Math.floor(i / 2);
+        const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
+        const cz = PLAN.z0 + PLAN.depth * (row + 0.5);
+        const a = by[id];
+        Object.assign(a, { side, row, cx, cz, fx: cx - side * 1.6, fz: cz, lx: a.door ? cx + side * 2.6 : cx - side * 1.6, ly: a.door ? 3.5 : 2.6, lz: cz });
+      });
+    }
+  }
+  layout();
+
   function buildRoom() {
     const T = window.THREE;
     let ok = false;
@@ -10530,272 +10858,535 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     const canvas = $('st-gl');
     const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-    renderer.setClearColor(0x050506, 1);
+    renderer.setClearColor(0x0b1220, 1);
     const scene = new T.Scene();
-    const cam = new T.PerspectiveCamera(50, 1, 0.1, 600);
+    const cam = new T.PerspectiveCamera(50, 1, 0.5, 400);
     const uni = { uTime: { value: 0 }, uPx: { value: 1 } };
-    const DOT_FRAG = 'varying vec3 vC; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c,c); if (d > 0.25) discard; float a = 1.0 - d*4.0; gl_FragColor = vec4(vC, a*a*vA); }';
-    const FLOOR_VERT = `uniform float uTime, uPx; attribute float aRand; varying vec3 vC; varying float vA;
-      void main(){ vec3 p = position; float r = length(p.xz);
-        p.y = sin(p.x*0.16 + uTime*0.25)*0.25 + sin(p.z*0.21 + p.x*0.07 - uTime*0.18)*0.2 - 0.05;
-        vec4 mv = modelViewMatrix * vec4(p,1.0); gl_Position = projectionMatrix * mv;
-        float warm = exp(-r*0.11); float ring = exp(-pow(r-14.0,2.0)*1.6)*0.9 + exp(-pow(r-9.5,2.0)*3.0)*0.25;
-        vec3 side = p.x < 0.0 ? vec3(1.0,0.82,0.55) : vec3(0.62,0.8,1.0);
-        vC = mix(mix(vec3(0.6,0.63,0.7), side, 0.18 + ring*0.4), vec3(1.0,0.86,0.58), warm);
-        float tw = 0.5 + 0.5*sin(uTime*1.5 + aRand*60.0);
-        vA = (0.13 + 1.1*warm + ring + 0.25*tw*step(0.9,aRand)) * smoothstep(36.0, 24.0, r);
-        gl_PointSize = clamp(uPx*(0.8 + aRand*1.1)*24.0/-mv.z, 0.0, 5.0*uPx); }`;
-    const GLOW_VERT = `uniform float uTime, uPx; attribute vec3 aCol; attribute float aSize; attribute float aRand; varying vec3 vC; varying float vA;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv;
-        vC = aCol; vA = 0.65 + 0.35*sin(uTime*(0.6 + aRand*2.0) + aRand*50.0);
-        gl_PointSize = clamp(uPx*aSize*(40.0/-mv.z), uPx*0.8, uPx*aSize*3.0); }`;
-    const pmat = (vert) => new T.ShaderMaterial({ uniforms: uni, vertexShader: vert, fragmentShader: DOT_FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
-    const glowPoints = (list) => {
-      const n = list.length;
+    scene.add(new T.HemisphereLight(0xffffff, 0xaab4c3, 0.8));
+    const sun = new T.DirectionalLight(0xffffff, 0.55);
+    sun.position.set(10, 24, 14);
+    scene.add(sun);
+
+    /* --- small helpers --- */
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // the same city every visit
+    const lam = (color, extra) => new T.MeshLambertMaterial({ color, ...extra });
+    const flat = (color, extra) => new T.MeshBasicMaterial({ color, ...extra });
+    const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+    // Many boxes in one material, drawn as one mesh.
+    const merge = (geos, mat) => {
+      const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+      const n = parts.reduce((s, g) => s + g.attributes.position.count, 0);
       const pos = new Float32Array(n * 3);
-      const col = new Float32Array(n * 3);
-      const size = new Float32Array(n);
-      const rnd = new Float32Array(n);
-      list.forEach((p, i) => {
-        pos.set(p.pos, i * 3);
-        col.set(p.col, i * 3);
-        size[i] = p.size;
-        rnd[i] = Math.random();
-      });
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.BufferAttribute(pos, 3));
-      g.setAttribute('aCol', new T.BufferAttribute(col, 3));
-      g.setAttribute('aSize', new T.BufferAttribute(size, 1));
-      g.setAttribute('aRand', new T.BufferAttribute(rnd, 1));
-      const pts = new T.Points(g, pmat(GLOW_VERT));
-      pts.frustumCulled = false;
-      return pts;
+      const nor = new Float32Array(n * 3);
+      let o = 0;
+      for (const g of parts) {
+        pos.set(g.attributes.position.array, o * 3);
+        nor.set(g.attributes.normal.array, o * 3);
+        o += g.attributes.position.count;
+      }
+      const out = new T.BufferGeometry();
+      out.setAttribute('position', new T.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      return new T.Mesh(out, mat);
     };
-    const randDir = () => {
-      const u = Math.random() * 2 - 1;
-      const t = Math.random() * Math.PI * 2;
-      const s = Math.sqrt(1 - u * u);
-      return [s * Math.cos(t), u, s * Math.sin(t)];
-    };
-    const glowTex = (() => {
+    const canvasTex = (w, h, draw) => {
       const c = document.createElement('canvas');
-      c.width = c.height = 256;
-      const g = c.getContext('2d');
-      const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-      gr.addColorStop(0, 'rgba(255,250,235,1)');
-      gr.addColorStop(0.12, 'rgba(255,236,190,0.85)');
-      gr.addColorStop(0.35, 'rgba(255,205,130,0.3)');
-      gr.addColorStop(0.7, 'rgba(255,170,90,0.05)');
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 256, 256);
-      return new T.CanvasTexture(c);
-    })();
-    const sprite = (col, sx, sy, op) => {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: new T.Color(col), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: op }));
-      s.scale.set(sx, sy, 1);
-      return s;
+      c.width = w;
+      c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new T.CanvasTexture(c);
+      t.anisotropy = 4;
+      return t;
     };
-
-    // floor: a disc of points, warm at the core, brighter along the ring of desks
-    {
-      const pos = [];
-      const rnd = [];
-      const step = reduced ? 0.7 : 0.48;
-      for (let x = -36; x <= 36; x += step) {
-        for (let z = -36; z <= 36; z += step) {
-          const px = x + (Math.random() - 0.5) * step * 0.8;
-          const pz = z + (Math.random() - 0.5) * step * 0.8;
-          if (px * px + pz * pz > 36 * 36) continue;
-          pos.push(px, 0, pz);
-          rnd.push(Math.random());
-        }
-      }
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-      g.setAttribute('aRand', new T.Float32BufferAttribute(rnd, 1));
-      const pts = new T.Points(g, pmat(FLOOR_VERT));
-      pts.frustumCulled = false;
-      scene.add(pts);
-    }
-    // sky
-    {
-      const stars = [];
-      for (let i = 0; i < (reduced ? 900 : 2000); i++) {
-        const d = randDir();
-        d[1] = Math.abs(d[1]) * 0.9 + 0.04;
-        const r = 220 + Math.random() * 40;
-        const b = 0.3 + Math.random() * 0.6;
-        stars.push({ pos: [d[0] * r, d[1] * r - 20, d[2] * r], col: [b * 0.9, b * 0.93, b], size: 1 + Math.random() * 1.4 });
-      }
-      scene.add(glowPoints(stars));
-    }
-    // core glow under Jarvis
-    [[22, 5, 0.55], [8, 2, 0.8], [3, 1, 1]].forEach(([sx, sy, op]) => {
-      const s = sprite('#ffd98f', sx, sy, op);
-      s.position.set(0, 0.3, 0);
-      scene.add(s);
+    const soft = canvasTex(128, 128, (g) => {
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(20,28,45,0.55)');
+      gr.addColorStop(0.6, 'rgba(20,28,45,0.18)');
+      gr.addColorStop(1, 'rgba(20,28,45,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 128, 128);
     });
+    const shadow = (w, d, x, z) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, d), flat(0xffffff, { map: soft, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.02, z);
+      return m;
+    };
+    const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-    // the Librarian's brain: two lobes of folded light, a stem down to Jarvis
-    const BRAIN_Y = 7.4;
-    const brain = new T.Group();
+    /* --- the shell both offices share: floor, window walls, glass rooms, the stream and its trees --- */
+    const shell = new T.Group();
+    scene.add(shell);
+    const W2 = PLAN.wall;
+    const L = PLAN.front - PLAN.back;
+    const midZ = (PLAN.front + PLAN.back) / 2;
+    const grid = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = 'rgba(120,135,160,0.12)';
+      g.lineWidth = 3;
+      g.strokeRect(0, 0, 256, 256);
+    });
+    grid.wrapS = grid.wrapT = T.RepeatWrapping;
+    grid.repeat.set((W2 * 2) / 2, L / 2);
+    const floorMat = lam(0xe9edf2, { map: grid });
+    const floor = new T.Mesh(new T.PlaneGeometry(W2 * 2, L), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, midZ);
+    shell.add(floor);
+    shell.add(merge([box(W2 * 2 + 0.3, 0.6, L + 0.3, 0, -0.33, midZ)], lam(0x9aa6b8)));
+
+    // the city outside the windows
+    const city = canvasTex(2048, 512, (g, w, h) => {
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#081028');
+      sky.addColorStop(0.65, '#16285a');
+      sky.addColorStop(1, '#2c4680');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 60; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.5})`;
+        g.fillRect(rnd() * w, rnd() * h * 0.4, 2, 2);
+      }
+      let x = 0;
+      while (x < w) {
+        const bw = 50 + rnd() * 110;
+        const bh = 140 + rnd() * 240;
+        g.fillStyle = '#1a2b58';
+        g.fillRect(x, h - bh, bw, bh);
+        x += bw + 3;
+      }
+      x = -20;
+      while (x < w) {
+        const bw = 70 + rnd() * 130;
+        const bh = 90 + rnd() * 300;
+        g.fillStyle = '#0c1734';
+        g.fillRect(x, h - bh, bw, bh);
+        for (let wy = h - bh + 12; wy < h - 8; wy += 15) {
+          for (let wx = x + 8; wx < x + bw - 10; wx += 13) {
+            if (rnd() < 0.42) {
+              g.fillStyle = rnd() < 0.82 ? '#ffd27a' : '#a9dcff';
+              g.globalAlpha = 0.45 + rnd() * 0.55;
+              g.fillRect(wx, wy, 6, 8);
+              g.globalAlpha = 1;
+            }
+          }
+        }
+        x += bw + 6;
+      }
+    });
+    city.wrapS = T.RepeatWrapping;
+    const WALL_H = 5.2;
+    const frameMat = lam(0xdfe5ec);
+    // A window wall shows only from inside, so the camera always sees into the room over it.
+    const walls = [];
+    const windowWall = (len, pos, rotY, normal) => {
+      const g = new T.Group();
+      const tex = city.clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(len / 26, 1);
+      tex.offset.x = rnd();
+      const pane = new T.Mesh(new T.PlaneGeometry(len, WALL_H), flat(0xffffff, { map: tex }));
+      pane.position.y = WALL_H / 2;
+      g.add(pane);
+      const bars = [box(len, 0.16, 0.16, 0, WALL_H, 0.08), box(len, 0.5, 0.2, 0, 0.25, 0.1)];
+      for (let u = -len / 2; u <= len / 2 + 0.01; u += len / Math.round(len / 2.6)) bars.push(box(0.12, WALL_H, 0.12, u, WALL_H / 2, 0.06));
+      g.add(merge(bars, frameMat));
+      g.position.copy(pos);
+      g.rotation.y = rotY;
+      shell.add(g);
+      walls.push({ g, p: pos.clone(), n: normal });
+    };
+    windowWall(L, new T.Vector3(-W2, 0, midZ), Math.PI / 2, new T.Vector3(1, 0, 0));
+    windowWall(L, new T.Vector3(W2, 0, midZ), -Math.PI / 2, new T.Vector3(-1, 0, 0));
+    windowWall(W2 * 2, new T.Vector3(0, 0, PLAN.back), 0, new T.Vector3(0, 0, 1));
+
+    // glass rooms: pale panes with a frame, a door gap on the aisle side of each room
     {
-      const pts = [];
-      const N = reduced ? 4000 : 7000;
-      for (let i = 0; i < N; i++) {
-        const h = i % 2 ? 1 : -1;
-        const d = randDir();
-        const fold = 1 + 0.08 * Math.sin(d[1] * 13 + d[2] * 9 + h) * Math.sin(d[0] * 7 + d[2] * 11);
-        const shell = Math.random() < 0.78;
-        const r = (shell ? 0.88 + Math.random() * 0.12 : Math.pow(Math.random(), 0.6) * 0.85) * fold;
-        const x = h * 0.8 + d[0] * 1.25 * r * 1.2;
-        const y = d[1] * 1.15 * r * 1.2;
-        const z = d[2] * 1.7 * r * 1.2;
-        if (h * x < 0.12) continue;
-        const w = Math.random();
-        const c = w > 0.97 ? [1, 0.82, 0.55] : w > 0.8 ? [0.92, 0.97, 1] : [0.45, 0.85, 1];
-        const k = shell ? 0.45 : 0.3;
-        pts.push({ pos: [x, y, z], col: c.map((v) => v * k), size: shell ? 1.2 + Math.random() * 1.1 : 1 + Math.random() });
+      const glass = flat(0xcfe6ff, { transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide });
+      const panes = [];
+      const rails = [];
+      const H = PLAN.h;
+      const run = (x0, z0, x1, z1) => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const g = new T.PlaneGeometry(len, H);
+        g.rotateY(-Math.atan2(z1 - z0, x1 - x0));
+        g.translate((x0 + x1) / 2, H / 2, (z0 + z1) / 2);
+        panes.push(g);
+        const r = new T.BoxGeometry(len, 0.08, 0.08);
+        r.rotateY(-Math.atan2(z1 - z0, x1 - x0));
+        r.translate((x0 + x1) / 2, H, (z0 + z1) / 2);
+        rails.push(r);
+        rails.push(box(0.08, H, 0.08, x0, H / 2, z0), box(0.08, H, 0.08, x1, H / 2, z1));
+      };
+      for (const s of [-1, 1]) {
+        const xa = s * PLAN.aisle;
+        for (let r = 0; r < 6; r++) {
+          const z0 = PLAN.z0 + r * PLAN.depth;
+          run(xa, z0, xa, z0 + 3.5);
+          run(xa, z0 + 4.9, xa, z0 + PLAN.depth);
+          run(xa, z0, s * W2, z0);
+        }
+        run(xa, PLAN.z0 + 6 * PLAN.depth, s * W2, PLAN.z0 + 6 * PLAN.depth);
+        // the hub room's front and side
+        run(s * 2.6, PLAN.hubZ, s * 10, PLAN.hubZ);
+        run(s * 10, PLAN.hubZ, s * 10, PLAN.back);
       }
-      for (let i = 0; i < 700; i++) {
-        const t = Math.random();
-        const j = 0.12 + (1 - t) * 0.05;
-        pts.push({ pos: [(Math.random() - 0.5) * j, -1.1 - t * (BRAIN_Y - 2.9), (Math.random() - 0.5) * j], col: [0.4 * (1 - t * 0.5), 0.75, 0.95].map((v) => v * 0.5), size: 1.1 });
-      }
-      brain.add(glowPoints(pts));
-      brain.add(sprite('#9ff0ff', 7, 5.5, 0.1));
-      brain.position.set(0, BRAIN_Y, 0);
-      scene.add(brain);
+      const pm = merge(panes, glass);
+      pm.renderOrder = 2;
+      shell.add(pm, merge(rails, lam(0x8293ab)));
     }
 
-    // figures, desks, beams
-    const black = new T.MeshBasicMaterial({ color: 0x020203 });
-    const figure = () => {
+    // the stream down the aisle, with a pool at the hub end
+    {
+      const water = new T.ShaderMaterial({
+        uniforms: { uTime: uni.uTime },
+        vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: 'uniform float uTime; varying vec2 vUv; varying vec3 vW; void main(){ float a = sin(vW.z*2.6 - uTime*2.4 + sin(vW.x*5.0 + vW.z*0.7)*1.3)*0.5+0.5; float b = sin(vW.z*1.1 + vW.x*3.0 - uTime*1.2)*0.5+0.5; vec3 deep = vec3(0.13,0.46,0.92); vec3 lite = vec3(0.62,0.88,1.0); gl_FragColor = vec4(mix(deep, lite, a*b*0.75), 1.0); }',
+      });
+      const s0 = -13.2;
+      const s1 = 17.2;
+      const st = new T.Mesh(new T.PlaneGeometry(1.4, s1 - s0), water);
+      st.rotation.x = -Math.PI / 2;
+      st.position.set(0, 0.04, (s0 + s1) / 2);
+      const pool = new T.Mesh(new T.CircleGeometry(1.7, 40), water);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(0, 0.05, -13.9);
+      shell.add(st, pool);
+      const stone = lam(0xc9d0da);
+      const rim = new T.Mesh(new T.CylinderGeometry(1.95, 1.95, 0.14, 40), stone);
+      rim.position.set(0, 0.03, -13.9);
+      shell.add(rim, merge([box(0.24, 0.14, s1 - s0, -0.82, 0.07, (s0 + s1) / 2), box(0.24, 0.14, s1 - s0, 0.82, 0.07, (s0 + s1) / 2)], stone));
+    }
+
+    // trees and plants (low-poly, original)
+    const leaf = [lam(0x58b368, { flatShading: true }), lam(0x3f9a57, { flatShading: true }), lam(0x7cc576, { flatShading: true })];
+    const potMat = lam(0xf4f5f7);
+    const trunkMat = lam(0x8a6a4c);
+    const tree = (x, z, s = 1) => {
       const g = new T.Group();
-      const body = new T.Mesh(new T.CylinderGeometry(0.15, 0.24, 0.95, 10), black);
-      body.position.y = 0.6;
-      const hd = new T.Mesh(new T.SphereGeometry(0.16, 12, 10), black);
-      hd.position.y = 1.26;
-      g.add(body, hd);
+      const pot = new T.Mesh(new T.CylinderGeometry(0.42 * s, 0.34 * s, 0.5 * s, 12), potMat);
+      pot.position.y = 0.25 * s;
+      const tr = new T.Mesh(new T.CylinderGeometry(0.07 * s, 0.1 * s, 1.2 * s, 6), trunkMat);
+      tr.position.y = 1 * s;
+      const c1 = new T.Mesh(new T.IcosahedronGeometry(0.75 * s, 0), leaf[Math.floor(rnd() * 3)]);
+      c1.position.y = 1.85 * s;
+      c1.rotation.y = rnd() * 3;
+      const c2 = new T.Mesh(new T.IcosahedronGeometry(0.5 * s, 0), leaf[Math.floor(rnd() * 3)]);
+      c2.position.set(0.25 * s, 2.35 * s, 0.1 * s);
+      g.add(pot, tr, c1, c2);
+      g.position.set(x, 0, z);
       return g;
     };
-    const hits = [];
-    for (const a of AG) {
-      if (a.brain) {
-        const hit = new T.Mesh(new T.SphereGeometry(3, 8, 6), new T.MeshBasicMaterial({ visible: false }));
-        hit.position.set(0, BRAIN_Y, 0);
-        hit.userData.id = a.id;
-        scene.add(hit);
-        hits.push(hit);
-        a.ly = BRAIN_Y + 3;
-        continue;
-      }
-      const col = new T.Color(a.col);
+    const plant = (x, z, s = 1) => {
       const g = new T.Group();
-      g.position.set(a.x, 0, a.z);
-      if (a.id !== 'jarvis') g.lookAt(0, 0, 0);
-      const v = {};
-      if (!a.hire) g.add(figure());
-      const tall = a.id === 'watchdog' ? 9 : a.id === 'jarvis' || !a.live ? 0 : 6.5;
-      if (tall) {
-        const bg = new T.BufferGeometry();
-        bg.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, tall, 0], 3));
-        bg.setAttribute('color', new T.Float32BufferAttribute([col.r, col.g, col.b, 0, 0, 0], 3));
-        v.beam = new T.Line(bg, new T.LineBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false }));
-        g.add(v.beam);
-      }
-      v.foot = sprite(a.col, 3.4, 1.1, 0.8);
-      v.foot.position.y = 0.08;
-      g.add(v.foot);
-      if (a.id !== 'jarvis') {
-        // desk: top, legs and a little screen facing the figure
-        const w = 0.8;
-        const dz = 0.75;
-        const y = 0.82;
-        const L = [-w, y, dz - 0.3, w, y, dz - 0.3, w, y, dz - 0.3, w, y, dz + 0.3, w, y, dz + 0.3, -w, y, dz + 0.3, -w, y, dz + 0.3, -w, y, dz - 0.3,
-          -w, y, dz - 0.3, -w, 0, dz - 0.3, w, y, dz - 0.3, w, 0, dz - 0.3, w, y, dz + 0.3, w, 0, dz + 0.3, -w, y, dz + 0.3, -w, 0, dz + 0.3];
-        const dg = new T.BufferGeometry();
-        dg.setAttribute('position', new T.Float32BufferAttribute(L, 3));
-        v.desk = new T.LineSegments(dg, new T.LineBasicMaterial({ color: col, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
-        g.add(v.desk);
-        v.screen = new T.Mesh(new T.PlaneGeometry(0.8, 0.44), new T.MeshBasicMaterial({ color: col, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-        v.screen.position.set(0, 1.18, dz + 0.12);
-        v.screen.rotation.x = -0.18;
-        g.add(v.screen);
-        const ring = [];
-        for (let i = 0; i <= 48; i++) ring.push(Math.cos((i / 48) * Math.PI * 2), 0.06, Math.sin((i / 48) * Math.PI * 2));
-        const rg = new T.BufferGeometry();
-        rg.setAttribute('position', new T.Float32BufferAttribute(ring, 3));
-        v.pulse = new T.Line(rg, new T.LineBasicMaterial({ color: col, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 }));
-        g.add(v.pulse);
-      }
-      const hit = new T.Mesh(new T.SphereGeometry(1.7, 8, 6), new T.MeshBasicMaterial({ visible: false }));
-      hit.position.y = 1;
-      hit.userData.id = a.id;
-      g.add(hit);
-      hits.push(hit);
-      scene.add(g);
-      a.v = v;
-      a.ly = 1.95;
+      const pot = new T.Mesh(new T.CylinderGeometry(0.24 * s, 0.19 * s, 0.42 * s, 10), potMat);
+      pot.position.y = 0.21 * s;
+      const f = new T.Mesh(new T.IcosahedronGeometry(0.42 * s, 0), leaf[Math.floor(rnd() * 3)]);
+      f.scale.y = 1.35;
+      f.position.y = 0.85 * s;
+      g.add(pot, f);
+      g.position.set(x, 0, z);
+      return g;
+    };
+    for (let z = -11; z < 17; z += 4.6) {
+      shell.add(tree(-2.55, z + 1.2, 0.9), tree(2.55, z + 3.4, 0.9));
+      shell.add(plant(-2.55, z + 3.5, 0.8), plant(2.55, z + 1.1, 0.8));
     }
-    // the doorway posts either side of Reviewer
-    {
-      const r = by.reviewer;
-      const c = new T.Color(r.col);
-      const p = [];
-      const cl = [];
-      [-1, 1].forEach((s) => {
-        const th = (r.th + s * 9) * D;
-        p.push(9.5 * Math.sin(th), 0, 9.5 * Math.cos(th), 9.5 * Math.sin(th), 3.2, 9.5 * Math.cos(th));
-        cl.push(c.r * 0.4, c.g * 0.4, c.b * 0.4, 0, 0, 0);
+    [[-12.2, -23], [12.2, -23], [-12.2, -18], [12.2, -18]].forEach(([x, z]) => shell.add(tree(x, z, 1.15)));
+
+    /* --- a desk room's furniture and its person --- */
+    const bodyMat = lam(0x232838);
+    const chairMat = lam(0x3b4356);
+    const woodMat = lam(0xd8bb8e);
+    const legMat = lam(0x2c3140);
+    const mix = (hex, k) => new T.Color(hex).lerp(new T.Color(0xffffff), k);
+    // An original seated figure: a chunky dark body, a round head and a glowing band in the desk's colour.
+    const person = (col) => {
+      const g = new T.Group();
+      const torso = new T.Mesh(new T.SphereGeometry(0.5, 20, 14), bodyMat);
+      torso.scale.set(0.86, 1.06, 0.78);
+      torso.position.y = 1.06;
+      const head = new T.Mesh(new T.SphereGeometry(0.31, 20, 14), bodyMat);
+      head.position.y = 1.9;
+      const band = new T.Mesh(new T.CylinderGeometry(0.318, 0.318, 0.11, 28, 1, true), flat(col));
+      band.position.y = 1.93;
+      g.add(torso, head, band);
+      for (const s of [-1, 1]) {
+        const arm = new T.Mesh(new T.CylinderGeometry(0.09, 0.11, 0.62, 8), bodyMat);
+        arm.position.set(0.32, 0.98, s * 0.4);
+        arm.rotation.z = -1.15;
+        g.add(arm);
+      }
+      return g;
+    };
+    const screenFace = (col) => flat(col);
+    // A desk with a monitor facing the person, who sits on the −x side and faces +x.
+    const deskSet = (col, opt = {}) => {
+      const g = new T.Group();
+      const wide = opt.wide || 1.9;
+      g.add(merge([box(0.95, 0.07, wide, -0.7, 0.78, 0)], woodMat));
+      g.add(merge([box(0.07, 0.75, 0.07, -1.1, 0.375, -wide / 2 + 0.1), box(0.07, 0.75, 0.07, -1.1, 0.375, wide / 2 - 0.1), box(0.07, 0.75, 0.07, -0.3, 0.375, -wide / 2 + 0.1), box(0.07, 0.75, 0.07, -0.3, 0.375, wide / 2 - 0.1)], legMat));
+      g.add(merge([box(0.5, 0.1, 0.55, -1.75, 0.58, 0), box(0.1, 0.55, 0.55, -2.02, 0.86, 0), box(0.07, 0.5, 0.07, -1.75, 0.27, 0), box(0.5, 0.05, 0.5, -1.75, 0.03, 0)], chairMat));
+      const screens = [];
+      const n = opt.screens || 1;
+      for (let i = 0; i < n; i++) {
+        const z = (i - (n - 1) / 2) * 1.05;
+        const yaw = (i - (n - 1) / 2) * -0.35;
+        const m = new T.Group();
+        const face = screenFace(col);
+        const mon = new T.Mesh(new T.BoxGeometry(0.06, 0.58, 0.98), [legMat, face, legMat, legMat, legMat, legMat]);
+        mon.position.y = 1.22;
+        const stand = new T.Mesh(new T.BoxGeometry(0.05, 0.36, 0.06), legMat);
+        stand.position.y = 0.97;
+        m.add(mon, stand);
+        m.position.set(-0.45, 0, z);
+        m.rotation.y = yaw;
+        g.add(m);
+        screens.push(face);
+      }
+      const who = person(col);
+      who.position.x = -1.6;
+      g.add(who, shadow(3.2, 2.6, -1.1, 0));
+      return { g, screens, who };
+    };
+    const textTex = (w, h, draw) => canvasTex(w, h, draw);
+    const bigScreen = (title, sub, col) =>
+      textTex(1024, 400, (g, w, h) => {
+        g.fillStyle = '#0c1631';
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = col;
+        g.lineWidth = 8;
+        g.strokeRect(10, 10, w - 20, h - 20);
+        g.fillStyle = '#ffffff';
+        g.font = `700 92px ${FONT}`;
+        g.textAlign = 'center';
+        g.fillText(title, w / 2, 150);
+        g.fillStyle = col;
+        g.font = `600 34px ${FONT}`;
+        g.fillText(sub, w / 2, 210);
+        for (let i = 0; i < 14; i++) {
+          const bh = 30 + ((i * 37) % 90);
+          g.globalAlpha = 0.85;
+          g.fillRect(150 + i * 52, 350 - bh, 30, bh);
+        }
+        g.globalAlpha = 1;
       });
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-      g.setAttribute('color', new T.Float32BufferAttribute(cl, 3));
-      scene.add(new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false })));
-    }
-    // Watchdog's sweep around the edge of the room
-    const SW = 360;
-    const swCol = new Float32Array(SW * 3);
-    const swGeo = new T.BufferGeometry();
-    {
-      const swPos = new Float32Array(SW * 3);
-      for (let i = 0; i < SW; i++) {
-        const t = (i / SW) * Math.PI * 2;
-        swPos.set([25 * Math.sin(t), 0.1, 25 * Math.cos(t)], i * 3);
+    const signTex = (text, bg, fg) =>
+      textTex(1024, 256, (g, w, h) => {
+        g.fillStyle = bg;
+        g.beginPath();
+        if (g.roundRect) g.roundRect(8, 8, w - 16, h - 16, 60);
+        else g.rect(8, 8, w - 16, h - 16);
+        g.fill();
+        g.fillStyle = fg;
+        g.font = `800 104px ${FONT}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, w / 2, h / 2 + 4);
+      });
+
+    /* --- the two offices --- */
+    const offices = {};
+    const hitsBy = {};
+    let brain = null;
+    const BRAIN = new T.Vector3(0, 5.6, -20.6);
+    for (const [o, f] of Object.entries(OFFICES)) {
+      const grp = new T.Group();
+      const hits = [];
+      scene.add(grp);
+      offices[o] = grp;
+      hitsBy[o] = hits;
+      const hitBox = (id, w, h, d, x, y, z) => {
+        const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ visible: false }));
+        m.position.set(x, y, z);
+        m.userData.id = id;
+        grp.add(m);
+        hits.push(m);
+      };
+      // the side rooms
+      f.rooms.forEach((id) => {
+        const a = by[id];
+        const room = new T.Group();
+        room.position.set(a.cx, 0, a.cz);
+        room.rotation.y = a.side > 0 ? 0 : Math.PI; // local +x points out to the window
+        const v = { screens: [] };
+        if (a.door) {
+          // the door to the other office: a glowing doorway on the window wall and a big sign
+          const dm = flat(a.col);
+          room.add(merge([box(0.3, 3.3, 0.3, 4.6, 1.65, -1.35), box(0.3, 3.3, 0.3, 4.6, 1.65, 1.35), box(0.3, 0.3, 3, 4.6, 3.3, 0)], dm));
+          const glow = new T.Mesh(new T.PlaneGeometry(2.4, 3.1), flat(a.col, { transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false }));
+          glow.rotation.y = -Math.PI / 2;
+          glow.position.set(4.55, 1.55, 0);
+          room.add(glow);
+          v.glow = glow;
+          const rug = new T.Mesh(new T.PlaneGeometry(8.6, 4.6), lam(mix(a.col, 0.55)));
+          rug.rotation.x = -Math.PI / 2;
+          rug.position.y = 0.012;
+          room.add(rug);
+          const sign = new T.Mesh(new T.PlaneGeometry(5.2, 1.3), flat(0xffffff, { map: signTex(a.door === 'social' ? 'SOCIAL MEDIA  →' : 'MAIN OFFICE  →', a.col, a.door === 'social' ? '#ffffff' : '#0b1220'), transparent: true }));
+          sign.position.set(a.cx, 2.1, a.cz + 1.9);
+          grp.add(sign);
+          room.add(plant(-3.6, -2, 1), plant(-3.6, 2, 1));
+        } else {
+          const extra = a.id === 'trader' ? { screens: 3, wide: 2.9 } : {};
+          const d = deskSet(a.col, extra);
+          v.screens = d.screens;
+          v.who = d.who;
+          room.add(d.g);
+          const rug = new T.Mesh(new T.PlaneGeometry(4.8, 4.2), lam(mix(a.col, 0.6)));
+          rug.rotation.x = -Math.PI / 2;
+          rug.position.set(-0.9, 0.012, 0);
+          room.add(rug);
+          room.add(plant(4.0, -2.1, 1));
+          if (a.row % 2 === 0) room.add(plant(4.0, 2.1, 0.85));
+          if (a.id === 'watchdog') {
+            const beacon = new T.Mesh(new T.SphereGeometry(0.16, 12, 10), flat(0xff4b4b));
+            beacon.position.set(-0.45, 1.65, 0);
+            room.add(beacon);
+            v.beacon = beacon;
+          }
+          const ring = new T.Mesh(new T.RingGeometry(0.95, 1.12, 48), flat(a.col, { transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(-1.6, 0.03, 0);
+          room.add(ring);
+          v.pulse = ring;
+        }
+        // a strip of the desk's colour along the top of the glass, aisle side
+        room.add(merge([box(0.1, 0.1, PLAN.depth - 0.2, -(PLAN.wall - PLAN.aisle) / 2, PLAN.h + 0.05, 0)], flat(a.col)));
+        grp.add(room);
+        hitBox(id, PLAN.wall - PLAN.aisle - 0.4, 3.2, PLAN.depth - 0.4, a.cx, 1.6, a.cz);
+        a.v = v;
+      });
+      // an empty room becomes a small lounge
+      for (let i = f.rooms.length; i < 12; i++) {
+        const side = i % 2 ? 1 : -1;
+        const cz = PLAN.z0 + PLAN.depth * (Math.floor(i / 2) + 0.5);
+        const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
+        const sofa = merge([box(1.1, 0.5, 3.2, side * 3.4, 0.25, 0), box(0.35, 0.9, 3.2, side * 3.95, 0.45, 0), box(1.1, 0.7, 0.3, side * 3.4, 0.35, -1.6), box(1.1, 0.7, 0.3, side * 3.4, 0.35, 1.6)], lam(0x7e8db0));
+        const table = merge([box(0.9, 0.06, 1.4, side * 1.6, 0.45, 0), box(0.08, 0.42, 0.08, side * 1.6, 0.21, 0)], woodMat);
+        const g = new T.Group();
+        g.position.set(cx, 0, cz);
+        g.add(sofa, table, plant(-side * 3.6, -2, 1), plant(-side * 3.6, 2, 0.9));
+        grp.add(g);
       }
-      swGeo.setAttribute('position', new T.BufferAttribute(swPos, 3));
-      swGeo.setAttribute('aCol', new T.BufferAttribute(swCol, 3));
-      swGeo.setAttribute('aSize', new T.BufferAttribute(new Float32Array(SW).fill(2.2), 1));
-      swGeo.setAttribute('aRand', new T.BufferAttribute(new Float32Array(SW).map(() => Math.random()), 1));
-      const pts = new T.Points(swGeo, pmat(GLOW_VERT));
-      pts.frustumCulled = false;
-      scene.add(pts);
+      // the hub room at the far end
+      {
+        const a = by[f.hub];
+        const hub = new T.Group();
+        hub.position.set(0, 0, a.cz);
+        hub.rotation.y = Math.PI / 2; // the person faces the big screen at the back
+        const d = deskSet(a.col, { screens: 3, wide: 3.2 });
+        hub.add(d.g);
+        a.v = { screens: d.screens, who: d.who };
+        grp.add(hub);
+        const rug = new T.Mesh(new T.CircleGeometry(3.6, 48), lam(mix(a.col, 0.6)));
+        rug.rotation.x = -Math.PI / 2;
+        rug.position.set(0, 0.012, -20);
+        grp.add(rug);
+        const ring = new T.Mesh(new T.RingGeometry(0.95, 1.12, 48), flat(a.col, { transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(a.fx, 0.03, a.fz);
+        grp.add(ring);
+        a.v.pulse = ring;
+        const tex = o === 'main' ? bigScreen('CENTRAL INTEL', 'JARVIS · CHIEF OF STAFF', a.col) : bigScreen('SHARED MEMORY', 'LIBRARIAN · VOICE GUIDE', a.col);
+        const scr = new T.Mesh(new T.PlaneGeometry(8.4, 3.28), flat(0xffffff, { map: tex }));
+        scr.position.set(0, 2.75, PLAN.back + 0.5);
+        grp.add(scr, merge([box(8.8, 3.6, 0.2, 0, 2.75, PLAN.back + 0.38), box(0.25, 1.0, 0.25, -3, 0.5, PLAN.back + 0.4), box(0.25, 1.0, 0.25, 3, 0.5, PLAN.back + 0.4)], legMat));
+        hitBox(f.hub, 19.4, 6.5, 8.6, 0, 3.25, -20.6);
+      }
+      // the floor sign at the entrance
+      {
+        const tex = textTex(1024, 220, (g, w, h) => {
+          g.fillStyle = 'rgba(11,18,32,0.78)';
+          g.font = `800 120px ${FONT}`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(o === 'main' ? 'MAIN OFFICE' : 'SOCIAL MEDIA', w / 2, h / 2);
+        });
+        const m = new T.Mesh(new T.PlaneGeometry(7, 1.5), flat(0xffffff, { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(0, 0.03, 19.6);
+        grp.add(m);
+      }
+      // the Librarian's brain: two lobes of folded light above the hub
+      if (f.hub === 'librarian') {
+        const DOT_FRAG = 'varying vec3 vC; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c,c); if (d > 0.25) discard; float a = 1.0 - d*4.0; gl_FragColor = vec4(vC, a*a*vA); }';
+        const GLOW_VERT = `uniform float uTime, uPx; attribute vec3 aCol; attribute float aSize; attribute float aRand; varying vec3 vC; varying float vA;
+          void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv;
+            vC = aCol; vA = 0.7 + 0.3*sin(uTime*(0.6 + aRand*2.0) + aRand*50.0);
+            gl_PointSize = clamp(uPx*aSize*(26.0/-mv.z), uPx*0.8, uPx*aSize*3.0); }`;
+        const pos = [];
+        const col = [];
+        const size = [];
+        const rr = [];
+        const N = reduced ? 3000 : 5500;
+        for (let i = 0; i < N; i++) {
+          const h = i % 2 ? 1 : -1;
+          const u = rnd() * 2 - 1;
+          const th = rnd() * Math.PI * 2;
+          const sq = Math.sqrt(1 - u * u);
+          const dv = [sq * Math.cos(th), u, sq * Math.sin(th)];
+          const fold = 1 + 0.08 * Math.sin(dv[1] * 13 + dv[2] * 9 + h) * Math.sin(dv[0] * 7 + dv[2] * 11);
+          const outer = rnd() < 0.78;
+          const r = (outer ? 0.88 + rnd() * 0.12 : Math.pow(rnd(), 0.6) * 0.85) * fold;
+          const x = h * 0.8 + dv[0] * 1.25 * r * 1.2;
+          if (h * x < 0.12) continue;
+          const w = rnd();
+          const c = w > 0.97 ? [1, 0.82, 0.55] : w > 0.8 ? [0.92, 0.97, 1] : [0.45, 0.85, 1];
+          pos.push(x, dv[1] * 1.15 * r * 1.2, dv[2] * 1.7 * r * 1.2);
+          col.push(...c.map((q) => q * (outer ? 0.7 : 0.45)));
+          size.push(outer ? 1.2 + rnd() * 1.1 : 1 + rnd());
+          rr.push(rnd());
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        g.setAttribute('aCol', new T.Float32BufferAttribute(col, 3));
+        g.setAttribute('aSize', new T.Float32BufferAttribute(size, 1));
+        g.setAttribute('aRand', new T.Float32BufferAttribute(rr, 1));
+        const pts = new T.Points(g, new T.ShaderMaterial({ uniforms: uni, vertexShader: GLOW_VERT, fragmentShader: DOT_FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+        pts.frustumCulled = false;
+        brain = new T.Group();
+        brain.add(pts);
+        brain.scale.setScalar(0.8);
+        brain.position.copy(BRAIN);
+        grp.add(brain);
+      }
+      // hand-offs: arcs over the rooms, coloured from one desk to the other, with packets travelling along
+      const anchor = (a) => (a.door ? new T.Vector3(a.cx + a.side * 3.6, 2.6, a.cz) : new T.Vector3(a.fx, 2.3, a.fz));
+      grp.userData.arcs = linksIn(o).map(([fa, ta]) => {
+        const A = anchor(by[fa]);
+        const B = anchor(by[ta]);
+        const mid = A.clone().add(B).multiplyScalar(0.5);
+        mid.y += 2.6 + A.distanceTo(B) * 0.2;
+        const curve = new T.QuadraticBezierCurve3(A, mid, B);
+        const tg = new T.TubeGeometry(curve, 48, 0.055, 6, false);
+        const ca = new T.Color(by[fa].col);
+        const cb = new T.Color(by[ta].col);
+        const n = tg.attributes.position.count;
+        const cs = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const k = Math.floor(i / 7) / 48;
+          const c = ca.clone().lerp(cb, k);
+          cs.set([c.r, c.g, c.b], i * 3);
+        }
+        tg.setAttribute('color', new T.BufferAttribute(cs, 3));
+        const tube = new T.Mesh(tg, new T.MeshBasicMaterial({ vertexColors: true }));
+        grp.add(tube);
+        const dots = [0, 0.5].map(() => {
+          const m = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), flat(0xffffff));
+          grp.add(m);
+          return m;
+        });
+        return { curve, tube, dots, off: rnd() };
+      });
     }
-    // hand-offs: arcs of light between working desks, with packets travelling along them
-    const anchor = (a) => new T.Vector3(a.x, a.id === 'jarvis' ? 1.3 : 1.45, a.z);
-    const arcs = LINKS.map(([f, t]) => {
-      const A = anchor(by[f]);
-      const B = anchor(by[t]);
-      const mid = A.clone().add(B).multiplyScalar(0.5);
-      mid.y += 1.5 + A.distanceTo(B) * 0.22;
-      const curve = new T.QuadraticBezierCurve3(A, mid, B);
-      const line = new T.Line(new T.BufferGeometry().setFromPoints(curve.getPoints(40)), new T.LineBasicMaterial({ color: new T.Color(by[f].col), transparent: true, opacity: 0.13, blending: T.AdditiveBlending, depthWrite: false }));
-      scene.add(line);
-      return { f, curve, off: Math.random(), c: new T.Color(by[f].col) };
-    });
-    const PK = arcs.length * 2;
-    const pkPos = new Float32Array(PK * 3);
-    const pkCol = new Float32Array(PK * 3);
-    const pkGeo = new T.BufferGeometry();
-    pkGeo.setAttribute('position', new T.BufferAttribute(pkPos, 3));
-    pkGeo.setAttribute('aCol', new T.BufferAttribute(pkCol, 3));
-    pkGeo.setAttribute('aSize', new T.BufferAttribute(new Float32Array(PK).fill(3.2), 1));
-    pkGeo.setAttribute('aRand', new T.BufferAttribute(new Float32Array(PK).map(() => Math.random()), 1));
-    const pkPts = new T.Points(pkGeo, pmat(GLOW_VERT));
-    pkPts.frustumCulled = false;
-    scene.add(pkPts);
+    function showOffice(o) {
+      for (const [k, g] of Object.entries(offices)) g.visible = k === o;
+      floorMat.color.set(o === 'social' ? 0xf3e9ec : 0xe9edf2);
+    }
+    showOffice(office);
 
     /* ---------- labels ---------- */
     let hover = null;
@@ -10804,6 +11395,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'st-lab';
+      b.dataset.id = a.id;
       b.style.setProperty('--c', a.col);
       b.innerHTML = `<span class="nm">${esc(a.name)}</span><span class="mt"></span>`;
       b.addEventListener('click', () => select(sel === a.id ? null : a.id));
@@ -10812,16 +11404,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       labelsEl.appendChild(b);
       a.lab = b;
     }
-    const floorLabs = [['Life', -95, 8.6], ['Business', 92, 8.6]].map(([t, th, R]) => {
-      const s = document.createElement('span');
-      s.className = 'st-floorlab';
-      s.textContent = t;
-      labelsEl.appendChild(s);
-      return { s, p: new T.Vector3(R * Math.sin(th * D), 0.2, R * Math.cos(th * D)) };
-    });
     syncLabels = () => {
       for (const a of AG) {
-        const cls = `st-lab ${a.st}${hover === a.id ? ' hov' : ''}${sel === a.id ? ' sel' : ''}`;
+        const here = a.office === office;
+        if (a.lab.style.display !== (here ? '' : 'none')) a.lab.style.display = here ? '' : 'none';
+        const cls = `st-lab ${a.st}${a.door ? ' door' : ''}${hover === a.id ? ' hov' : ''}${sel === a.id ? ' sel' : ''}`;
         const mt = a.lab.lastChild;
         if (a.lab.className !== cls || mt.textContent !== (a.head || '')) {
           a.lab.className = cls;
@@ -10834,14 +11421,19 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     /* ---------- camera ---------- */
     let W = 1;
     let H = 1;
-    const view = { yaw: 0.12, pitch: 0.5, r: 40 };
-    const camPos = new T.Vector3(-30, 70, 95);
-    const look = new T.Vector3(0, 2, 0);
+    const portrait = () => W / H < 0.8;
+    // Wide screens look in from the corner across from the door, so the door room stays in view.
+    const home = () => (portrait() ? { yaw: 0, pitch: 1.02, r: 65, look: [0, 0, -1.5] } : { yaw: office === 'social' ? 0.5 : -0.5, pitch: 0.86, r: 61, look: [0, 0, 0.8] });
+    const view = { yaw: 0, pitch: 0.9, r: 50 };
+    const resetView = () => Object.assign(view, home());
+    const ENTRY = () => new T.Vector3(0, 46, 78);
+    const camPos = ENTRY();
+    const look = new T.Vector3(0, 0, 0);
     const wantPos = new T.Vector3();
-    const wantLook = new T.Vector3(0, 2, 0);
+    const wantLook = new T.Vector3();
     let focus = null;
     let ease = 1.6;
-    const portrait = () => W / H < 0.8;
+    let wasPortrait = null;
     function resize() {
       W = innerWidth;
       H = innerHeight;
@@ -10850,49 +11442,91 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       uni.uPx.value = px;
       renderer.setSize(W, H, false);
       cam.aspect = W / H;
-      cam.fov = portrait() ? 66 : 48;
+      cam.fov = portrait() ? 58 : 42;
       cam.updateProjectionMatrix();
+      if (wasPortrait !== portrait()) resetView();
+      wasPortrait = portrait();
       for (const a of AG) a.w = 0;
+      if (cam.view) cam.setViewOffset(W, H, offX, offY, W, H);
     }
+    // Centre the picture in the free space: between the header and the cards, and beside (wide) or
+    // above (phone) an open desk panel, sliding there smoothly.
+    let offX = 0;
+    let offY = 0;
+    const frameBand = (k) => {
+      const hud = document.querySelector('.st-hud');
+      const hb = hud ? hud.getBoundingClientRect().bottom : 0;
+      let top = hb * 0.5;
+      let bottom = H - stripH;
+      let right = W;
+      const P = $('st-panel');
+      if (focus && !P.hidden) {
+        const r = P.getBoundingClientRect();
+        if (portrait() || W < 640) {
+          top = hb;
+          bottom = Math.min(bottom, r.top);
+        } else right = Math.min(right, r.left);
+      }
+      const tx = W / 2 - right / 2;
+      const ty = H / 2 - (top + bottom) / 2;
+      const nx = offX + (tx - offX) * k;
+      const ny = offY + (ty - offY) * k;
+      if (Math.abs(nx - offX) > 0.2 || Math.abs(ny - offY) > 0.2 || !cam.view) {
+        offX = nx;
+        offY = ny;
+        cam.setViewOffset(W, H, offX, offY, W, H);
+      }
+    };
     addEventListener('resize', resize);
     resize();
-    if (portrait()) view.r = 62;
     focusOn = (id) => {
       focus = id;
       ease = 2.4;
     };
-    function wanted() {
-      if (focus) {
-        const a = by[focus];
-        if (a.brain) {
-          wantLook.set(0, BRAIN_Y - 0.5, 0);
-          wantPos.set(0, BRAIN_Y + 3, 13);
-        } else if (a.id === 'jarvis') {
-          wantLook.set(0, 2.5, 0);
-          wantPos.set(0, 6, 12);
+    function wanted(t) {
+      const a = focus && by[focus];
+      if (a && a.office === office) {
+        if (!a.side) {
+          // the hub: the person at the desk, the big screen behind, the Librarian's brain above
+          wantLook.set(0, a.brain ? 3 : 2, -20.6);
+          wantPos.set(0, a.brain ? 7.4 : 6.8, -8.6);
+          if (portrait() || W < 640) {
+            // phones have a short strip above the panel: aim at the person and stand further back
+            wantLook.set(0, 1.5, -19.4);
+            wantPos.sub(wantLook).multiplyScalar(1.3).add(wantLook);
+          }
         } else {
-          const out = new T.Vector3(a.x, 0, a.z).normalize();
-          wantLook.set(a.x, 1.2, a.z);
-          wantPos.set(a.x - out.x * 12, 6, a.z - out.z * 12);
+          wantLook.set(a.fx + a.side * 1.1, 1.2, a.fz);
+          wantPos.set(a.fx - a.side * 6.2, 5.4, a.fz + 6.0);
         }
-        // keep the desk clear of the panel: right side on wide screens, bottom sheet on phones
-        const right = new T.Vector3().subVectors(wantLook, wantPos).cross(new T.Vector3(0, 1, 0)).normalize();
-        if (portrait() || W < 640) wantLook.y -= 4.4;
-        else wantLook.addScaledVector(right, 2.6);
         return;
       }
+      const sway = drag || reduced ? 0 : Math.sin(t * 0.11) * 0.05;
       const cp = Math.cos(view.pitch);
-      wantLook.set(0, portrait() ? 11 : 2, 0);
-      wantPos.set(Math.sin(view.yaw) * view.r * cp, Math.sin(view.pitch) * view.r + 2, Math.cos(view.yaw) * view.r * cp);
+      const h = home();
+      wantLook.set(h.look[0], h.look[1], h.look[2]);
+      wantPos.set(wantLook.x + Math.sin(view.yaw + sway) * view.r * cp, Math.sin(view.pitch) * view.r, wantLook.z + Math.cos(view.yaw + sway) * view.r * cp);
     }
     replay = () => {
       select(null);
-      camPos.set(-30, 70, 95);
-      look.set(0, 2, 0);
-      ease = 1.2;
-      view.yaw = 0.12;
-      view.pitch = 0.5;
-      view.r = portrait() ? 62 : 40;
+      camPos.copy(ENTRY());
+      look.set(0, 0, -4);
+      ease = 1.1;
+      resetView();
+    };
+    // Switching offices: a quick fade, the other floor, and the camera back at the entrance.
+    onOffice = (o) => {
+      canvas.style.transition = 'opacity 0.18s ease';
+      canvas.style.opacity = '0';
+      setTimeout(() => {
+        showOffice(o);
+        resetView();
+        camPos.set(0, 30, 60);
+        look.set(0, 0, -4);
+        ease = 1.8;
+        canvas.style.opacity = '1';
+        kick();
+      }, reduced ? 0 : 180);
     };
 
     /* ---------- input ---------- */
@@ -10917,15 +11551,15 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       drag.y = e.clientY;
       if (drag.moved > 6) {
         if (focus) select(null);
-        view.yaw -= dx * 0.005;
-        view.pitch = Math.min(1.2, Math.max(0.16, view.pitch + dy * 0.003));
+        view.yaw = Math.max(-1.4, Math.min(1.4, view.yaw - dx * 0.005));
+        view.pitch = Math.min(1.35, Math.max(0.35, view.pitch + dy * 0.003));
         canvas.style.cursor = 'grabbing';
       }
     });
     canvas.addEventListener('pointerup', () => {
       if (drag && drag.moved < 6) {
         ray.setFromCamera(mouse, cam);
-        const h = ray.intersectObjects(hits, false);
+        const h = ray.intersectObjects(hitsBy[office], false);
         if (h.length) select(h[0].object.userData.id);
         else if (panelMode) select(null);
       }
@@ -10936,11 +11570,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (focus) select(null);
-      view.r = Math.min(80, Math.max(20, view.r + e.deltaY * 0.03));
+      view.r = Math.min(90, Math.max(22, view.r + e.deltaY * 0.03));
     }, { passive: false });
 
     /* ---------- frame ---------- */
     const v3 = new T.Vector3();
+    const tmp = new T.Vector3();
     let last = performance.now();
     let t = 0;
     let raf = 0;
@@ -10951,66 +11586,66 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       last = now;
       t += dt;
       uni.uTime.value = t;
-      if (!drag && !focus && !reduced) view.yaw += dt * 0.018;
-      wanted();
+      wanted(t);
       const k = reduced ? 1 : 1 - Math.exp(-dt * ease);
+      frameBand(reduced ? 1 : 1 - Math.exp(-dt * 4));
       camPos.lerp(wantPos, k);
       look.lerp(wantLook, k);
       if (ease < 3.2) ease += dt * 0.6;
       cam.position.copy(camPos);
       cam.lookAt(look);
+      for (const w of walls) w.g.visible = tmp.subVectors(camPos, w.p).dot(w.n) > 0;
 
       if (!drag) {
         ray.setFromCamera(mouse, cam);
-        const h = ray.intersectObjects(hits, false);
+        const h = ray.intersectObjects(hitsBy[office], false);
         const hv = h.length ? h[0].object.userData.id : null;
         if (hv !== hover && !document.querySelector('.st-lab:hover')) hover = hv;
         canvas.style.cursor = hover ? 'pointer' : 'grab';
       }
 
-      for (const a of AG) {
+      const here = orderOf(office);
+      for (const id of here) {
+        const a = by[id];
         const v = a.v;
         if (!v) continue;
-        const s = a.st;
-        const lit = s === 'on' ? 1 : s === 'wait' ? 0.6 + 0.4 * Math.sin(t * 4) : 0;
-        const boost = hover === a.id || sel === a.id ? 1.25 : 1;
-        if (v.beam) v.beam.material.opacity = Math.min(1, lit * 0.85 * boost);
-        v.foot.material.opacity = s === 'hire' ? 0 : s === 'off' ? 0.1 : Math.min(1, (0.25 + 0.6 * lit) * boost);
-        if (v.desk) v.desk.material.opacity = s === 'hire' ? 0.1 : s === 'off' ? 0.18 : 0.5;
-        if (v.screen) v.screen.material.opacity = s === 'hire' || s === 'off' ? 0.02 : 0.2 + 0.1 * Math.sin(t * 6.3 + a.x) * Math.sin(t * 2.7 + a.z);
+        const hot = hover === id || sel === id;
+        v.screens.forEach((m, i) => {
+          const b = a.st === 'wait' ? 0.75 + 0.25 * Math.sin(t * 5) : 0.9 + 0.1 * Math.sin(t * 3.1 + i + a.cz);
+          m.color.set(a.col).multiplyScalar(hot ? 1.15 : b);
+        });
         if (v.pulse) {
-          const f = (t * 0.6 + (a.x + 20) * 0.03) % 1;
-          v.pulse.scale.setScalar(0.6 + f * 2.6);
-          v.pulse.material.opacity = s === 'wait' ? (1 - f) * 0.8 : 0;
+          const f = (t * 0.7 + a.cz * 0.05) % 1;
+          if (a.st === 'wait') {
+            v.pulse.scale.setScalar(0.7 + f * 1.9);
+            v.pulse.material.opacity = (1 - f) * 0.9;
+          } else {
+            v.pulse.scale.setScalar(1);
+            v.pulse.material.opacity = hot ? 0.7 : 0;
+          }
         }
+        if (v.glow) v.glow.material.opacity = (a.st === 'wait' ? 0.35 + 0.3 * Math.sin(t * 4) : 0.3 + 0.08 * Math.sin(t * 2)) * (hot ? 1.5 : 1);
+        if (v.beacon) v.beacon.material.color.setHSL(0, 1, 0.45 + 0.2 * Math.max(0, Math.sin(t * 6)));
+        if (v.who) v.who.position.y = a.st === 'wait' ? Math.abs(Math.sin(t * 3)) * 0.08 : 0;
       }
-      arcs.forEach((r, i) => {
-        for (let j = 0; j < 2; j++) {
-          const q = i * 2 + j;
-          const u = (t * 0.16 + r.off + j * 0.5) % 1;
-          const p = r.curve.getPoint(u);
-          pkPos.set([p.x, p.y, p.z], q * 3);
-          const b = Math.sin(u * Math.PI);
-          pkCol.set([r.c.r * b, r.c.g * b, r.c.b * b], q * 3);
-        }
-      });
-      pkGeo.attributes.position.needsUpdate = true;
-      pkGeo.attributes.aCol.needsUpdate = true;
-      const sweep = (t * 0.5) % (Math.PI * 2);
-      for (let i = 0; i < SW; i++) {
-        let d = (i / SW) * Math.PI * 2 - sweep;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        const b = d < 0 ? Math.exp(d * 2.2) * 0.9 : Math.exp(-d * 30) * 0.9;
-        swCol.set([b * 0.5, b * 0.19, b * 0.17], i * 3);
+      for (const r of offices[office].userData.arcs) {
+        r.tube.visible = !focus; // zoomed in on a desk, the web of hand-offs steps aside
+        r.dots.forEach((m, j) => {
+          m.visible = !focus;
+          const u = (t * 0.14 + r.off + j * 0.5) % 1;
+          m.position.copy(r.curve.getPoint(u));
+        });
       }
-      swGeo.attributes.aCol.needsUpdate = true;
-      brain.rotation.y = t * 0.12;
-      brain.position.y = BRAIN_Y + Math.sin(t * 0.8) * 0.15;
+      if (brain && office === 'social') {
+        brain.rotation.y = t * 0.12;
+        brain.position.y = BRAIN.y + Math.sin(t * 0.8) * 0.12;
+      }
 
       // labels: project, then nudge overlapping ones upward (nearest keep their spot)
       const shown = [];
-      for (const a of AG) {
-        v3.set(a.x, a.ly, a.z).project(cam);
+      for (const id of here) {
+        const a = by[id];
+        v3.set(a.lx, a.ly, a.lz).project(cam);
         const on = v3.z < 1 && Math.abs(v3.x) < 1.15 && Math.abs(v3.y) < 1.15;
         a.lab.style.visibility = on ? 'visible' : 'hidden';
         a.lab.style.opacity = focus && focus !== a.id ? 0.35 : '';
@@ -11021,31 +11656,24 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           a.lab.classList.toggle('sel', sl);
           a.w = 0;
         }
-        if (a.hire && !hv && !sl) continue;
         if (on) shown.push({ a, x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, z: v3.z });
       }
       shown.sort((p, q) => (p.a.id === focus ? -1 : q.a.id === focus ? 1 : p.z - q.z));
       const boxes = [];
-      for (const L of shown) {
-        if (!L.a.w) {
-          L.a.w = L.a.lab.offsetWidth;
-          L.a.h = L.a.lab.offsetHeight;
+      for (const Lb of shown) {
+        if (!Lb.a.w) {
+          Lb.a.w = Lb.a.lab.offsetWidth;
+          Lb.a.h = Lb.a.lab.offsetHeight;
         }
-        const w = L.a.w;
-        const h = L.a.h;
+        const w = Lb.a.w;
+        const h = Lb.a.h;
         for (let n = 0; n < 10; n++) {
-          const hit = boxes.find((b) => Math.abs(b.x - L.x) < (b.w + w) / 2 + 2 && L.y - h < b.y + 1 && L.y > b.y - b.h - 1);
+          const hit = boxes.find((b) => Math.abs(b.x - Lb.x) < (b.w + w) / 2 + 2 && Lb.y - h < b.y + 1 && Lb.y > b.y - b.h - 1);
           if (!hit) break;
-          L.y = hit.y - hit.h - 3;
+          Lb.y = hit.y - hit.h - 3;
         }
-        boxes.push({ x: L.x, y: L.y, w, h });
-        L.a.lab.style.transform = `translate(${L.x.toFixed(1)}px,${L.y.toFixed(1)}px) translate(-50%,-100%)`;
-      }
-      for (const f of floorLabs) {
-        v3.copy(f.p).project(cam);
-        f.s.style.visibility = v3.z < 1 ? 'visible' : 'hidden';
-        f.s.style.transform = `translate(${((v3.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-v3.y * 0.5 + 0.5) * H).toFixed(1)}px) translate(-50%,-50%)`;
-        f.s.style.opacity = focus ? 0 : 1;
+        boxes.push({ x: Lb.x, y: Lb.y, w, h });
+        Lb.a.lab.style.transform = `translate(${Lb.x.toFixed(1)}px,${Lb.y.toFixed(1)}px) translate(-50%,-100%)`;
       }
       renderer.render(scene, cam);
       raf = requestAnimationFrame(frame);
@@ -11062,11 +11690,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     init(o) {
       opts = { ...opts, ...o };
       bindUI();
-      $('st-replay').addEventListener('click', () => replay());
+      // Replay entry plays the intro again (or, with no intro to play, just the camera's way in).
+      $('st-replay').addEventListener('click', () => (opts.replay && opts.replay()) || replay());
       buildRoom();
       refresh();
     },
     refresh,
+    /** Which floor is showing: 'main' or 'social'. */
+    office: () => office,
+    /** Go to the main office or the social office (closes any open panel). */
+    goOffice,
+    /** The camera's way into the room, as the intro fades. */
+    arrive: () => replay(),
     /** How many things are waiting on the owner (for the spoken welcome). */
     count: () => {
       facts();
@@ -11331,10 +11966,35 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.app = { open: go, close, greeting, talk };
 
+  /* The original particle intro over the Studio: the greeting types out, Enter (or a tap) goes in. */
+  function playIntro() {
+    if (!CM.intro || CM.intro.active()) return false;
+    clearTimeout(greetTimer);
+    $('greet').textContent = '';
+    $('enterBtn').hidden = true;
+    const played = CM.intro.play({
+      canvas: $('st-introgl'),
+      wrap: $('st-intro'),
+      onGreet: typeGreeting,
+      onLeave: () => {
+        speakWelcome();
+        CM.studio.setPaused(!!current);
+        CM.studio.arrive();
+      },
+    });
+    if (played) CM.studio.setPaused(true);
+    return played;
+  }
+
   function bootStudio() {
     inWorld = true;
-    CM.studio.init({ open: go, talk });
+    CM.studio.init({ open: go, talk, replay: playIntro });
     setInterval(refreshMeta, 1000);
+    $('enterBtn').addEventListener('click', () => CM.intro.enter());
+    $('skipBtn').addEventListener('click', () => CM.intro.skip());
+    const h = location.hash.slice(1);
+    if (!(h && CM.panels[h]) && playIntro()) return;
+    $('st-intro').hidden = true;
     setTimeout(() => caption(greeting()), 900);
     // Browsers only let a page speak after a click or key press: say the welcome on the first one
     // (not when that first tap is the talk button, so Jarvis doesn't talk over you).
@@ -11391,6 +12051,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
     document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select');
+      if (STUDIO && CM.intro && CM.intro.active()) {
+        if (e.key === 'Escape' || (e.key === 'Enter' && !e.target.closest('button'))) CM.intro.enter();
+        return;
+      }
       if (e.key === 'Escape') {
         if (current) close();
         else if (STUDIO) CM.studio.escape();
@@ -11418,6 +12082,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const h = location.hash.slice(1);
       if (h && CM.panels[h] && h !== current) {
         if (glOk && !STUDIO) CM.scene.skipIntro();
+        if (STUDIO && CM.intro && CM.intro.active()) CM.intro.skip();
         open(h);
       } else if (!h && current) close();
     };
