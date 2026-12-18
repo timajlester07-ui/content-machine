@@ -350,5 +350,167 @@
     }
   }
 
-  CM.moneyRules = { CATS, guess, matchBill, billDate, migrate, op, _h: { r2, isDay, isMonth, addDays, norm, clean, arr, obj, pad } };
+  /* ---------- what the daily email check found ---------- */
+  const nameMatch = (a, b) => {
+    const x = norm(a);
+    const y = norm(b);
+    return x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x));
+  };
+  const dayOf = (it, today) => (isDay(it.date) ? it.date : isDay(it.email && it.email.date) ? it.email.date : today);
+
+  /**
+   * Apply one email finding to the wallet. Returns { ok: true, undo } with what undoEmail needs, or
+   * { ok: false, reason }: 'dupe' (already here), 'have' (bill already on the list at that amount),
+   * 'nobill' (no bill matches), 'noamount', 'bad' (not a Wallet finding or incomplete).
+   */
+  function applyEmail(w, it, today, newId) {
+    it = obj(it);
+    const amount = positiveOrNull(it.amount);
+    const date = dayOf(it, today);
+    switch (it.kind) {
+      case 'spend': {
+        if (amount == null) return { ok: false, reason: 'bad' };
+        const desc = clean(it.name, 60);
+        if (w.tx.some((t) => t.date === date && t.amount === -amount && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
+        const trip = it.trip ? w.trips.find((t) => nameMatch(t.name, it.trip)) : null;
+        const t = { id: newId(), date, amount: -amount, desc, cat: trip ? 'Trips' : CATS.includes(it.cat) && it.cat !== 'Income' ? it.cat : guess(desc, -amount), src: 'email', batch: '' };
+        if (trip) {
+          t.trip = trip.id;
+          trip.paid = r2((trip.paid || 0) + amount);
+        }
+        w.tx.push(t);
+        trim(w, today);
+        return { ok: true, undo: { t: 'tx', id: t.id } };
+      }
+      case 'income': {
+        const src = it.source ? w.sources.find((s) => s.id === it.source) : null;
+        const a = amount != null ? amount : src && src.usual ? src.usual : null;
+        if (a == null) return { ok: false, reason: 'noamount' };
+        const desc = clean(it.name, 60) || (src ? src.name : 'Money in');
+        if (src ? w.tx.some((t) => t.source === src.id && t.date === date) : w.tx.some((t) => t.date === date && t.amount === a && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
+        const t = { id: newId(), date, amount: a, desc, cat: 'Income', src: 'email', batch: '' };
+        if (src) t.source = src.id;
+        if (amount == null) t.estimate = true;
+        w.tx.push(t);
+        trim(w, today);
+        return { ok: true, undo: { t: 'tx', id: t.id } };
+      }
+      case 'paid': {
+        const ym = isMonth(it.month) ? it.month : date.slice(0, 7);
+        const b = matchBill(w.bills, it);
+        if (b) {
+          const undo = { t: 'paid', billId: b.id, ym, prevPaid: !!b.paid[ym], prevAmt: ym in b.paidAmt ? b.paidAmt[ym] : null };
+          b.paid[ym] = true;
+          if (amount != null) b.paidAmt[ym] = amount;
+          return { ok: true, undo };
+        }
+        if (!it.varies || amount == null || !clean(it.name, 40)) return { ok: false, reason: 'nobill' };
+        const nb = { id: newId(), name: clean(it.name, 40), amount, day: Number(date.slice(8)) || 1, kind: 'bill', paid: { [ym]: true }, paidAmt: { [ym]: amount }, varies: true };
+        w.bills.push(nb);
+        return { ok: true, undo: { t: 'billAdd', id: nb.id } };
+      }
+      case 'change': {
+        const b = matchBill(w.bills, it);
+        if (!b) return { ok: false, reason: 'nobill' };
+        if (amount == null) return { ok: false, reason: 'bad' };
+        const undo = { t: 'amount', billId: b.id, prev: b.amount };
+        b.amount = amount;
+        return { ok: true, undo };
+      }
+      case 'bill':
+      case 'sub': {
+        if (amount == null || !clean(it.name, 40)) return { ok: false, reason: 'bad' };
+        const have = matchBill(w.bills, it);
+        if (have && Math.abs(have.amount - amount) < 0.005) return { ok: false, reason: 'have' };
+        if (have) {
+          const undo = { t: 'amount', billId: have.id, prev: have.amount };
+          have.amount = amount;
+          return { ok: true, undo };
+        }
+        const day = parseInt(it.day, 10);
+        const nb = { id: newId(), name: clean(it.name, 40), amount, day: day >= 1 && day <= 31 ? day : 1, kind: it.kind, paid: {}, paidAmt: {} };
+        if (it.varies) nb.varies = true;
+        w.bills.push(nb);
+        return { ok: true, undo: { t: 'billAdd', id: nb.id } };
+      }
+      case 'cancel': {
+        const b = matchBill(w.bills, it);
+        if (!b) return { ok: false, reason: 'nobill' };
+        const index = w.bills.indexOf(b);
+        w.bills.splice(index, 1);
+        return { ok: true, undo: { t: 'billBack', bill: JSON.parse(JSON.stringify(b)), index } };
+      }
+      case 'apy': {
+        const n = num(it.amount);
+        if (!(isFinite(n) && n >= 0 && n < 20)) return { ok: false, reason: 'bad' };
+        const s = w.accounts.savings;
+        const undo = { t: 'apy', prev: { apy: s.apy, apyAsOf: s.apyAsOf } };
+        s.apy = r2(n);
+        s.apyAsOf = date;
+        return { ok: true, undo };
+      }
+      case 'rates': {
+        const n = num(it.amount);
+        if (!(isFinite(n) && n > 0 && n < 20)) return { ok: false, reason: 'bad' };
+        const s = w.accounts.savings;
+        const undo = { t: 'rates', prev: s.rateCheck ? JSON.parse(JSON.stringify(s.rateCheck)) : null };
+        s.rateCheck = { at: today, best: r2(n), note: clean(it.note, 200) };
+        return { ok: true, undo };
+      }
+      default:
+        return { ok: false, reason: 'bad' };
+    }
+  }
+
+  /** Reverse one applied finding. False when what it changed is already gone. */
+  function undoEmail(w, undo) {
+    undo = obj(undo);
+    const bill = (id) => w.bills.find((b) => b.id === id);
+    switch (undo.t) {
+      case 'tx': {
+        const t = w.tx.find((x) => x.id === undo.id);
+        if (!t) return false;
+        const trip = t.trip && w.trips.find((x) => x.id === t.trip);
+        if (trip) trip.paid = Math.max(0, r2((trip.paid || 0) + t.amount));
+        w.tx = w.tx.filter((x) => x !== t);
+        return true;
+      }
+      case 'paid': {
+        const b = bill(undo.billId);
+        if (!b) return false;
+        if (undo.prevPaid) b.paid[undo.ym] = true;
+        else delete b.paid[undo.ym];
+        if (undo.prevAmt != null) b.paidAmt[undo.ym] = undo.prevAmt;
+        else delete b.paidAmt[undo.ym];
+        return true;
+      }
+      case 'billAdd': {
+        if (!bill(undo.id)) return false;
+        w.bills = w.bills.filter((b) => b.id !== undo.id);
+        return true;
+      }
+      case 'amount': {
+        const b = bill(undo.billId);
+        if (!b) return false;
+        b.amount = undo.prev;
+        return true;
+      }
+      case 'billBack': {
+        if (!undo.bill || bill(undo.bill.id)) return false;
+        w.bills.splice(Math.min(Math.max(0, undo.index | 0), w.bills.length), 0, undo.bill);
+        return true;
+      }
+      case 'apy':
+        w.accounts.savings.apy = undo.prev ? undo.prev.apy : null;
+        w.accounts.savings.apyAsOf = undo.prev ? undo.prev.apyAsOf : '';
+        return true;
+      case 'rates':
+        w.accounts.savings.rateCheck = undo.prev || null;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  CM.moneyRules = { CATS, guess, matchBill, billDate, migrate, op, applyEmail, undoEmail, _h: { r2, isDay, isMonth, addDays, norm, clean, arr, obj, pad } };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
