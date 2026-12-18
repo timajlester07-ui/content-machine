@@ -35,6 +35,15 @@
 <div class="st-cap"><p class="caption" id="caption" aria-live="polite" hidden></p></div>
 <div id="st-nogl" hidden>This browser can’t draw the room (no WebGL). The desk cards below still work.</div>
 
+<section id="st-intro" class="st-intro" hidden aria-label="Intro">
+  <canvas id="st-introgl" aria-hidden="true"></canvas>
+  <div class="intro">
+    <p class="greet" id="greet" aria-live="polite"></p>
+    <button class="btn" id="enterBtn" type="button" hidden>Enter the Studio <kbd>Enter</kbd></button>
+  </div>
+  <button class="skip" id="skipBtn" type="button">Skip intro</button>
+</section>
+
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-scroll">
     <div class="sheet-inner">
@@ -82,6 +91,7 @@
 <script src="js/panels/rules.js"></script>
 <script src="js/panels/planner.js"></script>
 <script src="js/panels/jarvis.js"></script>
+<script src="js/intro.js"></script>
 <script src="js/studio.js"></script>
 <script src="js/app.js"></script>
 </body>

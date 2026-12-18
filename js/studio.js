@@ -1014,11 +1014,14 @@
     init(o) {
       opts = { ...opts, ...o };
       bindUI();
-      $('st-replay').addEventListener('click', () => replay());
+      // Replay entry plays the intro again (or, with no intro to play, just the camera's way in).
+      $('st-replay').addEventListener('click', () => (opts.replay && opts.replay()) || replay());
       buildRoom();
       refresh();
     },
     refresh,
+    /** The camera's way into the room, as the intro fades. */
+    arrive: () => replay(),
     /** How many things are waiting on the owner (for the spoken welcome). */
     count: () => {
       facts();

@@ -242,10 +242,35 @@
 
   CM.app = { open: go, close, greeting, talk };
 
+  /* The original particle intro over the Studio: the greeting types out, Enter (or a tap) goes in. */
+  function playIntro() {
+    if (!CM.intro || CM.intro.active()) return false;
+    clearTimeout(greetTimer);
+    $('greet').textContent = '';
+    $('enterBtn').hidden = true;
+    const played = CM.intro.play({
+      canvas: $('st-introgl'),
+      wrap: $('st-intro'),
+      onGreet: typeGreeting,
+      onLeave: () => {
+        speakWelcome();
+        CM.studio.setPaused(!!current);
+        CM.studio.arrive();
+      },
+    });
+    if (played) CM.studio.setPaused(true);
+    return played;
+  }
+
   function bootStudio() {
     inWorld = true;
-    CM.studio.init({ open: go, talk });
+    CM.studio.init({ open: go, talk, replay: playIntro });
     setInterval(refreshMeta, 1000);
+    $('enterBtn').addEventListener('click', () => CM.intro.enter());
+    $('skipBtn').addEventListener('click', () => CM.intro.skip());
+    const h = location.hash.slice(1);
+    if (!(h && CM.panels[h]) && playIntro()) return;
+    $('st-intro').hidden = true;
     setTimeout(() => caption(greeting()), 900);
     // Browsers only let a page speak after a click or key press: say the welcome on the first one
     // (not when that first tap is the talk button, so Jarvis doesn't talk over you).
@@ -302,6 +327,10 @@
 
     document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select');
+      if (STUDIO && CM.intro && CM.intro.active()) {
+        if (e.key === 'Escape' || (e.key === 'Enter' && !e.target.closest('button'))) CM.intro.enter();
+        return;
+      }
       if (e.key === 'Escape') {
         if (current) close();
         else if (STUDIO) CM.studio.escape();
@@ -329,6 +358,7 @@
       const h = location.hash.slice(1);
       if (h && CM.panels[h] && h !== current) {
         if (glOk && !STUDIO) CM.scene.skipIntro();
+        if (STUDIO && CM.intro && CM.intro.active()) CM.intro.skip();
         open(h);
       } else if (!h && current) close();
     };
