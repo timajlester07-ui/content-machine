@@ -575,5 +575,150 @@
     return before - c.jobs.length;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday };
+  // ---------- what the email check finds: the tracker moves itself, with Undo ----------
+  const overlap = (a, b) => {
+    const x = new Set(words(a));
+    const y = new Set(words(b));
+    if (!x.size || !y.size) return 0;
+    let both = 0;
+    for (const w of x) if (y.has(w)) both++;
+    return both / (x.size + y.size - both);
+  };
+  /** The job a title names among this company's jobs: the one clear best title, or the only job there (when allowed). */
+  function pick(cands, title, single) {
+    if (single && cands.length === 1) return cands[0];
+    const scored = cands.map((j) => [overlap(j.title, title), j]).sort((a, b) => b[0] - a[0]);
+    if (!scored.length || scored[0][0] === 0 || (scored[1] && scored[1][0] === scored[0][0])) return null;
+    return scored[0][1];
+  }
+  const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const LATER = ['applied', 'interview', 'offer', 'no'];
+  const TO = { interview: 'interview', rejected: 'no', offer: 'offer' };
+
+  /**
+   * One email finding: { kind 'applied'|'interview'|'rejected'|'offer', name (the company), title, date?, note? }.
+   * 'applied' moves his new, ready or approved job for that title (a title has to match: the only job at a
+   * company may be a different one), and adds a tracker entry when he applied somewhere Jarvis didn't list.
+   * The others move his applied job; when the email doesn't name the job and the company has only one,
+   * it's that one. Returns { ok, undo } or { ok: false, reason: 'dupe'|'nojob'|'kind' }.
+   */
+  function applyEmail(c, it, today, newId) {
+    const x = obj(it);
+    const org = normOrg(x.name);
+    const title = str(x.title, 120);
+    if (!EMAIL_KINDS.includes(x.kind) || !org) return { ok: false, reason: 'kind' };
+    const at = c.jobs.filter((j) => normOrg(j.org) === org);
+    const day = DAY.test(x.date) ? x.date : today;
+    if (x.kind === 'applied') {
+      const j = pick(at.filter((j) => ['new', 'ready', 'approved'].includes(j.status)), title, false);
+      if (!j) {
+        if (pick(at.filter((j) => LATER.includes(j.status)), title, false)) return { ok: false, reason: 'dupe' };
+        let id = newId();
+        for (let i = 0; i < 5 && c.jobs.some((y) => y.id === id); i++) id = newId();
+        c.jobs.push({
+          id,
+          key: keyOf({ org: x.name, title, kind: '', where: '' }),
+          title: title || str(x.name, 80),
+          org: str(x.name, 80),
+          place: '',
+          where: '',
+          kind: '',
+          url: '',
+          source: 'web',
+          applyOn: 'company',
+          status: 'applied',
+          byEmail: true,
+          found: today,
+          applied: day,
+          followUp: { due: addDays(day, FOLLOW_DAYS), done: false },
+          history: [{ at: today, from: null, to: 'applied', by: 'email' }],
+        });
+        return { ok: true, undo: { id, added: true } };
+      }
+      const undo = { id: j.id, set: 'applied', prev: { status: j.status, applied: clone(j.applied), followUp: clone(j.followUp), interview: clone(j.interview) }, histLen: arr(j.history).length };
+      move(j, 'applied', 'email', today);
+      j.applied = day;
+      j.followUp = { due: addDays(day, FOLLOW_DAYS), done: false };
+      return { ok: true, undo };
+    }
+    const j = pick(at.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)), title, true);
+    if (!j) return { ok: false, reason: 'nojob' };
+    const to = TO[x.kind];
+    const undo = { id: j.id, set: to, prev: { status: j.status, applied: clone(j.applied), followUp: clone(j.followUp), interview: clone(j.interview) }, histLen: arr(j.history).length };
+    if (j.status !== to) move(j, to, 'email', today);
+    if (to === 'interview') j.interview = { date: DAY.test(x.date) ? x.date : '', note: str(x.note, 200) };
+    if (j.followUp) j.followUp.done = true;
+    return { ok: true, undo };
+  }
+
+  /**
+   * Reverse one email finding. Only while the job is still where the email put it: if he has moved it
+   * since, or it's gone, nothing changes and this returns false.
+   */
+  function undoEmail(c, undo) {
+    const u = obj(undo);
+    const j = c.jobs.find((y) => y.id === u.id);
+    if (!j) return false;
+    if (u.added) {
+      if (j.status !== 'applied') return false;
+      c.jobs = c.jobs.filter((y) => y !== j);
+      return true;
+    }
+    if (j.status !== u.set) return false;
+    const prev = obj(u.prev);
+    for (const k of ['status', 'applied', 'followUp', 'interview']) {
+      if (prev[k] === undefined) delete j[k];
+      else j[k] = clone(prev[k]);
+    }
+    j.history = arr(j.history).slice(0, Number(u.histLen) || 0);
+    return true;
+  }
+
+  // ---------- what the other desks show ----------
+  const followDue = (c, day) => c.jobs.filter((j) => j.status === 'applied' && j.followUp && !j.followUp.done && j.followUp.due <= day);
+  /** How the desk is doing today. */
+  function counts(c, today) {
+    const by = (s) => c.jobs.filter((j) => j.status === s).length;
+    const end = addDays(today, 6);
+    return {
+      proofread: by('ready'),
+      approved: by('approved'),
+      matches: by('new'),
+      appliedWeek: appliedWeek(c, today),
+      weekly: c.targets.weekly,
+      followDue: followDue(c, today),
+      interviews: c.jobs
+        .filter((j) => j.status === 'interview' && j.interview && j.interview.date >= today && j.interview.date <= end)
+        .sort((a, b) => (a.interview.date < b.interview.date ? -1 : 1)),
+    };
+  }
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const when = (day, today) => {
+    if (day === today) return 'today';
+    if (day === addDays(today, 1)) return 'tomorrow';
+    const [, m, d] = day.split('-').map(Number);
+    return `${DOW[weekday(day)]} ${m}/${d}`;
+  };
+  /** The career line in the 8 AM phone message, or nothing when there's nothing to say. */
+  function line(c, today) {
+    const k = counts(c, today);
+    const parts = [];
+    if (k.proofread) parts.push(`${k.proofread} to proofread`);
+    const orgs = uniq(k.followDue.map((j) => j.org));
+    if (orgs.length) parts.push(`follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''}`);
+    for (const j of k.interviews) parts.push(`interview ${j.org} ${when(j.interview.date, today)}`);
+    return parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+  }
+  /** Planner's items for one day: follow-ups due (overdue ones show today) and interviews. */
+  function plannerOn(c, day, today) {
+    const out = [];
+    for (const j of c.jobs) {
+      const f = j.followUp;
+      if (j.status === 'applied' && f && !f.done && (f.due === day || (day === today && f.due < today))) out.push({ id: 'fu-' + j.id, job: j.id, title: `Follow up with ${j.org}`, sub: j.title });
+      if (j.status === 'interview' && j.interview && j.interview.date === day) out.push({ id: 'iv-' + j.id, job: j.id, title: `Interview: ${j.org}`, sub: j.title, note: j.interview.note || '' });
+    }
+    return out;
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
