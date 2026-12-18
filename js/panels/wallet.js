@@ -1,7 +1,7 @@
 /*
  * Wallet: personal money, look-only. Spending (logged from your email by a daily check, typed in, or
  * imported from a bank CSV), bills and subscriptions, a money plan (cushion, interest, trips, investing),
- * trips with their own fund, and the savings and investing balances you type in.
+ * trips with their own fund, and the savings, checking and investing balances you type in.
  * It never connects to a bank and can't move money.
  * The server keeps the record under 'wallet': the page sends one change at a time to POST /api/wallet and
  * takes the copy it sends back. The rules are js/money-rules.js, shared with the server, so a change
@@ -364,8 +364,13 @@
     out.push('</ol>');
     for (const s of p.short) out.push(`<p class="w-short">Short ${f.usd0(s.amount)} for ${esc(s.label)} this month.</p>`);
     const toTrips = p.trips.reduce((x, t) => x + t.fromSavings, 0);
-    out.push(`<p class="fine mt">Savings ${f.usd0(p.pot.balance)}: ${f.usd0(p.pot.cushion)} cushion${toTrips ? `, ${f.usd0(toTrips)} toward trips` : ''}.</p>`);
-    if (p.rate && p.rate.big) out.push(`<p class="w-rate">Your savings pays ${p.rate.apy}%; top accounts pay ${p.rate.best}%${p.rate.note ? ` (${esc(p.rate.note)})` : ''}. On your balance that’s about ${f.usd0(p.rate.worth)} a year more.</p>`);
+    const ck = p.checking;
+    out.push(`<p class="fine mt">Savings${ck && ck.extra ? ' + extra checking' : ''} ${f.usd0(p.pot.balance)}: ${f.usd0(p.pot.cushion)} cushion${toTrips ? `, ${f.usd0(toTrips)} toward trips` : ''}.</p>`);
+    if (ck) {
+      const earn = ck.extra && ck.earn != null && p.rate ? `; moved there at ${p.rate.apy}% it would earn about ${f.usd0(ck.earn)} a year` : '';
+      out.push(`<p class="fine">Checking ${f.usd0(ck.balance)}: keep about ${f.usd0(ck.keep)} for a month of bills and spending.${ck.extra ? ` The other ${f.usd0(ck.extra)} counts with your savings${earn}.` : ''}</p>`);
+    }
+    if (p.rate && p.rate.big) out.push(`<p class="w-rate">Your savings pays ${p.rate.apy}%; top accounts pay ${p.rate.best}%${p.rate.note ? ` (${esc(p.rate.note)})` : ''}.${p.rate.worth > 0 ? ` On your balance that’s about ${f.usd0(p.rate.worth)} a year more.` : ''}</p>`);
     else if (p.rate) out.push(`<p class="fine">Your savings pays ${p.rate.apy}%, within half a point of the top accounts (${p.rate.best}%).</p>`);
     if (p.nudges.length) out.push(`<ul class="cardlist">${p.nudges.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
     if (p.rothNote) out.push(`<p class="fine">${esc(p.rothNote)}</p>`);
@@ -444,7 +449,7 @@
     $('wPlan').innerHTML = planHTML(p);
 
     // Trips
-    $('wFund').textContent = `Trip fund ${f.usd0(p.fund.balance)}${p.fund.perMonth ? ` · about ${f.usd0(p.fund.perMonth)} a month set aside` : ''}`;
+    $('wFund').textContent = `Trip fund ${f.usd0(p.fund.balance)}${p.fund.perMonth ? ` · about ${f.usd0(p.fund.perMonth)} a month set aside (${p.fund.from === 'typed' ? 'your average' : 'from your payouts'})` : ''}`;
     setHTML($('wTrips'), tripsHTML(p));
     const srcs = st.sources;
     $('wAddPay').hidden = !srcs.length;
@@ -458,6 +463,8 @@
     setVal($('wSavBal'), sv.balance);
     setVal($('wSavApy'), sv.apy);
     setVal($('wInvBal'), st.accounts.investing.balance);
+    setVal($('wChkBal'), st.accounts.checking.balance);
+    $('wChkAsOf').textContent = st.accounts.checking.asOf ? `as of ${D.rel(st.accounts.checking.asOf)}` : '';
     $('wSavAsOf').textContent = sv.asOf ? `as of ${D.rel(sv.asOf)}` : '';
     $('wApyAsOf').textContent = sv.apyAsOf ? `as of ${D.rel(sv.apyAsOf)}` : '';
     $('wInvAsOf').textContent = st.accounts.investing.asOf ? `as of ${D.rel(st.accounts.investing.asOf)}` : '';
@@ -465,7 +472,7 @@
     setHTML(
       $('wSrcs'),
       srcs.length
-        ? srcs.map((s) => `<li class="sc-it"><span><b>${esc(s.name)}</b><small>Set aside for trips</small></span><label class="field w-usual">Usual payout<input type="number" min="0" step="0.01" data-src-usual="${esc(s.id)}" value="${s.usual == null ? '' : s.usual}"></label><button class="icon" type="button" data-del-src="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">×</button></li>`).join('')
+        ? srcs.map((s) => `<li class="sc-it"><span><b>${esc(s.name)}</b><small>Set aside for trips</small></span><label class="field w-usual">Usual payout<input type="number" min="0" step="0.01" data-src-usual="${esc(s.id)}" value="${s.usual == null ? '' : s.usual}"></label><label class="field w-usual">About per month<input type="number" min="0" step="1" data-src-monthly="${esc(s.id)}" value="${s.monthly == null ? '' : s.monthly}"></label><button class="icon" type="button" data-del-src="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">×</button></li>`).join('')
         : '<li class="empty">No set-aside income yet. Add one if money from a side job goes to trips.</li>'
     );
 
@@ -536,6 +543,7 @@
     if (d.txAmt) return commit(), change({ op: 'tx.amount', id: d.txAmt, amount: t.value });
     if (d.tripCost) return commit(), change({ op: 'trip.set', id: d.tripCost, cost: numOrNull(t.value) });
     if (d.srcUsual) return commit(), change({ op: 'source.set', id: d.srcUsual, usual: numOrNull(t.value) });
+    if (d.srcMonthly) return commit(), change({ op: 'source.set', id: d.srcMonthly, monthly: numOrNull(t.value) });
     if (d.billFlag) return change({ op: 'bill.set', id: d.bill, [d.billFlag]: t.checked });
     if (d.billNum) return commit(), change({ op: 'bill.set', id: d.bill, [d.billNum]: numOrNull(t.value) });
     if (t.id === 'wBudget') return change({ op: 'budget', amount: t.value });
@@ -543,6 +551,7 @@
     if (t.id === 'wSavBal') return change({ op: 'accounts', savings: { balance: numOrNull(t.value) } });
     if (t.id === 'wSavApy') return change({ op: 'accounts', savings: { apy: numOrNull(t.value) } });
     if (t.id === 'wInvBal') return change({ op: 'accounts', investing: { balance: numOrNull(t.value) } });
+    if (t.id === 'wChkBal') return change({ op: 'accounts', checking: { balance: numOrNull(t.value) } });
     if (t.id === 'wRoth') return change({ op: 'accounts', roth: t.checked });
     if (t.id === 'wFile') {
       const file = t.files && t.files[0];
@@ -636,7 +645,10 @@
       const p = W.plan();
       const plan = p.leftover == null ? '' : ` Money plan: ${f.usd0(p.leftover)} left a month after bills and everyday spending; ${p.steps.filter((s) => s.give > 0).map((s) => `${s.label} ${f.usd0(s.give)}`).join(', ')}.${p.short.length ? ` Short: ${p.short.map((s) => `${s.label} ${f.usd0(s.amount)}`).join(', ')}.` : ''}`;
       const trips = p.trips.length ? ` Trips: ${p.trips.map((t) => (t.cost == null ? `${t.name} (${when(t.date)}, no cost yet)` : `${t.name} (${when(t.date)}, ${f.usd0(t.monthly)} a month from pay)`)).join('; ')}.` : '';
-      return `Wallet: ${W.status()}.${mail.length ? ` From email, waiting for a look: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((x) => `${x.bill.name} ${f.usd(x.bill.amount)} ${D.rel(x.date)}`).join(', ')}.` : ''}${plan}${trips}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
+      const ac = st.accounts;
+      const bal = [['savings', ac.savings.balance], ['checking', ac.checking.balance], ['investing', ac.investing.balance]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${f.usd0(v)}`);
+      const accts = bal.length ? ` Balances he typed: ${bal.join(', ')}.` : '';
+      return `Wallet: ${W.status()}.${accts}${mail.length ? ` From email, waiting for a look: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((x) => `${x.bill.name} ${f.usd(x.bill.amount)} ${D.rel(x.date)}`).join(', ')}.` : ''}${plan}${trips}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
       root = el;
@@ -664,10 +676,11 @@
             <label class="field">Savings balance<input id="wSavBal" type="number" min="0" step="1"><small class="w-asof" id="wSavAsOf"></small></label>
             <label class="field">Savings APY %<input id="wSavApy" type="number" min="0" step="0.01"><small class="w-asof" id="wApyAsOf"></small></label>
           </div>
-          <div class="row">
+          <div class="row tight">
+            <label class="field">Checking balance<input id="wChkBal" type="number" min="0" step="1"><small class="w-asof" id="wChkAsOf"></small></label>
             <label class="field">Investing balance<input id="wInvBal" type="number" min="0" step="1"><small class="w-asof" id="wInvAsOf"></small></label>
-            <label class="fine" style="display:flex;gap:6px;align-items:center;margin:0;align-self:flex-end"><input type="checkbox" id="wRoth"> I have a Roth IRA</label>
           </div>
+          <label class="fine" style="display:flex;gap:6px;align-items:center;margin:4px 0 0"><input type="checkbox" id="wRoth"> I have a Roth IRA</label>
           <h4 class="w-h4">Income set aside for trips</h4>
           <ul class="sc-list" id="wSrcs"></ul>
           <form class="row" id="wAddSrc">

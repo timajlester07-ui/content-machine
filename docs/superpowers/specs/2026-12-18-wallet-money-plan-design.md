@@ -236,6 +236,20 @@ in the live record and the scheduled task's prompt.
 - The Trips card shows how much set-aside income covers each month and how much his pay covers, and the
   fund balance.
 
+### 3c. Checking balance and a typed monthly average (added 2026-12-18, approved by the owner)
+
+- `accounts.checking { balance, asOf }`, typed on the Accounts card (`accounts` op with `checking`).
+- The plan keeps one month of spending in checking: `keep` = bills + everyday, rounded. Anything above
+  (`extra`) counts toward the savings pot with the savings balance, so it fills the cushion and trips
+  the same way. The rate gap's "a year more" still uses the savings balance alone.
+- The plan shows: "Checking $B: keep about $K for a month of bills and spending. The other $E counts
+  with your savings; moved there at A% it would earn about $Y a year." (the last part only when the
+  savings APY is known). A checking balance older than 35 days gets the same nudge as savings.
+- `sources[].monthly`: his average per month, typed on the source row ("About per month"). Expected
+  set-aside income per month is that average until there are 2 complete months of logged payouts
+  after the month of the first one (the first month is usually partial); then the average of the last
+  2 complete months. With no typed average, the rule in 3b stands. The Trips card says which it uses.
+
 ### 4. Wallet page
 
 Kept: This month, Spending (typed and CSV), Bills, the CSV help and the savings goal card. New cards:

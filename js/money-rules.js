@@ -15,7 +15,10 @@
  *   tx[]:      { id, date, amount (negative = money out), desc, cat, src: 'typed'|'csv'|'email', batch,
  *                source?, trip?, estimate? }
  *   trips[]:   { id, name, date: YYYY-MM or YYYY-MM-DD, cost: n|null, paid }
- *   sources[]: { id, name, forTrips, usual: n|null }  (income set aside for trips)
+ *   accounts:  { savings { balance, asOf, apy, apyAsOf, rateCheck }, checking { balance, asOf },
+ *                investing { balance, asOf }, roth }
+ *   sources[]: { id, name, forTrips, usual: n|null (a payout), monthly: n|null (his average a month) }
+ *              (income set aside for trips)
  *   fundSpent: what was paid toward trips out of the set-aside income
  */
 (function (CM) {
@@ -97,6 +100,7 @@
     if (!('takeHome' in w)) w.takeHome = null;
     const a = (w.accounts = obj(w.accounts));
     a.savings = Object.assign({ balance: null, asOf: '', apy: null, apyAsOf: '', rateCheck: null }, obj(a.savings));
+    a.checking = Object.assign({ balance: null, asOf: '' }, obj(a.checking));
     a.investing = Object.assign({ balance: null, asOf: '' }, obj(a.investing));
     a.roth = !!a.roth;
     w.trips = arr(w.trips);
@@ -313,7 +317,7 @@
       case 'source.add': {
         const name = clean(body.name, 30);
         if (!name) return { ok: false, error: 'Add a name.' };
-        const s = { id: idFor(w, body, newId), name, forTrips: body.forTrips !== false, usual: positiveOrNull(body.usual) };
+        const s = { id: idFor(w, body, newId), name, forTrips: body.forTrips !== false, usual: positiveOrNull(body.usual), monthly: positiveOrNull(body.monthly) };
         w.sources.push(s);
         return { ok: true, id: s.id };
       }
@@ -322,6 +326,7 @@
         if (!s) return GONE;
         if ('name' in body && clean(body.name, 30)) s.name = clean(body.name, 30);
         if ('usual' in body) s.usual = positiveOrNull(body.usual);
+        if ('monthly' in body) s.monthly = positiveOrNull(body.monthly);
         return { ok: true };
       }
       case 'source.del': {
@@ -344,6 +349,11 @@
           const n = num(sv.apy);
           a.savings.apy = isFinite(n) && n >= 0 && n < 20 ? r2(n) : null;
           a.savings.apyAsOf = today;
+        }
+        const ck = obj(body.checking);
+        if ('balance' in ck) {
+          a.checking.balance = bal(ck.balance);
+          a.checking.asOf = today;
         }
         const iv = obj(body.investing);
         if ('balance' in iv) {
@@ -620,19 +630,43 @@
     const sideTx = w.tx.filter(isSide);
     const fundBalance = r2(Math.max(0, sum(sideTx) - (Number(w.fundSpent) || 0)));
     const firstSide = sideTx.map((t) => monthOf(t.date)).sort()[0];
+    const monthsFrom = (a) => {
+      const out = [];
+      for (let k = a; k <= lastYm; k = shiftMonth(k, 1)) out.push(k);
+      return out;
+    };
+    const avgOf = (months) => r2(months.reduce((s, k) => s + sum(inMonth(k).filter(isSide)), 0) / months.length);
+    // His typed average stands until 2 complete months of payouts after the first one's month (spec 3c).
+    const typed = r2(w.sources.filter((s) => s.forTrips).reduce((s, x) => s + (Number(x.monthly) > 0 ? Number(x.monthly) : 0), 0));
+    const after = firstSide ? monthsFrom(shiftMonth(firstSide, 1)) : [];
     let perMonth = 0;
-    if (firstSide && firstSide <= lastYm) {
-      const months = [];
-      for (let k = firstSide; k <= lastYm; k = shiftMonth(k, 1)) months.push(k);
-      const recent = months.slice(-2);
-      perMonth = r2(recent.reduce((s, k) => s + sum(inMonth(k).filter(isSide)), 0) / recent.length);
+    let from = null;
+    if (typed > 0 && after.length < 2) {
+      perMonth = typed;
+      from = 'typed';
+    } else if (typed > 0) {
+      perMonth = avgOf(after.slice(-2));
+      from = 'logged';
+    } else if (firstSide && firstSide <= lastYm) {
+      perMonth = avgOf(monthsFrom(firstSide).slice(-2));
+      from = 'logged';
     } else if (firstSide) {
       perMonth = Math.round((sum(inMonth(ym).filter(isSide)) / day) * daysIn(ym));
+      from = 'logged';
     }
 
-    // The savings pot: the first $1,000 is the cushion, then trips soonest first, then the cushion again.
+    // Checking keeps a month of bills and everyday spending; anything above joins the savings pot (spec 3c).
     const savings = w.accounts.savings;
-    const potBalance = known(savings.balance) ? Number(savings.balance) : 0;
+    const ck = w.accounts.checking;
+    let checking = null;
+    if (known(ck.balance)) {
+      const keep = Math.round(bills + everyday);
+      const extra = r2(Math.max(0, Number(ck.balance) - keep));
+      checking = { balance: Number(ck.balance), keep, extra, earn: known(savings.apy) ? Math.round((extra * Number(savings.apy)) / 100) : null };
+    }
+    // The savings pot: the first $1,000 is the cushion, then trips soonest first, then the cushion again.
+    const savingsBalance = known(savings.balance) ? Number(savings.balance) : 0;
+    const potBalance = r2(savingsBalance + (checking ? checking.extra : 0));
     const cushion1 = Math.min(Math.max(0, potBalance), STARTER);
     let rest = Math.max(0, potBalance - cushion1);
     let fund = fundBalance;
@@ -698,13 +732,14 @@
     const best = savings.rateCheck && num(savings.rateCheck.best);
     if (known(savings.apy) && Number.isFinite(best)) {
       const gap = r2(best - Number(savings.apy));
-      rate = { apy: Number(savings.apy), best, gap, worth: Math.round((potBalance * gap) / 100), at: savings.rateCheck.at || '', note: savings.rateCheck.note || '', big: gap >= GAP };
+      rate = { apy: Number(savings.apy), best, gap, worth: Math.round((savingsBalance * gap) / 100), at: savings.rateCheck.at || '', note: savings.rateCheck.note || '', big: gap >= GAP };
     }
 
     const nudges = [];
     if (takeHome === null) nudges.push('Add your monthly take-home.');
     if (!known(savings.balance)) nudges.push('Add your savings balance.');
     else if (isDay(savings.asOf) && daysBetween(savings.asOf, today) > STALE_DAYS) nudges.push(`Update your savings balance (last set ${savings.asOf}).`);
+    if (checking && isDay(ck.asOf) && daysBetween(ck.asOf, today) > STALE_DAYS) nudges.push(`Update your checking balance (last set ${ck.asOf}).`);
     for (const b of w.bills) if (b.payLater && !known(b.apr)) nudges.push(`Check the rate on ${b.name} in its app.`);
 
     return {
@@ -715,7 +750,8 @@
       leftover,
       steps,
       trips,
-      fund: { balance: fundBalance, perMonth },
+      fund: { balance: fundBalance, perMonth, from },
+      checking,
       pot: { balance: potBalance, cushion: r2(cushionTotal) },
       cushionTarget,
       rate,
