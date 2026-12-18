@@ -116,7 +116,8 @@ right local and remote employers matters more than applying to many.
 Any pack edit he makes sets `edited: true`. `want` is set by his tap and cleared when the job fills the
 pack. `applyOn` is decided by the scheduled job from where the posting's Apply button leads, and he can
 change it. A history entry's `by` is 'you', 'job' or 'email'. The résumé print page's title is
-`<First>_<Last>_Resume`, so that becomes the PDF's file name.
+`<His name> - <Position>` (`<His name> - Resume` for the full one), so that becomes the PDF's file name.
+Each card shows that name on its Résumé PDF link, next to an Apply link to the posting, for applying by hand.
 
 Statuses: `new` (a match), `ready` (application drafted, to proofread), `approved`, `applied`,
 `interview`, `offer`, `no`, `skipped` (he passed), `closed` (the posting is gone or past its deadline).

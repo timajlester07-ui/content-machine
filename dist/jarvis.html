@@ -613,6 +613,8 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .cr-kinds label { display: flex; gap: 6px; align-items: center; margin: 0; }
 .cr-form > input, .cr-form > select { flex: 1 1 140px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; color: var(--ink); font: 14px var(--f-ui); outline: none; }
 .cr-job a.btn, #crMatches a.btn { text-decoration: none; color: var(--ink); }
+.cr-job a.btn.primary { color: var(--void); }
+.cr-job [data-pdf] { white-space: normal; overflow-wrap: anywhere; text-align: left; max-width: 100%; min-width: 0; }
 #crTrack select[data-status] { width: auto; min-width: 150px; }
 </style>
 <style>
@@ -5066,6 +5068,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       j.applyOn = b.applyOn;
       return ok();
     }),
+    'job.url': withJob((c, b, today, j) => {
+      const url = str(b.url, 500);
+      if (!/^https:\/\/\S+$/.test(url)) return fail('The apply link needs to start with https://');
+      j.url = url;
+      return ok();
+    }),
     'pack.set': withPack((c, b, today, j) => {
       const next = {};
       if (has(b, 'summary')) next.summary = str(b.summary, 300);
@@ -5097,6 +5105,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       return ok();
     }),
   };
+
+  /** The name a saved résumé PDF gets: "His Name - Position" (or "His Name - Resume"), safe as a file name. */
+  function pdfName(c, j) {
+    const name = str(obj(obj(c).profile).name, 120) || 'Resume';
+    const what = j ? str(j.title, 200) : 'Resume';
+    return [name, what]
+      .filter(Boolean)
+      .join(' - ')
+      .replace(/[\\/:*?"<>|=]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120)
+      .trim();
+  }
 
   /** One change from the page. Changes c in place; { ok } or { ok: false, error }. */
   function op(c, body, today, newId) {
@@ -5437,7 +5459,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
 </script>
 <script>
@@ -5617,6 +5639,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     return [j.org, j.place || (j.where === 'remote' ? 'Remote' : ''), KIND[j.kind], j.pay, j.deadline ? `apply by ${D.label(j.deadline)}` : '', j.source ? `from ${SOURCE[j.source] || j.source}` : '', j.score != null ? `score ${j.score}` : ''].filter(Boolean).join(' · ');
   }
   const posting = (j, label = 'Open posting') => (link(j.url) ? `<a class="btn small" href="${esc(link(j.url))}" target="_blank" rel="noopener noreferrer">${label}</a>` : '');
+  /** His tailored résumé, named the way the saved PDF will be, and the place to apply, side by side. */
+  const pdfAndApply = (j) =>
+    `<a class="btn small" data-pdf href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Résumé PDF: ${esc(R.pdfName(st, j))}</a>` +
+    (link(j.url) ? `<a class="btn primary small" data-apply-link href="${esc(link(j.url))}" target="_blank" rel="noopener noreferrer">Apply</a>` : '');
   const whyLine = (j) =>
     (j.why && j.why.length ? `<p class="fine">Why it fits: ${esc(j.why.join('; '))}</p>` : '') + (j.gaps && j.gaps.length ? `<p class="fine">Gaps: ${esc(j.gaps.join('; '))}</p>` : '');
   const msgFields = (k, label, m) => {
@@ -5656,10 +5682,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       <div class="row">
         <label class="field cr-on">Apply button leads to<select data-apply-on>${Object.entries(APPLY).map(([k, v]) => `<option value="${k}"${j.applyOn === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
+      <div class="row">${pdfAndApply(j)}<button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button></div>
       <div class="row">
         <a class="btn small" data-mgr href="${esc(mgrUrl(j.org))}" target="_blank" rel="noopener noreferrer">Find the hiring manager</a>
-        <a class="btn small" data-pdf href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a>
-        <button class="btn primary small" type="button" data-approve="${esc(j.id)}">Approve</button>
+        <button class="btn small" type="button" data-approve="${esc(j.id)}">Approve</button>
         <button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button>
         <button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button>
       </div>
@@ -5671,10 +5697,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const answers = (j.pack && j.pack.answers) || [];
     const how = company
       ? `<p class="fine">Apply with Claude copies one line and opens the posting. Paste the line into Claude in Chrome: it fills the company’s form from your apply page, submits, and marks it applied here.</p>
-         <div class="row"><button class="btn primary small" type="button" data-claude="${esc(j.id)}">Apply with Claude</button><button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`
+         <div class="row">${pdfAndApply(j)}</div>
+         <div class="row"><button class="btn small" type="button" data-claude="${esc(j.id)}">Apply with Claude</button><button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`
       : `<p class="fine">This one is ${esc(APPLY[j.applyOn] || 'another site')}: tap Submit yourself. Save the PDF, then copy each answer in.</p>
          ${answers.map((a, i) => `<div class="cr-copy"><div><b>${esc(a.q)}</b><small>${esc(a.a)}</small></div><button class="btn small" type="button" data-copy-ans="${esc(j.id)}|${i}">Copy</button></div>`).join('')}
-         <div class="row">${posting(j, 'Open posting')}<a class="btn small" href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a><button class="btn primary small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`;
+         <div class="row">${pdfAndApply(j)}<button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`;
     return `<div class="cr-job" data-job="${esc(j.id)}"><div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${company ? posting(j) : ''}</div>${how}</div>`;
   }
 

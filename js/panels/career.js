@@ -174,6 +174,10 @@
     return [j.org, j.place || (j.where === 'remote' ? 'Remote' : ''), KIND[j.kind], j.pay, j.deadline ? `apply by ${D.label(j.deadline)}` : '', j.source ? `from ${SOURCE[j.source] || j.source}` : '', j.score != null ? `score ${j.score}` : ''].filter(Boolean).join(' · ');
   }
   const posting = (j, label = 'Open posting') => (link(j.url) ? `<a class="btn small" href="${esc(link(j.url))}" target="_blank" rel="noopener noreferrer">${label}</a>` : '');
+  /** His tailored résumé, named the way the saved PDF will be, and the place to apply, side by side. */
+  const pdfAndApply = (j) =>
+    `<a class="btn small" data-pdf href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Résumé PDF: ${esc(R.pdfName(st, j))}</a>` +
+    (link(j.url) ? `<a class="btn primary small" data-apply-link href="${esc(link(j.url))}" target="_blank" rel="noopener noreferrer">Apply</a>` : '');
   const whyLine = (j) =>
     (j.why && j.why.length ? `<p class="fine">Why it fits: ${esc(j.why.join('; '))}</p>` : '') + (j.gaps && j.gaps.length ? `<p class="fine">Gaps: ${esc(j.gaps.join('; '))}</p>` : '');
   const msgFields = (k, label, m) => {
@@ -213,10 +217,10 @@
       <div class="row">
         <label class="field cr-on">Apply button leads to<select data-apply-on>${Object.entries(APPLY).map(([k, v]) => `<option value="${k}"${j.applyOn === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
+      <div class="row">${pdfAndApply(j)}<button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button></div>
       <div class="row">
         <a class="btn small" data-mgr href="${esc(mgrUrl(j.org))}" target="_blank" rel="noopener noreferrer">Find the hiring manager</a>
-        <a class="btn small" data-pdf href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a>
-        <button class="btn primary small" type="button" data-approve="${esc(j.id)}">Approve</button>
+        <button class="btn small" type="button" data-approve="${esc(j.id)}">Approve</button>
         <button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button>
         <button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button>
       </div>
@@ -228,10 +232,11 @@
     const answers = (j.pack && j.pack.answers) || [];
     const how = company
       ? `<p class="fine">Apply with Claude copies one line and opens the posting. Paste the line into Claude in Chrome: it fills the company’s form from your apply page, submits, and marks it applied here.</p>
-         <div class="row"><button class="btn primary small" type="button" data-claude="${esc(j.id)}">Apply with Claude</button><button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`
+         <div class="row">${pdfAndApply(j)}</div>
+         <div class="row"><button class="btn small" type="button" data-claude="${esc(j.id)}">Apply with Claude</button><button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`
       : `<p class="fine">This one is ${esc(APPLY[j.applyOn] || 'another site')}: tap Submit yourself. Save the PDF, then copy each answer in.</p>
          ${answers.map((a, i) => `<div class="cr-copy"><div><b>${esc(a.q)}</b><small>${esc(a.a)}</small></div><button class="btn small" type="button" data-copy-ans="${esc(j.id)}|${i}">Copy</button></div>`).join('')}
-         <div class="row">${posting(j, 'Open posting')}<a class="btn small" href="/career/resume/${esc(j.id)}" target="_blank" rel="noopener">Save PDF</a><button class="btn primary small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`;
+         <div class="row">${pdfAndApply(j)}<button class="btn small" type="button" data-applied="${esc(j.id)}">I applied</button><button class="btn small" type="button" data-edit="${esc(j.id)}">Edit</button></div>`;
     return `<div class="cr-job" data-job="${esc(j.id)}"><div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${company ? posting(j) : ''}</div>${how}</div>`;
   }
 

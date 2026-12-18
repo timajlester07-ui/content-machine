@@ -601,4 +601,6 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .cr-kinds label { display: flex; gap: 6px; align-items: center; margin: 0; }
 .cr-form > input, .cr-form > select { flex: 1 1 140px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0b0d; color: var(--ink); font: 14px var(--f-ui); outline: none; }
 .cr-job a.btn, #crMatches a.btn { text-decoration: none; color: var(--ink); }
+.cr-job a.btn.primary { color: var(--void); }
+.cr-job [data-pdf] { white-space: normal; overflow-wrap: anywhere; text-align: left; max-width: 100%; min-width: 0; }
 #crTrack select[data-status] { width: auto; min-width: 150px; }

@@ -349,6 +349,12 @@
       j.applyOn = b.applyOn;
       return ok();
     }),
+    'job.url': withJob((c, b, today, j) => {
+      const url = str(b.url, 500);
+      if (!/^https:\/\/\S+$/.test(url)) return fail('The apply link needs to start with https://');
+      j.url = url;
+      return ok();
+    }),
     'pack.set': withPack((c, b, today, j) => {
       const next = {};
       if (has(b, 'summary')) next.summary = str(b.summary, 300);
@@ -380,6 +386,20 @@
       return ok();
     }),
   };
+
+  /** The name a saved résumé PDF gets: "His Name - Position" (or "His Name - Resume"), safe as a file name. */
+  function pdfName(c, j) {
+    const name = str(obj(obj(c).profile).name, 120) || 'Resume';
+    const what = j ? str(j.title, 200) : 'Resume';
+    return [name, what]
+      .filter(Boolean)
+      .join(' - ')
+      .replace(/[\\/:*?"<>|=]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120)
+      .trim();
+  }
 
   /** One change from the page. Changes c in place; { ok } or { ok: false, error }. */
   function op(c, body, today, newId) {
@@ -720,5 +740,5 @@
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);

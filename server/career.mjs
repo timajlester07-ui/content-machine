@@ -15,8 +15,9 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** '2025-02' → 'Feb 2025'; anything else ('Present') as typed. */
 const month = (m, names = MON) => (/^\d{4}-\d{2}$/.test(m || '') ? `${names[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : m || '');
-/** The PDF's file name, from his name: First_Last_Resume. */
-export const fileName = (c) => (c.profile.name ? c.profile.name.trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}-]/gu, '')).filter(Boolean).join('_') + '_' : '') + 'Resume';
+/** The PDF's file name ("His Name - Position"), from the shared rules so the page's link says the same name. */
+let rules;
+const pdfName = (c, job) => (rules ||= loadCareer()).pdfName(c, job);
 const page = (title, css, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title)}</title><style>${css}</style></head><body>${body}</body></html>`;
@@ -72,7 +73,7 @@ export function resumeHtml(c, job) {
   const skills = pack ? (pack.skills || []).map((id) => c.skills.find((x) => x.id === id)).filter(Boolean) : c.skills;
   if (skills.length) out.push('<h2>Skills</h2>', `<p class="skills">${skills.map((x) => esc(x.text)).join(' · ')}</p>`);
   const bar = `<div class="bar">${job ? `${esc(job.title)} at ${esc(job.org)}` : 'Your full résumé'} · <button type="button" onclick="window.print()">Save as PDF</button></div>`;
-  return page(fileName(c), RESUME_CSS, `${bar}<main class="sheet">${out.join('\n')}</main>`);
+  return page(pdfName(c, job), RESUME_CSS, `${bar}<main class="sheet">${out.join('\n')}</main>`);
 }
 
 const APPLY_CSS = `
@@ -109,7 +110,7 @@ const ANSWER_LABELS = [
 export function applyHtml(c, job) {
   const ok = job.status === 'approved';
   const p = c.profile;
-  const file = fileName(c) + '.pdf';
+  const file = pdfName(c, job) + '.pdf';
   const row = (k, v) => `<dt>${esc(k)}</dt><dd>${v}</dd>`;
   const answers = ANSWER_LABELS.map(([k, label]) => row(label, c.answers[k] ? esc(c.answers[k]) : '<i>Not filled in: stop and ask me.</i>')).join('');
   const qa = ((job.pack && job.pack.answers) || []).map((x) => `<div class="qa"><b>${esc(x.q)}</b><p>${esc(x.a)}</p></div>`).join('') || '<p>None for this job.</p>';
