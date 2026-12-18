@@ -19,6 +19,7 @@ import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
 import { loadMoney } from './money.mjs';
+import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets a cloud host keep the records on a disk that survives redeploys (e.g. /data).
@@ -75,6 +76,9 @@ let store = await readJSON('store.json', {});
 const Money = loadMoney();
 store.wallet = Money.migrate(store.wallet);
 const walletId = () => crypto.randomBytes(5).toString('hex');
+// Career's rules (js/career-rules.js, shared with the page), loaded and migrated the same way.
+const Career = loadCareer();
+store.career = Career.migrate(store.career);
 
 // ---- Email inbox: what the daily email check found, for Wallet, Sales or Deals ----
 // A scheduled job reads your email (read-only) and posts what it found here. Wallet findings (purchases,
@@ -89,7 +93,9 @@ const walletId = () => crypto.randomBytes(5).toString('hex');
 // phone report, read-only), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
 // sale, question and brand show up in Sales and Deals instead of Wallet.
-const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand', 'spend', 'income', 'apy', 'rates'];
+// applied, interview, rejected and offer are job emails: they move Career's tracker by themselves, with Undo.
+const CAREER_KINDS = Career.EMAIL_KINDS;
+const INBOX_KINDS = ['bill', 'sub', 'cancel', 'paid', 'change', 'todo', 'note', 'sale', 'question', 'brand', 'spend', 'income', 'apy', 'rates', ...CAREER_KINDS];
 // The kinds that change Wallet by themselves (through Money.applyEmail). The token can't undo or change Wallet otherwise.
 const WALLET_KINDS = ['spend', 'income', 'paid', 'change', 'bill', 'sub', 'cancel', 'apy', 'rates'];
 const MONTH = 30 * 864e5;
@@ -147,7 +153,7 @@ function cleanInboxItem(x) {
   const wallet = WALLET_KINDS.includes(it.kind);
   // No card or account numbers in Wallet: every run of 4 or more digits goes from names and notes.
   const noDigits = (v) => (wallet ? String(v ?? '').replace(/\d{4,}/g, ' ') : v);
-  const name = clip(noDigits(x.name), it.kind === 'spend' || it.kind === 'income' ? 60 : 40);
+  const name = clip(noDigits(x.name), it.kind === 'spend' || it.kind === 'income' || CAREER_KINDS.includes(it.kind) ? 80 : 40);
   if (name) it.name = name;
   const amount = Number(x.amount);
   if (isFinite(amount) && amount > 0 && amount < 100000) it.amount = Math.round(amount * 100) / 100;
@@ -171,6 +177,7 @@ function cleanInboxItem(x) {
   if (it.kind === 'sale' && isFinite(fee) && fee > 0 && fee < 10000) it.fee = Math.round(fee * 100) / 100;
   if (it.kind === 'question') it.topic = TOPICS.includes(x.topic) ? x.topic : 'other';
   if (it.kind === 'sale' && !it.amount) return null;
+  if (CAREER_KINDS.includes(it.kind) && !it.name) return null; // a job email has to name the company
   if (it.kind === 'brand' && !it.name) return null;
   if ((it.kind === 'bill' || it.kind === 'sub') && !(it.name && it.amount)) return null;
   if (['cancel', 'paid', 'change'].includes(it.kind) && !(it.name || it.billId)) return null;
@@ -228,6 +235,23 @@ async function inboxAdd(body, by) {
   for (const x of list) {
     const it = cleanInboxItem(x);
     const key = clip(x && x.key, 120);
+    // Job emails move Career's tracker by themselves. A repeat is skipped; one for a job the tracker
+    // doesn't have (and that isn't an application) waits for him like any other item.
+    if (it && CAREER_KINDS.includes(it.kind) && !(key && keys.has(key))) {
+      const r = Career.applyEmail(store.career, it, today, walletId);
+      if (r.ok || r.reason === 'dupe') {
+        if (key) {
+          it.key = key;
+          keys.add(key);
+        }
+        if (r.ok) {
+          Object.assign(it, { status: 'auto', undo: r.undo, resolved: now });
+          inbox.items.push(it);
+          logged++;
+        } else skipped++;
+        continue;
+      }
+    }
     // Wallet findings apply themselves. A repeat (same email key, or the same purchase already logged) is skipped;
     // a payment for a bill Wallet doesn't know waits for him like any other item.
     if (it && WALLET_KINDS.includes(it.kind) && !(key && keys.has(key))) {
@@ -527,7 +551,7 @@ function loopRec() {
   return store.loop;
 }
 // Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
-const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet']);
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet', 'career']);
 
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -751,9 +775,11 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     // The scheduled jobs' token opens only /api/inbox, GET /api/brief, GET /api/fx/week (the PO Bot's weekly results, read-only),
-    // POST /api/scout, POST /api/scripts and POST /api/lessons (add only); everything else needs the passcode cookie
-    // (including /api/wallet: the token can't undo or change Wallet beyond what /api/inbox applies).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons') && req.method === 'POST')) && inboxAuthed(req);
+    // POST /api/scout, POST /api/scripts and POST /api/lessons (add only), GET /api/career/brief (the master file and
+    // targets, never his contact details) and POST /api/career/jobs (adds jobs, fills missing applications and prep);
+    // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
+    // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief') && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -819,7 +845,7 @@ const server = http.createServer(async (req, res) => {
       const b = JSON.parse((await readBody(req, 500_000)) || '{}');
       let r;
       if (b && b.op === 'email.undo') {
-        const it = inbox.items.find((i) => i.id === b.id && i.status === 'auto');
+        const it = inbox.items.find((i) => i.id === b.id && i.status === 'auto' && WALLET_KINDS.includes(i.kind));
         if (!it) r = { ok: false, error: 'That item is gone. Reload the page.' };
         else {
           const undone = Money.undoEmail(store.wallet, it.undo);
@@ -830,6 +856,47 @@ const server = http.createServer(async (req, res) => {
       } else r = Money.op(store.wallet, b || {}, nyDay(), walletId);
       if (r.ok) await writeJSON('store.json', store);
       return send(res, r.ok ? 200 : 400, { ...r, wallet: store.wallet });
+    }
+
+    // Career: the daily Career check reads the brief and adds jobs (job token or passcode); the page changes the
+    // record one change at a time (passcode only) and gets the whole record back.
+    if (p === '/api/career/brief' && req.method === 'GET') return send(res, 200, Career.brief(store.career, nyDay()));
+    if (p === '/api/career/jobs' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 500_000)) || '{}');
+      const today = nyDay();
+      const ready = () => store.career.jobs.filter((j) => j.status === 'ready').length;
+      const before = ready();
+      const r = Career.addJobs(store.career, b && b.jobs, today, walletId, job ? 'job' : 'you');
+      const drafted = Math.max(0, ready() - before);
+      Career.tidy(store.career, today);
+      if (job) store.career.lastRun = { at: new Date().toISOString(), found: r.added, drafted, summary: clip(b && b.summary, 300) };
+      await writeJSON('store.json', store);
+      return send(res, 200, { ok: true, ...r });
+    }
+    // { op: 'email.undo', id } reverses one job email the check applied; if he has moved that job since, it is just marked undone.
+    if (p === '/api/career' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 200_000)) || '{}');
+      let r;
+      if (b && b.op === 'email.undo') {
+        const it = inbox.items.find((i) => i.id === b.id && i.status === 'auto' && CAREER_KINDS.includes(i.kind));
+        if (!it) r = { ok: false, error: 'That item is gone. Reload the page.' };
+        else {
+          const undone = Career.undoEmail(store.career, it.undo);
+          it.status = 'undone';
+          await writeJSON('inbox.json', inbox);
+          r = { ok: true, gone: !undone };
+        }
+      } else r = Career.op(store.career, b || {}, nyDay(), walletId);
+      if (r.ok) await writeJSON('store.json', store);
+      return send(res, r.ok ? 200 : 400, { ...r, career: store.career });
+    }
+    // The one-page résumé (base, or one application's) and the apply page Claude in Chrome follows. Passcode only.
+    const cp = p.match(/^\/career\/(resume|apply)\/([a-z0-9]{1,20})$/i);
+    if (cp && req.method === 'GET') {
+      const j = store.career.jobs.find((x) => x.id === cp[2]);
+      const base = cp[1] === 'resume' && cp[2] === 'base';
+      if (!j && !base) return send(res, 404, 'Not found');
+      return send(res, 200, cp[1] === 'resume' ? resumeHtml(store.career, base ? null : j) : applyHtml(store.career, j), { 'content-type': TYPES['.html'] });
     }
 
     if (p === '/api/health') return send(res, 200, { ok: true, claude: !!claude, trader: true, tiktokApi: !!(TIKTOK_KEY && TIKTOK_SECRET) });
@@ -994,12 +1061,19 @@ async function morningMessage() {
     } catch (e) {
       console.warn('Morning message: money lines:', e.message);
     }
-    const d = Loop.digest(store, today, new Date(), money);
+    let career = [];
+    try {
+      career = Career.line(store.career, today);
+    } catch (e) {
+      console.warn('Morning message: career line:', e.message);
+    }
+    const d = Loop.digest(store, today, new Date(), money, career);
     const topic = process.env.NTFY_TOPIC || '';
     if (!d || !topic) return;
     const moneyOnly = d.title === 'Money today';
-    const body = { topic, title: d.title, message: d.message, tags: [moneyOnly ? 'moneybag' : 'clapper'] };
-    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + (moneyOnly ? '/#wallet' : '/#producer');
+    const careerOnly = d.title === 'Career today';
+    const body = { topic, title: d.title, message: d.message, tags: [moneyOnly ? 'moneybag' : careerOnly ? 'briefcase' : 'clapper'] };
+    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + (moneyOnly ? '/#wallet' : careerOnly ? '/#career' : '/#producer');
     const r = await fetch((process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
     if (!r.ok) console.warn(`Morning message: ntfy answered ${r.status}`);
   } catch (e) {

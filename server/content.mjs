@@ -239,11 +239,15 @@ export function loopStale(store, now = new Date()) {
 }
 
 /**
- * The 8 AM phone message: today's post, what changed since yesterday, then Wallet's money lines.
- * With nothing from the content side it is titled "Money today"; null when there's nothing at all.
+ * The 8 AM phone message: today's post, what changed since yesterday, then Wallet's money lines and Career's line.
+ * With nothing from the content side it is titled "Money today", "Career today" or, with both, "Today";
+ * null when there's nothing at all.
  */
-export function digest(store, today, now = new Date(), money = []) {
-  const extra = arr(money).filter((x) => typeof x === 'string' && x);
+export function digest(store, today, now = new Date(), money = [], career = []) {
+  const lines0 = (x) => arr(x).filter((y) => typeof y === 'string' && y);
+  const extra = [...lines0(money), ...lines0(career)];
+  const hasMoney = lines0(money).length > 0;
+  const hasCareer = lines0(career).length > 0;
   const yesterday = addDays(today, -1);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const posts = arr(store.producer && store.producer.posts).filter((p) => p.date === today && !p.posted);
@@ -251,7 +255,7 @@ export function digest(store, today, now = new Date(), money = []) {
   const approved = scripts(store).filter((s) => s.status === 'ok' && s.okBy === 'auto' && String(s.written || '') >= yesterday).length;
   const stuck = scripts(store).filter((s) => s.status === 'stuck').length;
   const stale = loopStale(store, now);
-  if (!posts.length && !ideas && !approved && !stuck && !stale) return extra.length ? { title: 'Money today', message: extra.join('\n') } : null;
+  if (!posts.length && !ideas && !approved && !stuck && !stale) return extra.length ? { title: hasMoney && hasCareer ? 'Today' : hasMoney ? 'Money today' : 'Career today', message: extra.join('\n') } : null;
   const lines = [];
   for (const p of posts) {
     const n = arr(p.shots).length;
