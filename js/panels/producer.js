@@ -144,7 +144,10 @@
     tick(kind, id) {
       if (kind === 'post') P.togglePosted(id);
     },
-    /** Fill this week up to the target with Writer's oldest ideas, spread across the week. Returns how many it planned. */
+    /**
+     * Fill this week up to the target with Writer's oldest ideas, spread across the week. Returns how many it planned.
+     * With the server on, days left over stay open for the content loop (a placeholder post would hold the day).
+     */
     planWeek() {
       const days = week();
       const have = st.posts.filter((p) => inWeek(p.date)).length;
@@ -159,6 +162,7 @@
       let n = 0;
       for (const k of free.slice(0, need).sort()) {
         const idea = pool.shift();
+        if (!idea && CM.server) break;
         P.add({ date: k, idea: idea ? idea.id : '', title: idea ? '' : 'Post: pick an idea from Writer' });
         n++;
       }
