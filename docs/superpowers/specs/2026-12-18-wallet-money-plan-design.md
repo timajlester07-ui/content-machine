@@ -102,7 +102,9 @@ today.
 Applying:
 
 - `spend`: add a tx (`src: 'email'`). The category is `cat` if valid, else the shared guess list. Skip it
-  if a tx with the same date, amount and merchant already exists (a CSV may have brought it in).
+  if a bank CSV (or he) already brought the same purchase in: same amount, store names that contain one
+  another, at most 3 days apart, each row matched once. Two bank alerts are two purchases, even at the
+  same store for the same amount on the same day; a rerun of the same email is stopped by its key.
 - `income`: add a positive tx, category Income.
 - `paid`: mark the bill paid for `month`, and record `amount` in `bill.paidAmt[month]`. If the item
   matches no bill and carries `varies: true` (the check sets it for a card statement payment), add the

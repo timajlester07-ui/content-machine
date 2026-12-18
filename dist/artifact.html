@@ -3482,8 +3482,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       case 'spend': {
         if (amount == null) return { ok: false, reason: 'bad' };
         const desc = clean(it.name, 60);
-        if (w.tx.some((t) => t.date === date && t.amount === -amount && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
-        // Already here from a bank CSV: mark that row, so a second real purchase like it still counts.
+        // Two bank alerts are two purchases, even at the same store for the same amount on the same day (the
+        // bank sends one per approval); a rerun of the same email is stopped by its key on the server.
+        // Already here from a bank CSV (or typed): mark that row, so a second real purchase like it still counts.
         const twin = nearest(w.tx.filter((t) => t.src !== 'email' && !t.matched && sameBuy(t, date, -amount, desc)), date);
         if (twin) {
           twin.matched = true;
