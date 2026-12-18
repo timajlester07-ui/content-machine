@@ -156,9 +156,9 @@
     j.history.push({ at: today, from: j.status, to, by });
     j.status = to;
   }
-  /** Answers from the job or from him: up to 6 of { q, a }. Null if any is malformed. */
-  function cleanAnswers(x) {
-    if (!Array.isArray(x) || x.length > 6) return null;
+  /** Answers from the job or from him: up to max (6) of { q, a }. Null if any is malformed. */
+  function cleanAnswers(x, max = 6) {
+    if (!Array.isArray(x) || x.length > max) return null;
     const out = [];
     for (const it of x) {
       const q = str(obj(it).q, 200);
@@ -388,5 +388,192 @@
     return fn ? fn(c, b, today, newId) : fail('Unknown change.');
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays };
+  // ---------- what the daily Career check adds ----------
+  /**
+   * An application from the job, checked against the master file. The résumé's bullets, skills and
+   * coursework must all be his; the summary, answers and notes are new text he proofreads.
+   */
+  function checkPack(c, pack) {
+    const p = obj(pack);
+    const bad = (error) => ({ ok: false, error });
+    const summary = str(p.summary, 300);
+    if (!summary) return bad('summary');
+    const all = bulletIds(c);
+    const bl = arr(p.bullets);
+    if (bl.length < 6 || bl.length > 9 || uniq(bl).length !== bl.length || !bl.every((x) => all.includes(x))) return bad('bullets');
+    const skillIds = c.skills.map((s) => s.id);
+    const sk = arr(p.skills);
+    if (sk.length > 12 || uniq(sk).length !== sk.length || !sk.every((x) => skillIds.includes(x))) return bad('skills');
+    const cw = arr(p.coursework);
+    if (!cw.every((x) => c.school.coursework.includes(x))) return bad('coursework');
+    const answers = cleanAnswers(p.answers == null ? [] : p.answers);
+    if (!answers) return bad('answers');
+    const note = cleanMsg(p.note);
+    if (!note) return bad('note');
+    const followUp = cleanMsg(p.followUp);
+    if (!followUp) return bad('followUp');
+    return { ok: true, pack: { summary, bullets: bl.slice(), skills: sk.slice(), coursework: uniq(cw), answers, note, followUp, edits: {}, edited: false } };
+  }
+  /** Interview prep: up to 10 questions with his answers, and up to 5 questions to ask them. Null if malformed. */
+  function cleanPrep(x) {
+    const p = obj(x);
+    const questions = cleanAnswers(p.questions, 10);
+    const ask = arr(p.ask).map((s) => str(s, 200)).filter(Boolean);
+    if (!questions || !questions.length || arr(p.ask).length > 5) return null;
+    return { questions, ask };
+  }
+  const capSeen = (c) => {
+    c.seen.keys = c.seen.keys.slice(-2000);
+    c.seen.urls = c.seen.urls.slice(-2000);
+  };
+  const OPEN_CAP = 100;
+
+  /**
+   * Jobs from the daily check (by 'job') or typed in (by 'you'), at most 20 a call. A new job passes the
+   * filters or is refused with a reason; one already known can only get what it's missing (a pack while
+   * it's a new match without one, or prep while it's in interview without it), so his edits stay his.
+   */
+  function addJobs(c, items, today, newId, by) {
+    const out = { added: 0, filled: 0, skipped: 0, reasons: [] };
+    for (const raw of Array.isArray(items) ? items.slice(0, 20) : []) {
+      const x = obj(raw);
+      const url = str(x.url, 500);
+      const known = (x.id && c.jobs.find((j) => j.id === x.id)) || c.jobs.find((j) => j.key === keyOf(x) || (url && j.url === url));
+      const say = (why) => {
+        out.skipped++;
+        out.reasons.push({ title: str(x.title, 120) || (known ? known.title : ''), why });
+      };
+      if (known) {
+        if (x.pack !== undefined && known.status === 'new' && !known.pack) {
+          const p = checkPack(c, x.pack);
+          if (!p.ok) {
+            say('pack: ' + p.error);
+            continue;
+          }
+          known.pack = p.pack;
+          known.want = false;
+          move(known, 'ready', by, today);
+          out.filled++;
+        } else if (x.prep !== undefined && known.status === 'interview' && !known.prep) {
+          const pr = cleanPrep(x.prep);
+          if (!pr) {
+            say('prep');
+            continue;
+          }
+          known.prep = pr;
+          out.filled++;
+        } else say('known');
+        continue;
+      }
+      const key = keyOf(x);
+      if (c.seen.keys.includes(key) || (url && c.seen.urls.includes(url))) {
+        say('known');
+        continue;
+      }
+      const title = str(x.title, 120);
+      const org = str(x.org, 80);
+      const why = arr(x.why).map((s) => str(s, 200)).filter(Boolean).slice(0, 3);
+      const fault = !title || !org ? 'incomplete'
+        : !/^https:\/\/\S+$/.test(url) ? 'nourl'
+        : !c.targets.kinds.includes(x.kind) ? 'kind'
+        : x.where !== 'city' && x.where !== 'remote' ? 'where'
+        : c.targets.never.includes(normOrg(org)) ? 'never'
+        : !(typeof x.score === 'number' && Number.isInteger(x.score) && x.score >= 0 && x.score <= 100) ? 'score'
+        : !why.length ? 'why'
+        : c.jobs.filter((j) => j.status === 'new').length >= OPEN_CAP ? 'full'
+        : '';
+      if (fault) {
+        say(fault);
+        continue;
+      }
+      let id = newId();
+      for (let i = 0; i < 5 && (!ID.test(id) || c.jobs.some((j) => j.id === id)); i++) id = newId();
+      if (!ID.test(id) || c.jobs.some((j) => j.id === id)) {
+        say('id');
+        continue;
+      }
+      const j = {
+        id,
+        key,
+        title,
+        org,
+        place: str(x.place, 80),
+        where: x.where,
+        kind: x.kind,
+        url,
+        source: SOURCES.includes(x.source) ? x.source : 'web',
+        applyOn: APPLY_ON.includes(x.applyOn) ? x.applyOn : 'company',
+        posted: DAY.test(x.posted) ? x.posted : '',
+        deadline: DAY.test(x.deadline) ? x.deadline : '',
+        pay: str(x.pay, 60),
+        score: x.score,
+        why,
+        gaps: arr(x.gaps).map((s) => str(s, 200)).filter(Boolean).slice(0, 3),
+        status: 'new',
+        want: false,
+        found: today,
+        history: [],
+      };
+      if (x.pack !== undefined) {
+        const p = checkPack(c, x.pack);
+        if (p.ok) {
+          j.pack = p.pack;
+          j.status = 'ready';
+        } else out.reasons.push({ title, why: 'pack: ' + p.error });
+      }
+      j.history.push({ at: today, from: null, to: j.status, by });
+      c.jobs.push(j);
+      c.seen.keys.push(key);
+      c.seen.urls.push(url);
+      capSeen(c);
+      out.added++;
+    }
+    return out;
+  }
+
+  const weekday = (day) => {
+    const [y, m, d] = String(day).split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  };
+  /** Monday of the week that holds this day. */
+  const monday = (day) => addDays(day, -((weekday(day) + 6) % 7));
+  const appliedWeek = (c, today) => c.jobs.filter((j) => j.applied && j.applied >= monday(today) && j.applied <= today).length;
+
+  /** What the daily Career check reads: the master file and targets, never his contact details. */
+  function brief(c, today) {
+    const copy = (x) => JSON.parse(JSON.stringify(x));
+    return copy({
+      today,
+      targets: c.targets,
+      school: c.school,
+      experience: c.experience,
+      skills: c.skills,
+      wins: c.wins,
+      answers: c.answers,
+      keys: c.seen.keys,
+      urls: c.seen.urls,
+      want: c.jobs.filter((j) => j.status === 'new' && j.want).map((j) => ({ id: j.id, key: j.key, title: j.title, org: j.org, url: j.url })),
+      needPrep: c.jobs.filter((j) => j.status === 'interview' && !j.prep).map((j) => ({ id: j.id, title: j.title, org: j.org, url: j.url || '' })),
+      tracker: c.jobs.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)).map((j) => ({ title: j.title, org: j.org, status: j.status })),
+      appliedThisWeek: appliedWeek(c, today),
+    });
+  }
+
+  const lastDay = (j) => {
+    const h = arr(j.history);
+    return (h.length && h[h.length - 1].at) || j.found || '';
+  };
+  /**
+   * Matches past their deadline close. New, skipped and closed jobs untouched for more than 30 days drop
+   * off the list; their keys stay in seen so they never come back. Returns how many dropped off.
+   */
+  function tidy(c, today) {
+    for (const j of c.jobs) if ((j.status === 'new' || j.status === 'ready') && DAY.test(j.deadline || '') && j.deadline < today) move(j, 'closed', 'job', today);
+    const cut = addDays(today, -30);
+    const before = c.jobs.length;
+    c.jobs = c.jobs.filter((j) => !(['new', 'skipped', 'closed'].includes(j.status) && lastDay(j) && lastDay(j) < cut));
+    return before - c.jobs.length;
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
