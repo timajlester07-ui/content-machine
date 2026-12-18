@@ -153,7 +153,7 @@
     - It returns `[]` when the wallet has no bills, no tx and no trips.
 
 - [ ] **Step 1: Write `plan.mjs`.** Build this fixture, with today `2027-01-15`:
-  - **Money:** takeHome 2000.
+  - **Money:** takeHome 2400.
   - **Bills:**
     - A 100;
     - B 50 (`payLater`, apr 0);
@@ -172,12 +172,12 @@
     - a past trip `2026-12`.
 
   Assert:
-  - `bills 260`, `everyday 450`, `leftover 1290`.
+  - `bills 260`, `everyday 450`, `leftover 1690`.
   - Fund 180, `perMonth 120`.
   - Trip A: `fromFund 180`, `fromSavings 500`, `monthsLeft 2`, `monthly 0`.
   - Trip C: `monthsLeft 6`, `monthly 100`.
   - Trip B `status 'needsCost'`. The past trip is absent.
-  - Steps give: starter 0, payLater 200, trips 100, cushion 230 (`cushionTarget` 1230), invest 760.
+  - Steps give: starter 0, payLater 200, trips 100, cushion 230 (`cushionTarget` 1230), invest 1160.
   - `rate.gap` 1.1 and `rate.worth` 17. `nudges` includes 'Update your savings balance'. `rothNote` is non-null.
   - With takeHome 800: `short` is `[{key:'payLater', amount:110}, {key:'trip', label:'Trip C', amount:100}, {key:'cushion', amount:230}]` (labels aside).
   - `line(w, '2027-01-15')` includes a `Jan: $` line and `Trips: $100 a month, on track`, and contains `3.1%` and `4.2%`. `line(migrate(null), …)` is `[]`.
