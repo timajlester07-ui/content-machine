@@ -176,6 +176,9 @@
         const batch = clean(body.batch, 40) || 'csv-' + newId();
         const key = (d, a, s) => `${d}|${r2(a)}|${String(s || '').toLowerCase()}`;
         const seen = new Set(w.tx.map((t) => key(t.date, t.amount, t.desc)));
+        // Purchases already logged from email (or typed) come in again under the bank's own store name.
+        const others = w.tx.filter((t) => t.src !== 'csv');
+        const claimed = new Set();
         const out = { ok: true, added: 0, dupes: 0, bad: 0, batch };
         for (const row of rows) {
           const r = obj(row);
@@ -187,6 +190,12 @@
           }
           const k = key(r.date, amount, desc);
           if (seen.has(k)) {
+            out.dupes++;
+            continue;
+          }
+          const twin = nearest(others.filter((t) => !claimed.has(t) && sameBuy(t, r.date, amount, desc)), r.date);
+          if (twin) {
+            claimed.add(twin);
             out.dupes++;
             continue;
           }
@@ -360,6 +369,17 @@
     return x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x));
   };
   const dayOf = (it, today) => (isDay(it.date) ? it.date : isDay(it.email && it.email.date) ? it.email.date : today);
+  // The same purchase from the other place it comes from (the email check and a bank CSV): same amount,
+  // store names that contain one another once spaces and symbols go, at most 3 days apart (a bank often
+  // posts a day or two after the purchase alert). Each row matches at most one row from the other side.
+  const NEAR_DAYS = 3;
+  const apart = (a, b) => Math.abs(Math.round((Date.UTC(...ymd(a)) - Date.UTC(...ymd(b))) / 86400000));
+  const ymd = (k) => {
+    const [y, m, d] = String(k).split('-').map(Number);
+    return [y, m - 1, d];
+  };
+  const sameBuy = (t, date, amount, desc) => t.amount === amount && apart(t.date, date) <= NEAR_DAYS && nameMatch(t.desc, desc);
+  const nearest = (list, date) => list.reduce((best, t) => (!best || apart(t.date, date) < apart(best.date, date) ? t : best), null);
 
   /**
    * Apply one email finding to the wallet. Returns { ok: true, undo } with what undoEmail needs, or
@@ -375,6 +395,12 @@
         if (amount == null) return { ok: false, reason: 'bad' };
         const desc = clean(it.name, 60);
         if (w.tx.some((t) => t.date === date && t.amount === -amount && String(t.desc).toLowerCase() === desc.toLowerCase())) return { ok: false, reason: 'dupe' };
+        // Already here from a bank CSV: mark that row, so a second real purchase like it still counts.
+        const twin = nearest(w.tx.filter((t) => t.src !== 'email' && !t.matched && sameBuy(t, date, -amount, desc)), date);
+        if (twin) {
+          twin.matched = true;
+          return { ok: false, reason: 'dupe', changed: true };
+        }
         const trip = it.trip ? w.trips.find((t) => nameMatch(t.name, it.trip)) : null;
         const t = { id: newId(), date, amount: -amount, desc, cat: trip ? 'Trips' : CATS.includes(it.cat) && it.cat !== 'Income' ? it.cat : guess(desc, -amount), src: 'email', batch: '' };
         if (trip) {

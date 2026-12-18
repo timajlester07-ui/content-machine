@@ -222,6 +222,7 @@ async function inboxAdd(body, by) {
   let added = 0;
   let skipped = 0;
   let logged = 0;
+  let touched = false;
   const now = new Date().toISOString();
   const today = nyDay();
   for (const x of list) {
@@ -231,6 +232,7 @@ async function inboxAdd(body, by) {
     // a payment for a bill Wallet doesn't know waits for him like any other item.
     if (it && WALLET_KINDS.includes(it.kind) && !(key && keys.has(key))) {
       const r = Money.applyEmail(store.wallet, it, today, walletId);
+      if (r.changed) touched = true; // a repeat of a bank CSV row marks that row
       if (r.ok || r.reason !== 'nobill') {
         if (key) {
           it.key = key;
@@ -261,7 +263,7 @@ async function inboxAdd(body, by) {
   inbox.keys = [...keys].slice(-1000);
   inbox.lastRun = { at: now, added, logged, by, summary: clip(body.summary, 300) };
   trimInbox();
-  if (logged) await writeJSON('store.json', store);
+  if (logged || touched) await writeJSON('store.json', store);
   await writeJSON('inbox.json', inbox);
   return { ok: true, added, skipped, logged };
 }
