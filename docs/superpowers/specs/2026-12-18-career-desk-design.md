@@ -1,6 +1,6 @@
 # Career desk: job matches, applications you proofread, and a tracker that moves itself
 
-Status: draft for the owner's approval (2026-12-18)
+Status: approved by the owner (2026-12-18, "now build")
 
 ## Intent
 
@@ -13,7 +13,10 @@ after 5 days, and prep him for interviews.
 His answers (2026-12-18):
 
 - **Kinds of work:** all three. A summer internship, part-time work during the semester, and
-  full-time entry-level roles that start after he graduates.
+  full-time entry-level roles. Full-time means jobs he could **start now**, not only after he
+  graduates (his change, 2026-12-18).
+- **Employers to watch by name:** banks, payments companies and other banking and finance employers
+  near him. The list goes in targets.companies in the live record.
 - **Where:** his home city, or remote (US). Both are set in the live record, not in code.
 - **Sources:** LinkedIn, Indeed and Handshake (his school uses Handshake), plus company career sites.
 - **Sending:** he proofreads and approves every application. After that, Claude in Chrome (the browser
@@ -25,7 +28,8 @@ right local and remote employers matters more than applying to many.
 
 ## Goals
 
-- Every morning: new matches in his city or remote, for the three kinds of work. Each has a score from 0
+- Every morning: new matches in his city or remote, for the three kinds of work (full-time starting now
+  included). Each has a score from 0
   to 100, the reasons for it, and what he's missing.
 - The best new matches each day (3 by default) come with a ready **application**: a tailored one-page
   résumé, answers to the usual questions and a 3-line note to the hiring manager. He can ask for one
