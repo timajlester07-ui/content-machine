@@ -187,6 +187,11 @@
     if (['interview', 'offer', 'no'].includes(to)) return ['applied', 'interview', 'offer', 'no'].includes(from) && from !== to;
     return false;
   }
+  /** True when the job's last move was his own "I applied" (not an email, not a later step). */
+  function canUnapply(j) {
+    const last = arr(j.history).at(-1);
+    return j.status === 'applied' && !!last && last.to === 'applied' && last.by === 'you';
+  }
   const withJob = (fn) => (c, b, today, newId) => {
     const j = job(c, b);
     return j ? fn(c, b, today, j, newId) : fail(GONE);
@@ -337,6 +342,15 @@
       move(j, 'applied', 'you', today);
       j.applied = day;
       j.followUp = { due: addDays(day, FOLLOW_DAYS), done: false };
+      return ok();
+    }),
+    // Undo a mis-tapped "I applied": back to where it was, with no applied date or follow-up.
+    'job.unapply': withJob((c, b, today, j) => {
+      if (!canUnapply(j)) return fail('Only a job you marked applied can go back.');
+      const from = j.history.at(-1).from;
+      move(j, ['new', 'ready', 'approved'].includes(from) ? from : j.pack ? 'ready' : 'new', 'you', today);
+      delete j.applied;
+      delete j.followUp;
       return ok();
     }),
     'job.followed': withJob((c, b, today, j) => {
@@ -740,5 +754,5 @@
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);

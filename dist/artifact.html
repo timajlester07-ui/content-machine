@@ -5278,6 +5278,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (['interview', 'offer', 'no'].includes(to)) return ['applied', 'interview', 'offer', 'no'].includes(from) && from !== to;
     return false;
   }
+  /** True when the job's last move was his own "I applied" (not an email, not a later step). */
+  function canUnapply(j) {
+    const last = arr(j.history).at(-1);
+    return j.status === 'applied' && !!last && last.to === 'applied' && last.by === 'you';
+  }
   const withJob = (fn) => (c, b, today, newId) => {
     const j = job(c, b);
     return j ? fn(c, b, today, j, newId) : fail(GONE);
@@ -5428,6 +5433,15 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       move(j, 'applied', 'you', today);
       j.applied = day;
       j.followUp = { due: addDays(day, FOLLOW_DAYS), done: false };
+      return ok();
+    }),
+    // Undo a mis-tapped "I applied": back to where it was, with no applied date or follow-up.
+    'job.unapply': withJob((c, b, today, j) => {
+      if (!canUnapply(j)) return fail('Only a job you marked applied can go back.');
+      const from = j.history.at(-1).from;
+      move(j, ['new', 'ready', 'approved'].includes(from) ? from : j.pack ? 'ready' : 'new', 'you', today);
+      delete j.applied;
+      delete j.followUp;
       return ok();
     }),
     'job.followed': withJob((c, b, today, j) => {
@@ -5831,7 +5845,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn };
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
 </script>
 <script>
@@ -6101,7 +6115,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           }<button class="btn small" type="button" data-practice="${esc(j.id)}">Practice with Claude</button></details>`
         : '';
     const fu = due && f.due <= today && j.pack && j.pack.followUp ? `<button class="btn small" type="button" data-copy-fu="${esc(j.id)}">Copy the follow-up</button>` : '';
-    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(facts)}</small>${prep}</div><div class="row tight">${fu}${due ? `<button class="btn small" type="button" data-followed="${esc(j.id)}">Followed up</button>` : ''}<select data-status="${esc(j.id)}" aria-label="Status">${opts}</select></div></li>`;
+    const undo = CM.careerRules.canUnapply(j) ? `<button class="btn small" type="button" data-unapply="${esc(j.id)}">Undo: I didn’t apply</button>` : '';
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(facts)}</small>${prep}</div><div class="row tight">${undo}${fu}${due ? `<button class="btn small" type="button" data-followed="${esc(j.id)}">Followed up</button>` : ''}<select data-status="${esc(j.id)}" aria-label="Status">${opts}</select></div></li>`;
   }
 
   function loggedHTML() {
@@ -6222,6 +6237,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     if (d.want) return change({ op: 'job.want', id: d.want });
     if (d.applied) return change({ op: 'job.applied', id: d.applied });
+    if (d.unapply) return change({ op: 'job.unapply', id: d.unapply });
     if (d.edit) return change({ op: 'job.status', id: d.edit, to: 'ready' });
     if (d.followed) return change({ op: 'job.followed', id: d.followed });
     if (d.claude) {

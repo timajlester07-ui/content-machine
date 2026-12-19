@@ -264,7 +264,8 @@
           }<button class="btn small" type="button" data-practice="${esc(j.id)}">Practice with Claude</button></details>`
         : '';
     const fu = due && f.due <= today && j.pack && j.pack.followUp ? `<button class="btn small" type="button" data-copy-fu="${esc(j.id)}">Copy the follow-up</button>` : '';
-    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(facts)}</small>${prep}</div><div class="row tight">${fu}${due ? `<button class="btn small" type="button" data-followed="${esc(j.id)}">Followed up</button>` : ''}<select data-status="${esc(j.id)}" aria-label="Status">${opts}</select></div></li>`;
+    const undo = CM.careerRules.canUnapply(j) ? `<button class="btn small" type="button" data-unapply="${esc(j.id)}">Undo: I didn’t apply</button>` : '';
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(facts)}</small>${prep}</div><div class="row tight">${undo}${fu}${due ? `<button class="btn small" type="button" data-followed="${esc(j.id)}">Followed up</button>` : ''}<select data-status="${esc(j.id)}" aria-label="Status">${opts}</select></div></li>`;
   }
 
   function loggedHTML() {
@@ -385,6 +386,7 @@
     }
     if (d.want) return change({ op: 'job.want', id: d.want });
     if (d.applied) return change({ op: 'job.applied', id: d.applied });
+    if (d.unapply) return change({ op: 'job.unapply', id: d.unapply });
     if (d.edit) return change({ op: 'job.status', id: d.edit, to: 'ready' });
     if (d.followed) return change({ op: 'job.followed', id: d.followed });
     if (d.claude) {
