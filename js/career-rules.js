@@ -14,6 +14,12 @@
  *                 interview { date, note }, history [{ at, from, to, by 'you'|'job'|'email' }] }]
  *   seen       { keys[], urls[] }: every job ever added, so a skipped or archived one never comes back
  *   lastRun    { at, found, drafted, summary } from the daily Career check
+ *   roadmap    { goal, pref, paths, steps, suggestions, reviewed }: the long-term plan.
+ *              paths       [{ id, name, summary, pay { early, year10 }, hours, where 'city'|'move'|'either', needs[],
+ *                             tags[], sources [{ label, url }], asOf, star }]
+ *              steps       [{ id, text, by 'YYYY-MM'|'YYYY-MM-DD', paths[], done, link, note }]
+ *              suggestions [{ id, change { op, ... }, why, source, at }]: the monthly review only proposes; he taps Accept
+ *              A job may carry roadmap: [pathId] (set by the daily check; only starred paths are kept).
  *
  * A pack's résumé bullets, skills and coursework must come from the master file; only he rewords a bullet.
  * Nothing here submits anything: Approve is his tap, and the apply page shows APPROVED only after it.
@@ -30,6 +36,11 @@
   const ANSWER_KEYS = ['authorized', 'sponsorship', 'startIntern', 'startPart', 'startFull', 'hours', 'relocate', 'howHeard', 'selfId'];
   const SELF_ID = "I don't wish to answer";
   const FOLLOW_DAYS = 5;
+  const PATH_WHERE = ['city', 'move', 'either'];
+  const SUGGEST_OPS = ['path.add', 'path.set', 'step.add', 'step.set'];
+  const MAX_PATHS = 12;
+  const MAX_STEPS = 60;
+  const MAX_SUGGESTIONS = 20;
   const ID = /^[a-z0-9]{1,20}$/i;
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
   const MONTH = /^\d{4}-\d{2}$/;
@@ -103,6 +114,73 @@
     };
   }
 
+  // ---------- the roadmap ----------
+  const isId = (x) => typeof x === 'string' && ID.test(x);
+  const httpsUrl = (x) => {
+    const u = str(x, 300);
+    return /^https:\/\/\S+$/.test(u) ? u : '';
+  };
+  function validDay(s) {
+    if (typeof s !== 'string' || !DAY.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  const validMonth = (s) => typeof s === 'string' && MONTH.test(s) && Number(s.slice(5)) >= 1 && Number(s.slice(5)) <= 12;
+  const validBy = (s) => validDay(s) || validMonth(s);
+  function cleanSource(x) {
+    const url = httpsUrl(obj(x).url);
+    return url ? { label: str(obj(x).label, 60) || 'Source', url } : null;
+  }
+  function cleanPath(x) {
+    const p = obj(x);
+    const name = str(p.name, 60);
+    if (!isId(p.id) || !name) return null;
+    const pay = obj(p.pay);
+    return {
+      id: p.id,
+      name,
+      summary: str(p.summary, 300),
+      pay: { early: str(pay.early, 80), year10: str(pay.year10, 80) },
+      hours: str(p.hours, 80),
+      where: PATH_WHERE.includes(p.where) ? p.where : 'either',
+      needs: list(p.needs, 6, 120),
+      tags: uniq(list(p.tags, 8, 40).map((t) => t.toLowerCase())),
+      sources: arr(p.sources).map(cleanSource).filter(Boolean).slice(0, 4),
+      asOf: validDay(p.asOf) ? p.asOf : '',
+      star: p.star === true,
+    };
+  }
+  function cleanStep(x) {
+    const s = obj(x);
+    const text = str(s.text, 160);
+    if (!isId(s.id) || !text || !validBy(s.by)) return null;
+    return { id: s.id, text, by: s.by, paths: uniq(arr(s.paths).filter(isId)).slice(0, MAX_PATHS), done: validDay(s.done) ? s.done : '', link: httpsUrl(s.link), note: str(s.note, 200) };
+  }
+  function cleanSuggestion(x) {
+    const s = obj(x);
+    const change = obj(s.change);
+    const why = str(s.why, 200);
+    const source = httpsUrl(s.source);
+    if (!isId(s.id) || !SUGGEST_OPS.includes(change.op) || !why || !source || !validDay(s.at) || JSON.stringify(change).length > 4000) return null;
+    return { id: s.id, change: JSON.parse(JSON.stringify(change)), why, source, at: s.at };
+  }
+  function cleanRoadmap(x) {
+    const r = obj(x);
+    const once = (items) => {
+      const seen = new Set();
+      return items.filter((i) => i && !seen.has(i.id) && seen.add(i.id));
+    };
+    return {
+      goal: str(r.goal, 200),
+      pref: str(r.pref, 200),
+      paths: once(arr(r.paths).map(cleanPath)).slice(0, MAX_PATHS),
+      steps: once(arr(r.steps).map(cleanStep)).slice(0, MAX_STEPS),
+      suggestions: once(arr(r.suggestions).map(cleanSuggestion)).slice(0, MAX_SUGGESTIONS),
+      reviewed: validDay(r.reviewed) ? r.reviewed : '',
+    };
+  }
+
   /** Any saved value to a v1 record; old valid data is kept, junk is dropped. */
   function migrate(v) {
     const o = obj(v);
@@ -127,6 +205,7 @@
         .map((j) => Object.assign({}, j, { history: arr(j.history) })),
       seen: { keys: arr(seen.keys).filter((k) => typeof k === 'string').slice(-2000), urls: arr(seen.urls).filter((k) => typeof k === 'string').slice(-2000) },
       lastRun: o.lastRun && typeof o.lastRun === 'object' ? o.lastRun : null,
+      roadmap: cleanRoadmap(o.roadmap),
     };
   }
 
@@ -203,6 +282,27 @@
       if (r.ok) j.pack.edited = true;
       return r;
     });
+
+  // The roadmap's changes: his own taps, and (through suggest.accept) the monthly review's proposals.
+  const PATH_GONE = 'That path is gone. Reload the page.';
+  const STEP_GONE = 'That step is gone. Reload the page.';
+  const SUGGEST_GONE = 'That suggestion is gone. Reload the page.';
+  const PATH_FIELDS = ['name', 'summary', 'hours', 'where', 'needs', 'tags', 'sources', 'asOf'];
+  const STEP_FIELDS = ['text', 'by', 'paths', 'link', 'note'];
+  const pathOf = (c, b) => c.roadmap.paths.find((x) => x.id === b.id);
+  const stepOf = (c, b) => c.roadmap.steps.find((x) => x.id === b.id);
+  /** An id for a new path or step: the one given, or a fresh one; null if it's malformed or taken. */
+  function listId(items, b, newId) {
+    if (b.id != null && !isId(b.id)) return null;
+    const id = b.id || newId();
+    return isId(id) && !items.some((x) => x.id === id) ? id : null;
+  }
+  /** The path ids a step names, if every one exists. */
+  const stepPaths = (c, want) => {
+    const ids = uniq(arr(want).filter(isId));
+    return ids.length === arr(want).length && ids.every((id) => c.roadmap.paths.some((p) => p.id === id)) ? ids : null;
+  };
+  const fieldsOf = (b, keys) => Object.fromEntries(keys.filter((k) => has(b, k)).map((k) => [k, b[k]]));
 
   const OPS = {
     'profile.set'(c, b) {
@@ -319,6 +419,93 @@
     'never.drop'(c, b) {
       const n = normOrg(b.org);
       c.targets.never = c.targets.never.filter((x) => x !== n);
+      return ok();
+    },
+    // ----- roadmap -----
+    'roadmap.set'(c, b) {
+      if (has(b, 'goal')) c.roadmap.goal = str(b.goal, 200);
+      if (has(b, 'pref')) c.roadmap.pref = str(b.pref, 200);
+      return ok();
+    },
+    'path.add'(c, b, today, newId) {
+      if (!str(b.name, 60)) return fail('Add a name.');
+      if (c.roadmap.paths.length >= MAX_PATHS) return fail('The roadmap holds 12 paths. Remove one first.');
+      const id = listId(c.roadmap.paths, b, newId);
+      if (!id) return fail('That path already exists.');
+      c.roadmap.paths.push(cleanPath(Object.assign({}, b, { id, star: false })));
+      return ok();
+    },
+    'path.set'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      const next = cleanPath(Object.assign({}, p, fieldsOf(b, PATH_FIELDS), { id: p.id, star: p.star, pay: Object.assign({}, p.pay, obj(b.pay)) }));
+      if (!next) return fail('Add a name.');
+      Object.assign(p, next);
+      return ok();
+    },
+    'path.star'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      p.star = b.star === true;
+      return ok();
+    },
+    'path.del'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      c.roadmap.paths = c.roadmap.paths.filter((x) => x !== p);
+      // A step tied only to this path goes with it; otherwise it would turn into a step for every path.
+      c.roadmap.steps = c.roadmap.steps.filter((s) => {
+        if (!s.paths.includes(p.id)) return true;
+        s.paths = s.paths.filter((x) => x !== p.id);
+        return s.paths.length > 0;
+      });
+      for (const j of c.jobs) if (Array.isArray(j.roadmap)) j.roadmap = j.roadmap.filter((x) => x !== p.id);
+      return ok();
+    },
+    'step.add'(c, b, today, newId) {
+      if (!str(b.text, 160) || !validBy(b.by)) return fail('Add the step and a month.');
+      if (c.roadmap.steps.length >= MAX_STEPS) return fail('The roadmap holds 60 steps. Remove one first.');
+      const paths = has(b, 'paths') ? stepPaths(c, b.paths) : [];
+      if (!paths) return fail(PATH_GONE);
+      const id = listId(c.roadmap.steps, b, newId);
+      if (!id) return fail('That step already exists.');
+      c.roadmap.steps.push(cleanStep(Object.assign({}, b, { id, paths, done: '' })));
+      return ok();
+    },
+    'step.set'(c, b) {
+      const s = stepOf(c, b);
+      if (!s) return fail(STEP_GONE);
+      const paths = has(b, 'paths') ? stepPaths(c, b.paths) : s.paths;
+      if (!paths) return fail(PATH_GONE);
+      const next = cleanStep(Object.assign({}, s, fieldsOf(b, STEP_FIELDS), { id: s.id, paths, done: s.done }));
+      if (!next) return fail('Add the step and a month.');
+      Object.assign(s, next);
+      return ok();
+    },
+    'step.done'(c, b, today) {
+      const s = stepOf(c, b);
+      if (!s) return fail(STEP_GONE);
+      s.done = b.done === true ? today : '';
+      return ok();
+    },
+    'step.del'(c, b) {
+      if (!stepOf(c, b)) return fail(STEP_GONE);
+      c.roadmap.steps = c.roadmap.steps.filter((x) => x.id !== b.id);
+      return ok();
+    },
+    // His tap on a suggestion runs its change like one he typed, minus anything that is only his to change.
+    'suggest.accept'(c, b, today, newId) {
+      const s = c.roadmap.suggestions.find((x) => x.id === b.id);
+      if (!s) return fail(SUGGEST_GONE);
+      c.roadmap.suggestions = c.roadmap.suggestions.filter((x) => x !== s);
+      const change = clone(s.change);
+      for (const k of ['star', 'done', 'note']) delete change[k];
+      const r = SUGGEST_OPS.includes(change.op) ? op(c, change, today, newId) : fail('');
+      return r.ok ? { ok: true, applied: true } : { ok: true, applied: false, note: 'That suggestion no longer applies, so it was dropped.' };
+    },
+    'suggest.dismiss'(c, b) {
+      if (!c.roadmap.suggestions.some((x) => x.id === b.id)) return fail(SUGGEST_GONE);
+      c.roadmap.suggestions = c.roadmap.suggestions.filter((x) => x.id !== b.id);
       return ok();
     },
     'job.status': withJob((c, b, today, j) => {
@@ -754,5 +941,22 @@
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply };
+  // ---------- the roadmap's due steps ----------
+  const stepDate = (s) => (s.by.length === 7 ? s.by + '-01' : s.by);
+  /**
+   * Steps that have come due, overdue first: a month step from the first of that month, a day step from 14 days
+   * before. A step tied to paths counts only while one of them is starred; a step with no paths always counts.
+   */
+  function dueSteps(c, today) {
+    const paths = c.roadmap.paths;
+    return c.roadmap.steps
+      .filter((s) => {
+        if (s.done) return false;
+        const due = s.by.length === 7 ? s.by <= today.slice(0, 7) : addDays(s.by, -14) <= today;
+        return due && (!s.paths.length || s.paths.some((id) => paths.some((p) => p.id === id && p.star)));
+      })
+      .sort((a, b) => (stepDate(a) < stepDate(b) ? -1 : stepDate(a) > stepDate(b) ? 1 : a.text.localeCompare(b.text)));
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply, dueSteps };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
