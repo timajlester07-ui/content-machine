@@ -59,6 +59,9 @@ month costs a year.
 
 ## Constraints
 
+- **The daily job work does not change.** The Career check still runs every day, still finds matches in
+  his city and remote, still drafts applications and still gives him the résumé PDF and the Apply link
+  for each. The roadmap only adds tags and steps on top. (The owner asked for this to stay, 2026-12-20.)
 - The repo is public. The **paths and steps live only in the live record**: they hold dated sources
   and go stale, and his goal and stars are his. Code, tests and docs use made-up paths.
 - `career` is still a server-owned key: whole-key PUT gets 409, changes go through `POST /api/career`
