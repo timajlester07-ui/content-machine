@@ -916,6 +916,7 @@
       interviews: c.jobs
         .filter((j) => j.status === 'interview' && j.interview && j.interview.date >= today && j.interview.date <= end)
         .sort((a, b) => (a.interview.date < b.interview.date ? -1 : 1)),
+      stepsDue: dueSteps(c, today).length,
     };
   }
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -933,7 +934,9 @@
     const orgs = uniq(k.followDue.map((j) => j.org));
     if (orgs.length) parts.push(`follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''}`);
     for (const j of k.interviews) parts.push(`interview ${j.org} ${when(j.interview.date, today)}`);
-    return parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+    const out = parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+    if (k.stepsDue) out.push(`Roadmap: ${k.stepsDue} step${k.stepsDue === 1 ? '' : 's'} due`);
+    return out;
   }
   /** Planner's items for one day: follow-ups due (overdue ones show today) and interviews. */
   function plannerOn(c, day, today) {
@@ -943,6 +946,8 @@
       if (j.status === 'applied' && f && !f.done && (f.due === day || (day === today && f.due < today))) out.push({ id: 'fu-' + j.id, job: j.id, title: `Follow up with ${j.org}`, sub: j.title });
       if (j.status === 'interview' && j.interview && j.interview.date === day) out.push({ id: 'iv-' + j.id, job: j.id, title: `Interview: ${j.org}`, sub: j.title, note: j.interview.note || '' });
     }
+    // Roadmap steps that have come due show on today only, three at most, overdue first.
+    if (day === today) for (const s of dueSteps(c, today).slice(0, 3)) out.push({ id: 'rs-' + s.id, step: s.id, title: s.text, sub: 'Roadmap · by ' + s.by, link: s.link });
     return out;
   }
 

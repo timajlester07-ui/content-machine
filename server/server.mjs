@@ -782,11 +782,12 @@ const server = http.createServer(async (req, res) => {
     }
     // The scheduled jobs' token opens only /api/inbox, GET /api/brief, GET /api/fx/week (the PO Bot's weekly results, read-only),
     // POST /api/scout, POST /api/scripts and POST /api/lessons (add only), GET /api/career/brief (the master file and
-    // targets, never his contact details) and POST /api/career/jobs (adds jobs, fills missing applications and prep);
+    // targets and roadmap, never his contact details) and POST /api/career/jobs (adds jobs, fills missing applications and prep) and
+    // POST /api/career/roadmap (adds suggestions only; he taps Accept);
     // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
     // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
     // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/food/estimates') && req.method === 'POST')) && inboxAuthed(req);
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -911,6 +912,13 @@ const server = http.createServer(async (req, res) => {
       const drafted = Math.max(0, ready() - before);
       Career.tidy(store.career, today);
       if (job) store.career.lastRun = { at: new Date().toISOString(), found: r.added, drafted, summary: clip(b && b.summary, 300) };
+      await writeJSON('store.json', store);
+      return send(res, 200, { ok: true, ...r });
+    }
+    // The monthly roadmap review's proposals (job token or passcode): each is checked on a copy, none is applied.
+    if (p === '/api/career/roadmap' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 200_000)) || '{}');
+      const r = Career.addSuggestions(store.career, b && b.suggestions, nyDay(), walletId);
       await writeJSON('store.json', store);
       return send(res, 200, { ok: true, ...r });
     }
