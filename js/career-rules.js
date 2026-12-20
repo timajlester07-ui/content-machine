@@ -735,6 +735,9 @@
         found: today,
         history: [],
       };
+      // Tags from the daily check: only starred paths that exist, so a stale or invented id never shows.
+      const tags = uniq(arr(x.roadmap).filter(isId)).filter((id) => c.roadmap.paths.some((p) => p.id === id && p.star)).slice(0, 3);
+      if (tags.length) j.roadmap = tags;
       if (x.pack !== undefined) {
         const p = checkPack(c, x.pack);
         if (p.ok) {
@@ -777,6 +780,8 @@
       needPrep: c.jobs.filter((j) => j.status === 'interview' && !j.prep).map((j) => ({ id: j.id, title: j.title, org: j.org, url: j.url || '' })),
       tracker: c.jobs.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)).map((j) => ({ title: j.title, org: j.org, status: j.status })),
       appliedThisWeek: appliedWeek(c, today),
+      roadmap: { goal: c.roadmap.goal, pref: c.roadmap.pref, paths: c.roadmap.paths, steps: c.roadmap.steps },
+      reviewDue: reviewDue(c, today),
     });
   }
 
@@ -958,5 +963,75 @@
       .sort((a, b) => (stepDate(a) < stepDate(b) ? -1 : stepDate(a) > stepDate(b) ? 1 : a.text.localeCompare(b.text)));
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply, dueSteps };
+  // ---------- the monthly review, and tags on matches ----------
+  /** True about once a month: there are paths, and the last review is missing or 28 or more days old. */
+  const reviewDue = (c, today) => c.roadmap.paths.length > 0 && (!c.roadmap.reviewed || addDays(c.roadmap.reviewed, 28) <= today);
+  /** The starred paths a job is tagged with. */
+  const tagged = (c, j) => arr(j.roadmap).map((id) => c.roadmap.paths.find((p) => p.id === id && p.star)).filter(Boolean);
+  /** A match's place in the list: its score, plus 10 when it fits a starred path. Display order only. */
+  const rank = (c, j) => (Number.isFinite(j.score) ? j.score : 0) + (tagged(c, j).length ? 10 : 0);
+  const FORBIDDEN_KEYS = ['star', 'done', 'note'];
+  /**
+   * The monthly review's proposals, at most 10 a call. Each is tried on a copy of the record first; one the rules
+   * would refuse, one that changes nothing and one already waiting are skipped with a reason. Nothing here touches
+   * the roadmap itself: he taps Accept (or Dismiss) on each. Marks the review as done for today.
+   */
+  function addSuggestions(c, items, today, newId) {
+    const out = { added: 0, skipped: 0, reasons: [] };
+    const rm = c.roadmap;
+    for (const raw of arr(items).slice(0, 10)) {
+      const x = obj(raw);
+      const change = obj(x.change);
+      const why = str(x.why, 200);
+      const source = httpsUrl(x.source);
+      const fault = !SUGGEST_OPS.includes(change.op) ? 'op'
+        : FORBIDDEN_KEYS.some((k) => has(change, k)) ? 'keys'
+        : !why ? 'why'
+        : !source ? 'source'
+        : '';
+      const say = (reason) => {
+        out.skipped++;
+        out.reasons.push({ why: reason });
+      };
+      if (fault) {
+        say(fault);
+        continue;
+      }
+      const body = clone(change);
+      const text = JSON.stringify(body);
+      if (rm.suggestions.some((s) => JSON.stringify(s.change) === text)) {
+        say('waiting');
+        continue;
+      }
+      if (rm.suggestions.length >= MAX_SUGGESTIONS) {
+        say('full');
+        continue;
+      }
+      if (body.op === 'path.add' && rm.paths.some((p) => p.name.toLowerCase() === str(body.name, 60).toLowerCase())) {
+        say('nochange');
+        continue;
+      }
+      const copy = clone(c);
+      if (!op(copy, body, today, newId).ok) {
+        say('refused');
+        continue;
+      }
+      if (JSON.stringify([copy.roadmap.paths, copy.roadmap.steps]) === JSON.stringify([rm.paths, rm.steps])) {
+        say('nochange');
+        continue;
+      }
+      let id = newId();
+      for (let i = 0; i < 5 && (!isId(id) || rm.suggestions.some((s) => s.id === id)); i++) id = newId();
+      if (!isId(id) || rm.suggestions.some((s) => s.id === id)) {
+        say('id');
+        continue;
+      }
+      rm.suggestions.push({ id, change: body, why, source, at: today });
+      out.added++;
+    }
+    rm.reviewed = today;
+    return out;
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply, dueSteps, addSuggestions, reviewDue, tagged, rank };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
