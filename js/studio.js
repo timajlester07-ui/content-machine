@@ -264,7 +264,7 @@
       const top = jobs.filter((j) => j.status === 'new').sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 3);
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${k.appliedWeek} of ${k.weekly} applied</dd><dt>Proofread</dt><dd>${k.proofread} waiting</dd>${k.approved ? `<dt>Approved</dt><dd>${k.approved} to send</dd>` : ''}</dl>
         ${ready.length ? `<h3>To proofread</h3>${ready.map((j) => plain(j.title, j.org, 'career')).join('')}` : ''}
-        ${fu.length ? `<h3>Today</h3>${fu.map((x) => (x.id.startsWith('fu-') ? tick(`career|followed|${x.job}`, false, x.title, x.sub, a.col) : plain(x.title, x.sub, 'career'))).join('')}` : ''}
+        ${fu.length ? `<h3>Today</h3>${fu.map((x) => (x.id.startsWith('fu-') ? tick(`career|followed|${x.job}`, false, x.title, x.sub, a.col) : x.id.startsWith('rs-') ? tick(`career|step|${x.step}`, false, x.title, x.sub, a.col) : plain(x.title, x.sub, 'career'))).join('')}` : ''}
         ${!ready.length && top.length ? `<h3>Best matches</h3>${top.map((j) => plain(j.title, `${j.org} · score ${j.score}`, 'career')).join('')}` : ''}
         <div class="st-acts">${open('career', 'Open Career')}</div>`;
     }

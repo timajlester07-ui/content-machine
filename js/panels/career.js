@@ -156,6 +156,7 @@
     /** Planner's tick: a follow-up sent. */
     tick(kind, id) {
       if (kind === 'followed' && jobById(id)) change({ op: 'job.followed', id });
+      if (kind === 'step' && st.roadmap.steps.some((x) => x.id === id)) change({ op: 'step.done', id, done: true });
     },
     status() {
       const k = counts();
@@ -240,8 +241,94 @@
     return `<div class="cr-job" data-job="${esc(j.id)}"><div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${company ? posting(j) : ''}</div>${how}</div>`;
   }
 
+  /* ---------- the Roadmap card ---------- */
+  const WHERE = { city: 'In your city', move: 'Means moving', either: 'City or moving' };
+  const FIELD = { name: 'name', summary: 'summary', hours: 'hours', where: 'where', needs: 'what it takes', tags: 'tags', asOf: 'as-of date', text: 'wording', by: 'due date', paths: 'paths', link: 'link', sources: 'sources' };
+  const PAY = { early: 'early pay', year10: 'year-10 pay' };
+  const rmPath = (id) => st.roadmap.paths.find((p) => p.id === id);
+  const pathNames = (ids) => (ids || []).map((id) => (rmPath(id) || {}).name).filter(Boolean);
+  /** 'Sep 2027' for a month, 'Sep 3' style for a day. */
+  function byLabel(by) {
+    by = String(by || '');
+    if (by.length === 7) return new Date(+by.slice(0, 4), +by.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    return by ? D.label(by) : '';
+  }
+  /** A plain date, 'Dec 20, 2026', for a fact that was true on that day ('Today' would go stale). */
+  const plainDay = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'an unknown date');
+  const srcLinks = (list) =>
+    (list || [])
+      .filter((x) => link(x.url))
+      .map((x) => `<a href="${esc(link(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.label || 'Source')}</a>`)
+      .join(' · ');
+  function sayVal(k, v) {
+    if (k === 'sources') return (Array.isArray(v) ? v : []).map((x) => (x && x.label) || '').filter(Boolean).join(', ') || 'new sources';
+    if (k === 'by') return byLabel(v);
+    if (k === 'paths') return pathNames(Array.isArray(v) ? v : []).join(', ') || 'any path';
+    return Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
+  }
+  /** A suggested change in plain words. */
+  function sayChange(ch) {
+    if (ch.op === 'path.add') return `Add the path “${ch.name || ''}”`;
+    if (ch.op === 'step.add') return `Add a step: “${ch.text || ''}” by ${byLabel(ch.by)}`;
+    const isPath = ch.op === 'path.set';
+    const target = isPath ? (rmPath(ch.id) || {}).name : (st.roadmap.steps.find((x) => x.id === ch.id) || {}).text;
+    const parts = [];
+    for (const [k, v] of Object.entries(ch)) {
+      if (k === 'op' || k === 'id') continue;
+      if (k === 'pay' && v && typeof v === 'object') for (const [pk, pv] of Object.entries(v)) parts.push(`${PAY[pk] || pk}: “${pv}”`);
+      else parts.push(`${FIELD[k] || k}: “${sayVal(k, v)}”`);
+    }
+    return `Change ${isPath ? '' : 'the step '}${target ? `“${target}”` : 'something you no longer have'}: ${parts.join(', ') || 'nothing'}`;
+  }
+  function pathHTML(p) {
+    const pay = [p.pay.early && `Early: ${p.pay.early}`, p.pay.year10 && `Year 10: ${p.pay.year10}`].filter(Boolean).join(' · ');
+    const facts = [pay, p.hours && `Hours: ${p.hours}`, WHERE[p.where]].filter(Boolean).join(' · ');
+    const srcs = srcLinks(p.sources);
+    return `<li class="w-mail" data-path="${esc(p.id)}"><div><b>${esc(p.name)}</b>${p.summary ? `<small>${esc(p.summary)}</small>` : ''}${facts ? `<small>${esc(facts)}</small>` : ''}${p.needs.length ? `<small>It takes: ${esc(p.needs.join('; '))}</small>` : ''}${srcs || p.asOf ? `<small>${srcs ? `${srcs} · ` : ''}as of ${esc(plainDay(p.asOf))}</small>` : ''}</div>
+      <div class="row tight"><button class="btn small${p.star ? ' primary' : ''}" type="button" data-star="${esc(p.id)}" aria-pressed="${p.star ? 'true' : 'false'}">${p.star ? '★ On your roadmap' : '☆ Add to my roadmap'}</button></div></li>`;
+  }
+  function stepHTML(s, withBy) {
+    const names = pathNames(s.paths).join(', ');
+    const sub = [withBy ? byLabel(s.by) : '', names, s.done ? `done ${D.rel(s.done)}` : ''].filter(Boolean).join(' · ');
+    const lk = link(s.link) ? ` <a href="${esc(link(s.link))}" target="_blank" rel="noopener noreferrer">link</a>` : '';
+    return `<li class="w-mail" data-step="${esc(s.id)}"><div><label><input type="checkbox" data-step-done="${esc(s.id)}"${s.done ? ' checked' : ''}> ${esc(s.text)}</label>${lk}${sub ? `<small>${esc(sub)}</small>` : ''}${s.note ? `<small>${esc(s.note)}</small>` : ''}</div>
+      <div class="row tight"><button class="icon" type="button" data-step-del="${esc(s.id)}" aria-label="Remove this step">×</button></div></li>`;
+  }
+  function sugHTML(x) {
+    const src = srcLinks([{ label: 'Source', url: x.source }]);
+    return `<li class="w-mail" data-sug="${esc(x.id)}"><div><b>${esc(sayChange(x.change))}</b><small>${esc(x.why)}</small>${src ? `<small>${src}</small>` : ''}</div>
+      <div class="row tight"><button class="btn small primary" type="button" data-sug-accept="${esc(x.id)}">Accept</button><button class="btn small" type="button" data-sug-dismiss="${esc(x.id)}">Dismiss</button></div></li>`;
+  }
+  function roadmapBodyHTML() {
+    const rm = st.roadmap;
+    const steps = rm.steps.slice().sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : a.text.localeCompare(b.text)));
+    const months = [...new Set(steps.map((x) => x.by.slice(0, 7)))];
+    return `<label class="field">What you want in a job, in your words<input data-rm="pref" maxlength="200" value="${esc(rm.pref)}" placeholder="e.g. good pay, hours that leave time for training"></label>
+      <h4 class="w-h4">Paths</h4>
+      <ul class="sc-list">${rm.paths.map(pathHTML).join('') || '<li class="empty">No paths yet. The next Career review researches some from public sources; tap the star on the ones you want.</li>'}</ul>
+      <p class="fine">Pay and hours are typical ranges from the sources shown, not promises.</p>
+      <h4 class="w-h4">Steps</h4>
+      ${months.map((m) => `<h5 class="fine">${esc(byLabel(m))}</h5><ul class="sc-list">${steps.filter((x) => x.by.slice(0, 7) === m).map((x) => stepHTML(x, false)).join('')}</ul>`).join('') || '<p class="fine">No steps yet.</p>'}
+      <form class="row tight cr-form" id="crStepForm"><input class="grow" id="crStepText" maxlength="160" placeholder="Add a step" aria-label="New step"><input id="crStepBy" type="month" placeholder="2027-09" aria-label="Month"><select id="crStepPath" aria-label="Path"><option value="">Any path</option>${rm.paths.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="btn small" type="submit">Add</button></form>
+      ${rm.suggestions.length ? `<h4 class="w-h4">Suggestions to review</h4><p class="fine">The monthly check proposes these from public sources. Nothing changes until you tap Accept.</p><ul class="sc-list">${rm.suggestions.map(sugHTML).join('')}</ul>` : ''}`;
+  }
+  function renderRoadmap($, k) {
+    const rm = st.roadmap;
+    const due = R.dueSteps(st, D.today());
+    const reviewed = rm.reviewed ? `reviewed ${D.rel(rm.reviewed)}` : rm.paths.length ? 'not reviewed yet' : '';
+    $('crRmHead').textContent = [due.length ? `${plural(due.length, 'step')} due` : 'nothing due', reviewed].filter(Boolean).join(' · ');
+    const goal = $('crRmGoal');
+    if (document.activeElement !== goal) goal.value = rm.goal;
+    setHTML($('crRmNext'), due.length ? due.slice(0, 3).map((x) => stepHTML(x, true)).join('') + (due.length > 3 ? `<li class="empty">And ${due.length - 3} more in the steps below.</li>` : '') : '<li class="empty">No roadmap steps due. Add some below, or star a path.</li>', true);
+    setHTML($('crRmBody'), roadmapBodyHTML(), true);
+  }
+  const tagChip = (j) => {
+    const t = R.tagged(st, j);
+    return t.length ? `<span class="tag">On your roadmap: ${esc(t.map((p) => p.name).join(', '))}</span>` : '';
+  };
+
   function matchHTML(j) {
-    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(factsLine(j))}</small>${j.why && j.why.length ? `<small>${esc(j.why.join('; '))}</small>` : ''}</div>
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(factsLine(j))}</small>${tagChip(j)}${j.why && j.why.length ? `<small>${esc(j.why.join('; '))}</small>` : ''}</div>
       <div class="row tight">${j.want ? '<span class="tag">Asked: the next check writes it</span>' : `<button class="btn small primary" type="button" data-want="${esc(j.id)}">Write the application</button>`}${posting(j, 'Posting')}<button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button><button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button></div></li>`;
   }
 
@@ -329,9 +416,10 @@
   }
 
   /** Replace a list's HTML unless you are typing in it (a server answer shouldn't wipe what you're typing). */
-  function setHTML(el, html) {
+  function setHTML(el, html, tickable) {
     const a = document.activeElement;
-    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    // A ticked box is not typing: the Roadmap lists redraw so a ticked step leaves the list.
+    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !(tickable && a.type === 'checkbox')) return;
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -345,7 +433,8 @@
     $('crNote').hidden = !note;
     $('crNote').textContent = note;
     const orgs = [...new Set(k.followDue.map((j) => j.org))];
-    $('crLine').textContent = [`${k.proofread} to proofread`, `${k.appliedWeek} of ${k.weekly} applied this week`, orgs.length ? `follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''} today` : '', ...k.interviews.map((j) => `interview ${j.org} ${D.label(j.interview.date)}`)].filter(Boolean).join(' · ');
+    $('crLine').textContent = [`${k.proofread} to proofread`, `${k.appliedWeek} of ${k.weekly} applied this week`, orgs.length ? `follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''} today` : '', ...k.interviews.map((j) => `interview ${j.org} ${D.label(j.interview.date)}`), k.stepsDue ? `${plural(k.stepsDue, 'roadmap step')} due` : ''].filter(Boolean).join(' · ');
+    renderRoadmap($, k);
     const run = st.lastRun;
     $('crRun').textContent = run && run.at ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.found != null ? ` · ${plural(run.found, 'new match', 'new matches')}` : ''}${run.drafted ? ` · ${run.drafted} written` : ''}` : 'The daily Career check hasn’t run yet.';
 
@@ -358,7 +447,7 @@
     const appr = of('approved');
     $('crApprovedCard').hidden = !appr.length;
     setHTML($('crApproved'), appr.map(approvedHTML).join(''));
-    const matches = of('new').sort((a, b) => (b.score || 0) - (a.score || 0));
+    const matches = of('new').sort((a, b) => R.rank(st, b) - R.rank(st, a) || (b.score || 0) - (a.score || 0));
     setHTML($('crMatches'), matches.length ? matches.map(matchHTML).join('') : '<li class="empty">No matches yet. The daily Career check adds them.</li>');
     const track = st.jobs.filter((j) => ['applied', 'interview', 'offer', 'no'].includes(j.status)).sort((a, b) => ((b.applied || '') > (a.applied || '') ? 1 : -1));
     setHTML($('crTrack'), track.length ? track.map(trackHTML).join('') : '<li class="empty">Nothing applied yet.</li>');
@@ -408,6 +497,20 @@
       const j = jobById(d.practice);
       return j && copy(practiceText(j), 'Copied. Paste it into Claude to practice.');
     }
+    if (d.star) {
+      const p = rmPath(d.star);
+      return p && change({ op: 'path.star', id: p.id, star: !p.star });
+    }
+    if (d.stepDel) return change({ op: 'step.del', id: d.stepDel });
+    if (d.sugAccept) {
+      const r = change({ op: 'suggest.accept', id: d.sugAccept });
+      if (r.ok && r.note) {
+        note = r.note;
+        redraw();
+      }
+      return r;
+    }
+    if (d.sugDismiss) return change({ op: 'suggest.dismiss', id: d.sugDismiss });
     if (d.crUndo) return undoMail(d.crUndo);
     if (d.crDismiss) return CM.inbox && CM.inbox.resolve(d.crDismiss, 'dismissed');
     if (d.expDrop) return change({ op: 'exp.drop', id: d.expDrop });
@@ -423,6 +526,8 @@
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const id = idOf(el);
     const j = id && jobById(id);
+    if (d.rm === 'goal' || d.rm === 'pref') return change({ op: 'roadmap.set', [d.rm]: v });
+    if (d.stepDone) return change({ op: 'step.done', id: d.stepDone, done: el.checked });
     if (d.pack === 'summary' && j) return change({ op: 'pack.set', id, summary: v });
     if (d.reword && j) return change({ op: 'pack.reword', id, bullet: d.reword, text: v });
     if (d.bul && j && j.pack) {
@@ -460,6 +565,11 @@
       const inp = f.querySelector('input');
       return clear(change({ op: 'bullet.add', expId: f.dataset.bulletAdd, text: inp.value }), inp);
     }
+    if (f.id === 'crStepForm') {
+      const body = { op: 'step.add', text: $('crStepText').value, by: $('crStepBy').value };
+      if ($('crStepPath').value) body.paths = [$('crStepPath').value];
+      return clear(change(body), $('crStepText'), $('crStepBy'));
+    }
     if (f.id === 'crSkillForm') return clear(change({ op: 'skill.add', text: $('crSkillNew').value }), $('crSkillNew'));
     if (f.id === 'crWinForm') return clear(change({ op: 'win.add', text: $('crWinNew').value }), $('crWinNew'));
     if (f.id === 'crNeverForm') return clear(change({ op: 'never.add', org: $('crNeverNew').value }), $('crNeverNew'));
@@ -484,6 +594,11 @@
       <div class="grid">
         <article class="card s12" id="crHeadCard"><header class="card-h"><h3>This week</h3><span class="fine" id="crRun"></span></header>
           <p class="cr-line" id="crLine"></p>
+        </article>
+        <article class="card s12" id="crRoadmapCard"><header class="card-h"><h3>Roadmap</h3><span class="fine" id="crRmHead"></span></header>
+          <label class="field">Where you want to end up<input id="crRmGoal" data-rm="goal" maxlength="200" placeholder="e.g. a steady finance career with good pay and a good work-to-time ratio"></label>
+          <ul class="sc-list" id="crRmNext"></ul>
+          <details class="cr-fold" id="crRmFold"><summary>Paths, steps and suggestions</summary><div id="crRmBody"></div></details>
         </article>
         <article class="card s12" id="crFillCard" hidden><header class="card-h"><h3>Fill these once</h3><span class="fine">every application uses them</span></header>
           <p class="fine">Applications ask these every time. Answer once and Claude uses your words; anything left blank makes it stop and ask you.</p>
