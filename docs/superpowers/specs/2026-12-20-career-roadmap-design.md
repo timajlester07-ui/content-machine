@@ -1,6 +1,6 @@
 # Career roadmap: a long-term plan on the Career desk for a career in banking and investing
 
-Status: draft for the owner's approval (2026-12-20). He chose the build-it-into-Jarvis approach
+Status: approved by the owner (2026-12-20, "Perfect"). He chose the build-it-into-Jarvis approach
 ("Let's go with 1").
 
 ## Intent
