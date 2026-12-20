@@ -120,7 +120,7 @@ the job is added, and the page ignores ids of paths that no longer exist.
 
 ## Server
 
-- `POST /api/career/roadmap` (token or cookie): { suggestions[] ≤ 10, summary }. Each suggestion's
+- `POST /api/career/roadmap` (token or cookie): { suggestions[] ≤ 10 }. Each suggestion's
   `change` is tried on a copy of the record; one that would be refused is skipped and reported.
   Duplicates of a suggestion already waiting, or of a change identical to the current record, are
   skipped. Sets `reviewed` to today. Returns { ok, added, skipped, reasons }.

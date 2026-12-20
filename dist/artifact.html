@@ -626,6 +626,11 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 .cr-copy { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
 .cr-copy > div { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cr-copy small { color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-fold { margin-top: 10px; font-size: 13px; }
+.cr-fold > summary { cursor: pointer; color: var(--dim); font-size: 12px; }
+.cr-fold > summary:hover { color: var(--ink); }
+.cr-fold h5 { margin: 12px 0 6px; font-weight: 500; }
+.cr-fold label { display: inline; }
 .cr-prep { margin-top: 6px; font-size: 13px; }
 .cr-prep summary { cursor: pointer; color: var(--dim); font-size: 12px; }
 .cr-prep ol { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -5105,6 +5110,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  *                 interview { date, note }, history [{ at, from, to, by 'you'|'job'|'email' }] }]
  *   seen       { keys[], urls[] }: every job ever added, so a skipped or archived one never comes back
  *   lastRun    { at, found, drafted, summary } from the daily Career check
+ *   roadmap    { goal, pref, paths, steps, suggestions, reviewed }: the long-term plan.
+ *              paths       [{ id, name, summary, pay { early, year10 }, hours, where 'city'|'move'|'either', needs[],
+ *                             tags[], sources [{ label, url }], asOf, star }]
+ *              steps       [{ id, text, by 'YYYY-MM'|'YYYY-MM-DD', paths[], done, link, note }]
+ *              suggestions [{ id, change { op, ... }, why, source, at }]: the monthly review only proposes; he taps Accept
+ *              A job may carry roadmap: [pathId] (set by the daily check; only starred paths are kept).
  *
  * A pack's résumé bullets, skills and coursework must come from the master file; only he rewords a bullet.
  * Nothing here submits anything: Approve is his tap, and the apply page shows APPROVED only after it.
@@ -5121,6 +5132,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const ANSWER_KEYS = ['authorized', 'sponsorship', 'startIntern', 'startPart', 'startFull', 'hours', 'relocate', 'howHeard', 'selfId'];
   const SELF_ID = "I don't wish to answer";
   const FOLLOW_DAYS = 5;
+  const PATH_WHERE = ['city', 'move', 'either'];
+  const SUGGEST_OPS = ['path.add', 'path.set', 'step.add', 'step.set'];
+  const MAX_PATHS = 12;
+  const MAX_STEPS = 60;
+  const MAX_SUGGESTIONS = 20;
   const ID = /^[a-z0-9]{1,20}$/i;
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
   const MONTH = /^\d{4}-\d{2}$/;
@@ -5194,6 +5210,73 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     };
   }
 
+  // ---------- the roadmap ----------
+  const isId = (x) => typeof x === 'string' && ID.test(x);
+  const httpsUrl = (x) => {
+    const u = str(x, 300);
+    return /^https:\/\/\S+$/.test(u) ? u : '';
+  };
+  function validDay(s) {
+    if (typeof s !== 'string' || !DAY.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  const validMonth = (s) => typeof s === 'string' && MONTH.test(s) && Number(s.slice(5)) >= 1 && Number(s.slice(5)) <= 12;
+  const validBy = (s) => validDay(s) || validMonth(s);
+  function cleanSource(x) {
+    const url = httpsUrl(obj(x).url);
+    return url ? { label: str(obj(x).label, 60) || 'Source', url } : null;
+  }
+  function cleanPath(x) {
+    const p = obj(x);
+    const name = str(p.name, 60);
+    if (!isId(p.id) || !name) return null;
+    const pay = obj(p.pay);
+    return {
+      id: p.id,
+      name,
+      summary: str(p.summary, 300),
+      pay: { early: str(pay.early, 80), year10: str(pay.year10, 80) },
+      hours: str(p.hours, 80),
+      where: PATH_WHERE.includes(p.where) ? p.where : 'either',
+      needs: list(p.needs, 6, 120),
+      tags: uniq(list(p.tags, 8, 40).map((t) => t.toLowerCase())),
+      sources: arr(p.sources).map(cleanSource).filter(Boolean).slice(0, 4),
+      asOf: validDay(p.asOf) ? p.asOf : '',
+      star: p.star === true,
+    };
+  }
+  function cleanStep(x) {
+    const s = obj(x);
+    const text = str(s.text, 160);
+    if (!isId(s.id) || !text || !validBy(s.by)) return null;
+    return { id: s.id, text, by: s.by, paths: uniq(arr(s.paths).filter(isId)).slice(0, MAX_PATHS), done: validDay(s.done) ? s.done : '', link: httpsUrl(s.link), note: str(s.note, 200) };
+  }
+  function cleanSuggestion(x) {
+    const s = obj(x);
+    const change = obj(s.change);
+    const why = str(s.why, 200);
+    const source = httpsUrl(s.source);
+    if (!isId(s.id) || !SUGGEST_OPS.includes(change.op) || !why || !source || !validDay(s.at) || JSON.stringify(change).length > 4000) return null;
+    return { id: s.id, change: JSON.parse(JSON.stringify(change)), why, source, at: s.at };
+  }
+  function cleanRoadmap(x) {
+    const r = obj(x);
+    const once = (items) => {
+      const seen = new Set();
+      return items.filter((i) => i && !seen.has(i.id) && seen.add(i.id));
+    };
+    return {
+      goal: str(r.goal, 200),
+      pref: str(r.pref, 200),
+      paths: once(arr(r.paths).map(cleanPath)).slice(0, MAX_PATHS),
+      steps: once(arr(r.steps).map(cleanStep)).slice(0, MAX_STEPS),
+      suggestions: once(arr(r.suggestions).map(cleanSuggestion)).slice(0, MAX_SUGGESTIONS),
+      reviewed: validDay(r.reviewed) ? r.reviewed : '',
+    };
+  }
+
   /** Any saved value to a v1 record; old valid data is kept, junk is dropped. */
   function migrate(v) {
     const o = obj(v);
@@ -5218,6 +5301,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         .map((j) => Object.assign({}, j, { history: arr(j.history) })),
       seen: { keys: arr(seen.keys).filter((k) => typeof k === 'string').slice(-2000), urls: arr(seen.urls).filter((k) => typeof k === 'string').slice(-2000) },
       lastRun: o.lastRun && typeof o.lastRun === 'object' ? o.lastRun : null,
+      roadmap: cleanRoadmap(o.roadmap),
     };
   }
 
@@ -5294,6 +5378,27 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (r.ok) j.pack.edited = true;
       return r;
     });
+
+  // The roadmap's changes: his own taps, and (through suggest.accept) the monthly review's proposals.
+  const PATH_GONE = 'That path is gone. Reload the page.';
+  const STEP_GONE = 'That step is gone. Reload the page.';
+  const SUGGEST_GONE = 'That suggestion is gone. Reload the page.';
+  const PATH_FIELDS = ['name', 'summary', 'hours', 'where', 'needs', 'tags', 'sources', 'asOf'];
+  const STEP_FIELDS = ['text', 'by', 'paths', 'link', 'note'];
+  const pathOf = (c, b) => c.roadmap.paths.find((x) => x.id === b.id);
+  const stepOf = (c, b) => c.roadmap.steps.find((x) => x.id === b.id);
+  /** An id for a new path or step: the one given, or a fresh one; null if it's malformed or taken. */
+  function listId(items, b, newId) {
+    if (b.id != null && !isId(b.id)) return null;
+    const id = b.id || newId();
+    return isId(id) && !items.some((x) => x.id === id) ? id : null;
+  }
+  /** The path ids a step names, if every one exists. */
+  const stepPaths = (c, want) => {
+    const ids = uniq(arr(want).filter(isId));
+    return ids.length === arr(want).length && ids.every((id) => c.roadmap.paths.some((p) => p.id === id)) ? ids : null;
+  };
+  const fieldsOf = (b, keys) => Object.fromEntries(keys.filter((k) => has(b, k)).map((k) => [k, b[k]]));
 
   const OPS = {
     'profile.set'(c, b) {
@@ -5410,6 +5515,93 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     'never.drop'(c, b) {
       const n = normOrg(b.org);
       c.targets.never = c.targets.never.filter((x) => x !== n);
+      return ok();
+    },
+    // ----- roadmap -----
+    'roadmap.set'(c, b) {
+      if (has(b, 'goal')) c.roadmap.goal = str(b.goal, 200);
+      if (has(b, 'pref')) c.roadmap.pref = str(b.pref, 200);
+      return ok();
+    },
+    'path.add'(c, b, today, newId) {
+      if (!str(b.name, 60)) return fail('Add a name.');
+      if (c.roadmap.paths.length >= MAX_PATHS) return fail('The roadmap holds 12 paths. Remove one first.');
+      const id = listId(c.roadmap.paths, b, newId);
+      if (!id) return fail('That path already exists.');
+      c.roadmap.paths.push(cleanPath(Object.assign({}, b, { id, star: false })));
+      return ok();
+    },
+    'path.set'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      const next = cleanPath(Object.assign({}, p, fieldsOf(b, PATH_FIELDS), { id: p.id, star: p.star, pay: Object.assign({}, p.pay, obj(b.pay)) }));
+      if (!next) return fail('Add a name.');
+      Object.assign(p, next);
+      return ok();
+    },
+    'path.star'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      p.star = b.star === true;
+      return ok();
+    },
+    'path.del'(c, b) {
+      const p = pathOf(c, b);
+      if (!p) return fail(PATH_GONE);
+      c.roadmap.paths = c.roadmap.paths.filter((x) => x !== p);
+      // A step tied only to this path goes with it; otherwise it would turn into a step for every path.
+      c.roadmap.steps = c.roadmap.steps.filter((s) => {
+        if (!s.paths.includes(p.id)) return true;
+        s.paths = s.paths.filter((x) => x !== p.id);
+        return s.paths.length > 0;
+      });
+      for (const j of c.jobs) if (Array.isArray(j.roadmap)) j.roadmap = j.roadmap.filter((x) => x !== p.id);
+      return ok();
+    },
+    'step.add'(c, b, today, newId) {
+      if (!str(b.text, 160) || !validBy(b.by)) return fail('Add the step and a month.');
+      if (c.roadmap.steps.length >= MAX_STEPS) return fail('The roadmap holds 60 steps. Remove one first.');
+      const paths = has(b, 'paths') ? stepPaths(c, b.paths) : [];
+      if (!paths) return fail(PATH_GONE);
+      const id = listId(c.roadmap.steps, b, newId);
+      if (!id) return fail('That step already exists.');
+      c.roadmap.steps.push(cleanStep(Object.assign({}, b, { id, paths, done: '' })));
+      return ok();
+    },
+    'step.set'(c, b) {
+      const s = stepOf(c, b);
+      if (!s) return fail(STEP_GONE);
+      const paths = has(b, 'paths') ? stepPaths(c, b.paths) : s.paths;
+      if (!paths) return fail(PATH_GONE);
+      const next = cleanStep(Object.assign({}, s, fieldsOf(b, STEP_FIELDS), { id: s.id, paths, done: s.done }));
+      if (!next) return fail('Add the step and a month.');
+      Object.assign(s, next);
+      return ok();
+    },
+    'step.done'(c, b, today) {
+      const s = stepOf(c, b);
+      if (!s) return fail(STEP_GONE);
+      s.done = b.done === true ? today : '';
+      return ok();
+    },
+    'step.del'(c, b) {
+      if (!stepOf(c, b)) return fail(STEP_GONE);
+      c.roadmap.steps = c.roadmap.steps.filter((x) => x.id !== b.id);
+      return ok();
+    },
+    // His tap on a suggestion runs its change like one he typed, minus anything that is only his to change.
+    'suggest.accept'(c, b, today, newId) {
+      const s = c.roadmap.suggestions.find((x) => x.id === b.id);
+      if (!s) return fail(SUGGEST_GONE);
+      c.roadmap.suggestions = c.roadmap.suggestions.filter((x) => x !== s);
+      const change = clone(s.change);
+      for (const k of ['star', 'done', 'note']) delete change[k];
+      const r = SUGGEST_OPS.includes(change.op) ? op(c, change, today, newId) : fail('');
+      return r.ok ? { ok: true, applied: true } : { ok: true, applied: false, note: 'That suggestion no longer applies, so it was dropped.' };
+    },
+    'suggest.dismiss'(c, b) {
+      if (!c.roadmap.suggestions.some((x) => x.id === b.id)) return fail(SUGGEST_GONE);
+      c.roadmap.suggestions = c.roadmap.suggestions.filter((x) => x.id !== b.id);
       return ok();
     },
     'job.status': withJob((c, b, today, j) => {
@@ -5639,6 +5831,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         found: today,
         history: [],
       };
+      // Tags from the daily check: only starred paths that exist, so a stale or invented id never shows.
+      const tags = uniq(arr(x.roadmap).filter(isId)).filter((id) => c.roadmap.paths.some((p) => p.id === id && p.star)).slice(0, 3);
+      if (tags.length) j.roadmap = tags;
       if (x.pack !== undefined) {
         const p = checkPack(c, x.pack);
         if (p.ok) {
@@ -5681,6 +5876,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       needPrep: c.jobs.filter((j) => j.status === 'interview' && !j.prep).map((j) => ({ id: j.id, title: j.title, org: j.org, url: j.url || '' })),
       tracker: c.jobs.filter((j) => ['applied', 'interview', 'offer'].includes(j.status)).map((j) => ({ title: j.title, org: j.org, status: j.status })),
       appliedThisWeek: appliedWeek(c, today),
+      roadmap: { goal: c.roadmap.goal, pref: c.roadmap.pref, paths: c.roadmap.paths, steps: c.roadmap.steps },
+      reviewDue: reviewDue(c, today),
     });
   }
 
@@ -5815,6 +6012,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       interviews: c.jobs
         .filter((j) => j.status === 'interview' && j.interview && j.interview.date >= today && j.interview.date <= end)
         .sort((a, b) => (a.interview.date < b.interview.date ? -1 : 1)),
+      stepsDue: dueSteps(c, today).length,
     };
   }
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -5832,7 +6030,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const orgs = uniq(k.followDue.map((j) => j.org));
     if (orgs.length) parts.push(`follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''}`);
     for (const j of k.interviews) parts.push(`interview ${j.org} ${when(j.interview.date, today)}`);
-    return parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+    const out = parts.length ? [`Career: ${parts.join(' · ')}`] : [];
+    if (k.stepsDue) out.push(`Roadmap: ${k.stepsDue} step${k.stepsDue === 1 ? '' : 's'} due`);
+    return out;
   }
   /** Planner's items for one day: follow-ups due (overdue ones show today) and interviews. */
   function plannerOn(c, day, today) {
@@ -5842,10 +6042,99 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (j.status === 'applied' && f && !f.done && (f.due === day || (day === today && f.due < today))) out.push({ id: 'fu-' + j.id, job: j.id, title: `Follow up with ${j.org}`, sub: j.title });
       if (j.status === 'interview' && j.interview && j.interview.date === day) out.push({ id: 'iv-' + j.id, job: j.id, title: `Interview: ${j.org}`, sub: j.title, note: j.interview.note || '' });
     }
+    // Roadmap steps that have come due show on today only, three at most, overdue first.
+    if (day === today) for (const s of dueSteps(c, today).slice(0, 3)) out.push({ id: 'rs-' + s.id, step: s.id, title: s.text, sub: 'Roadmap · by ' + s.by, link: s.link });
     return out;
   }
 
-  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply };
+  // ---------- the roadmap's due steps ----------
+  const stepDate = (s) => (s.by.length === 7 ? s.by + '-01' : s.by);
+  /**
+   * Steps that have come due, overdue first: a month step from the first of that month, a day step from 14 days
+   * before. A step tied to paths counts only while one of them is starred; a step with no paths always counts.
+   */
+  function dueSteps(c, today) {
+    const paths = c.roadmap.paths;
+    return c.roadmap.steps
+      .filter((s) => {
+        if (s.done) return false;
+        const due = s.by.length === 7 ? s.by <= today.slice(0, 7) : addDays(s.by, -14) <= today;
+        return due && (!s.paths.length || s.paths.some((id) => paths.some((p) => p.id === id && p.star)));
+      })
+      .sort((a, b) => (stepDate(a) < stepDate(b) ? -1 : stepDate(a) > stepDate(b) ? 1 : a.text.localeCompare(b.text)));
+  }
+
+  // ---------- the monthly review, and tags on matches ----------
+  /** True about once a month: there are paths, and the last review is missing or 28 or more days old. */
+  const reviewDue = (c, today) => c.roadmap.paths.length > 0 && (!c.roadmap.reviewed || addDays(c.roadmap.reviewed, 28) <= today);
+  /** The starred paths a job is tagged with. */
+  const tagged = (c, j) => arr(j.roadmap).map((id) => c.roadmap.paths.find((p) => p.id === id && p.star)).filter(Boolean);
+  /** A match's place in the list: its score, plus 10 when it fits a starred path. Display order only. */
+  const rank = (c, j) => (Number.isFinite(j.score) ? j.score : 0) + (tagged(c, j).length ? 10 : 0);
+  const FORBIDDEN_KEYS = ['star', 'done', 'note'];
+  /**
+   * The monthly review's proposals, at most 10 a call. Each is tried on a copy of the record first; one the rules
+   * would refuse, one that changes nothing and one already waiting are skipped with a reason. Nothing here touches
+   * the roadmap itself: he taps Accept (or Dismiss) on each. Marks the review as done for today.
+   */
+  function addSuggestions(c, items, today, newId) {
+    const out = { added: 0, skipped: 0, reasons: [] };
+    const rm = c.roadmap;
+    for (const raw of arr(items).slice(0, 10)) {
+      const x = obj(raw);
+      const change = obj(x.change);
+      const why = str(x.why, 200);
+      const source = httpsUrl(x.source);
+      const fault = !SUGGEST_OPS.includes(change.op) ? 'op'
+        : FORBIDDEN_KEYS.some((k) => has(change, k)) ? 'keys'
+        : !why ? 'why'
+        : !source ? 'source'
+        : '';
+      const say = (reason) => {
+        out.skipped++;
+        out.reasons.push({ why: reason });
+      };
+      if (fault) {
+        say(fault);
+        continue;
+      }
+      const body = clone(change);
+      const text = JSON.stringify(body);
+      if (rm.suggestions.some((s) => JSON.stringify(s.change) === text)) {
+        say('waiting');
+        continue;
+      }
+      if (rm.suggestions.length >= MAX_SUGGESTIONS) {
+        say('full');
+        continue;
+      }
+      if (body.op === 'path.add' && rm.paths.some((p) => p.name.toLowerCase() === str(body.name, 60).toLowerCase())) {
+        say('nochange');
+        continue;
+      }
+      const copy = clone(c);
+      if (!op(copy, body, today, newId).ok) {
+        say('refused');
+        continue;
+      }
+      if (JSON.stringify([copy.roadmap.paths, copy.roadmap.steps]) === JSON.stringify([rm.paths, rm.steps])) {
+        say('nochange');
+        continue;
+      }
+      let id = newId();
+      for (let i = 0; i < 5 && (!isId(id) || rm.suggestions.some((s) => s.id === id)); i++) id = newId();
+      if (!isId(id) || rm.suggestions.some((s) => s.id === id)) {
+        say('id');
+        continue;
+      }
+      rm.suggestions.push({ id, change: body, why, source, at: today });
+      out.added++;
+    }
+    rm.reviewed = today;
+    return out;
+  }
+
+  CM.careerRules = { KINDS, STATUSES, SOURCES, APPLY_ON, EMAIL_KINDS, migrate, op, pdfName, normOrg, keyOf, addDays, checkPack, addJobs, brief, tidy, monday, applyEmail, undoEmail, counts, line, plannerOn, canUnapply, dueSteps, addSuggestions, reviewDue, tagged, rank };
 })(typeof window !== 'undefined' ? (window.CM = window.CM || {}) : CM);
 </script>
 <script>
@@ -6007,6 +6296,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     /** Planner's tick: a follow-up sent. */
     tick(kind, id) {
       if (kind === 'followed' && jobById(id)) change({ op: 'job.followed', id });
+      if (kind === 'step' && st.roadmap.steps.some((x) => x.id === id)) change({ op: 'step.done', id, done: true });
     },
     status() {
       const k = counts();
@@ -6091,8 +6381,94 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     return `<div class="cr-job" data-job="${esc(j.id)}"><div class="cr-top"><div><b class="cr-t">${esc(j.title)}</b><small>${esc(factsLine(j))}</small></div>${company ? posting(j) : ''}</div>${how}</div>`;
   }
 
+  /* ---------- the Roadmap card ---------- */
+  const WHERE = { city: 'In your city', move: 'Means moving', either: 'City or moving' };
+  const FIELD = { name: 'name', summary: 'summary', hours: 'hours', where: 'where', needs: 'what it takes', tags: 'tags', asOf: 'as-of date', text: 'wording', by: 'due date', paths: 'paths', link: 'link', sources: 'sources' };
+  const PAY = { early: 'early pay', year10: 'year-10 pay' };
+  const rmPath = (id) => st.roadmap.paths.find((p) => p.id === id);
+  const pathNames = (ids) => (ids || []).map((id) => (rmPath(id) || {}).name).filter(Boolean);
+  /** 'Sep 2027' for a month, 'Sep 3' style for a day. */
+  function byLabel(by) {
+    by = String(by || '');
+    if (by.length === 7) return new Date(+by.slice(0, 4), +by.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    return by ? D.label(by) : '';
+  }
+  /** A plain date, 'Dec 20, 2026', for a fact that was true on that day ('Today' would go stale). */
+  const plainDay = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'an unknown date');
+  const srcLinks = (list) =>
+    (list || [])
+      .filter((x) => link(x.url))
+      .map((x) => `<a href="${esc(link(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.label || 'Source')}</a>`)
+      .join(' · ');
+  function sayVal(k, v) {
+    if (k === 'sources') return (Array.isArray(v) ? v : []).map((x) => (x && x.label) || '').filter(Boolean).join(', ') || 'new sources';
+    if (k === 'by') return byLabel(v);
+    if (k === 'paths') return pathNames(Array.isArray(v) ? v : []).join(', ') || 'any path';
+    return Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
+  }
+  /** A suggested change in plain words. */
+  function sayChange(ch) {
+    if (ch.op === 'path.add') return `Add the path “${ch.name || ''}”`;
+    if (ch.op === 'step.add') return `Add a step: “${ch.text || ''}” by ${byLabel(ch.by)}`;
+    const isPath = ch.op === 'path.set';
+    const target = isPath ? (rmPath(ch.id) || {}).name : (st.roadmap.steps.find((x) => x.id === ch.id) || {}).text;
+    const parts = [];
+    for (const [k, v] of Object.entries(ch)) {
+      if (k === 'op' || k === 'id') continue;
+      if (k === 'pay' && v && typeof v === 'object') for (const [pk, pv] of Object.entries(v)) parts.push(`${PAY[pk] || pk}: “${pv}”`);
+      else parts.push(`${FIELD[k] || k}: “${sayVal(k, v)}”`);
+    }
+    return `Change ${isPath ? '' : 'the step '}${target ? `“${target}”` : 'something you no longer have'}: ${parts.join(', ') || 'nothing'}`;
+  }
+  function pathHTML(p) {
+    const pay = [p.pay.early && `Early: ${p.pay.early}`, p.pay.year10 && `Year 10: ${p.pay.year10}`].filter(Boolean).join(' · ');
+    const facts = [pay, p.hours && `Hours: ${p.hours}`, WHERE[p.where]].filter(Boolean).join(' · ');
+    const srcs = srcLinks(p.sources);
+    return `<li class="w-mail" data-path="${esc(p.id)}"><div><b>${esc(p.name)}</b>${p.summary ? `<small>${esc(p.summary)}</small>` : ''}${facts ? `<small>${esc(facts)}</small>` : ''}${p.needs.length ? `<small>It takes: ${esc(p.needs.join('; '))}</small>` : ''}${srcs || p.asOf ? `<small>${srcs ? `${srcs} · ` : ''}as of ${esc(plainDay(p.asOf))}</small>` : ''}</div>
+      <div class="row tight"><button class="btn small${p.star ? ' primary' : ''}" type="button" data-star="${esc(p.id)}" aria-pressed="${p.star ? 'true' : 'false'}">${p.star ? '★ On your roadmap' : '☆ Add to my roadmap'}</button></div></li>`;
+  }
+  function stepHTML(s, withBy) {
+    const names = pathNames(s.paths).join(', ');
+    const sub = [withBy ? byLabel(s.by) : '', names, s.done ? `done ${D.rel(s.done)}` : ''].filter(Boolean).join(' · ');
+    const lk = link(s.link) ? ` <a href="${esc(link(s.link))}" target="_blank" rel="noopener noreferrer">link</a>` : '';
+    return `<li class="w-mail" data-step="${esc(s.id)}"><div><label><input type="checkbox" data-step-done="${esc(s.id)}"${s.done ? ' checked' : ''}> ${esc(s.text)}</label>${lk}${sub ? `<small>${esc(sub)}</small>` : ''}${s.note ? `<small>${esc(s.note)}</small>` : ''}</div>
+      <div class="row tight"><button class="icon" type="button" data-step-del="${esc(s.id)}" aria-label="Remove this step">×</button></div></li>`;
+  }
+  function sugHTML(x) {
+    const src = srcLinks([{ label: 'Source', url: x.source }]);
+    return `<li class="w-mail" data-sug="${esc(x.id)}"><div><b>${esc(sayChange(x.change))}</b><small>${esc(x.why)}</small>${src ? `<small>${src}</small>` : ''}</div>
+      <div class="row tight"><button class="btn small primary" type="button" data-sug-accept="${esc(x.id)}">Accept</button><button class="btn small" type="button" data-sug-dismiss="${esc(x.id)}">Dismiss</button></div></li>`;
+  }
+  function roadmapBodyHTML() {
+    const rm = st.roadmap;
+    const steps = rm.steps.slice().sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : a.text.localeCompare(b.text)));
+    const months = [...new Set(steps.map((x) => x.by.slice(0, 7)))];
+    return `<label class="field">What you want in a job, in your words<input data-rm="pref" maxlength="200" value="${esc(rm.pref)}" placeholder="e.g. good pay, hours that leave time for training"></label>
+      <h4 class="w-h4">Paths</h4>
+      <ul class="sc-list">${rm.paths.map(pathHTML).join('') || '<li class="empty">No paths yet. The next Career review researches some from public sources; tap the star on the ones you want.</li>'}</ul>
+      <p class="fine">Pay and hours are typical ranges from the sources shown, not promises.</p>
+      <h4 class="w-h4">Steps</h4>
+      ${months.map((m) => `<h5 class="fine">${esc(byLabel(m))}</h5><ul class="sc-list">${steps.filter((x) => x.by.slice(0, 7) === m).map((x) => stepHTML(x, false)).join('')}</ul>`).join('') || '<p class="fine">No steps yet.</p>'}
+      <form class="row tight cr-form" id="crStepForm"><input class="grow" id="crStepText" maxlength="160" placeholder="Add a step" aria-label="New step"><input id="crStepBy" type="month" placeholder="2027-09" aria-label="Month"><select id="crStepPath" aria-label="Path"><option value="">Any path</option>${rm.paths.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="btn small" type="submit">Add</button></form>
+      ${rm.suggestions.length ? `<h4 class="w-h4">Suggestions to review</h4><p class="fine">The monthly check proposes these from public sources. Nothing changes until you tap Accept.</p><ul class="sc-list">${rm.suggestions.map(sugHTML).join('')}</ul>` : ''}`;
+  }
+  function renderRoadmap($, k) {
+    const rm = st.roadmap;
+    const due = R.dueSteps(st, D.today());
+    const reviewed = rm.reviewed ? `reviewed ${D.rel(rm.reviewed)}` : rm.paths.length ? 'not reviewed yet' : '';
+    $('crRmHead').textContent = [due.length ? `${plural(due.length, 'step')} due` : 'nothing due', reviewed].filter(Boolean).join(' · ');
+    const goal = $('crRmGoal');
+    if (document.activeElement !== goal) goal.value = rm.goal;
+    setHTML($('crRmNext'), due.length ? due.slice(0, 3).map((x) => stepHTML(x, true)).join('') + (due.length > 3 ? `<li class="empty">And ${due.length - 3} more in the steps below.</li>` : '') : '<li class="empty">No roadmap steps due. Add some below, or star a path.</li>', true);
+    setHTML($('crRmBody'), roadmapBodyHTML(), true);
+  }
+  const tagChip = (j) => {
+    const t = R.tagged(st, j);
+    return t.length ? `<span class="tag">On your roadmap: ${esc(t.map((p) => p.name).join(', '))}</span>` : '';
+  };
+
   function matchHTML(j) {
-    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(factsLine(j))}</small>${j.why && j.why.length ? `<small>${esc(j.why.join('; '))}</small>` : ''}</div>
+    return `<li class="w-mail" data-job="${esc(j.id)}"><div><b>${esc(j.title)}</b><small>${esc(factsLine(j))}</small>${tagChip(j)}${j.why && j.why.length ? `<small>${esc(j.why.join('; '))}</small>` : ''}</div>
       <div class="row tight">${j.want ? '<span class="tag">Asked: the next check writes it</span>' : `<button class="btn small primary" type="button" data-want="${esc(j.id)}">Write the application</button>`}${posting(j, 'Posting')}<button class="btn small" type="button" data-skip="${esc(j.id)}">Skip</button><button class="btn small" type="button" data-never="${esc(j.id)}">Never this company</button></div></li>`;
   }
 
@@ -6180,9 +6556,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   /** Replace a list's HTML unless you are typing in it (a server answer shouldn't wipe what you're typing). */
-  function setHTML(el, html) {
+  function setHTML(el, html, tickable) {
     const a = document.activeElement;
-    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    // A ticked box is not typing: the Roadmap lists redraw so a ticked step leaves the list.
+    if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !(tickable && a.type === 'checkbox')) return;
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -6196,7 +6573,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('crNote').hidden = !note;
     $('crNote').textContent = note;
     const orgs = [...new Set(k.followDue.map((j) => j.org))];
-    $('crLine').textContent = [`${k.proofread} to proofread`, `${k.appliedWeek} of ${k.weekly} applied this week`, orgs.length ? `follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''} today` : '', ...k.interviews.map((j) => `interview ${j.org} ${D.label(j.interview.date)}`)].filter(Boolean).join(' · ');
+    $('crLine').textContent = [`${k.proofread} to proofread`, `${k.appliedWeek} of ${k.weekly} applied this week`, orgs.length ? `follow up with ${orgs.slice(0, 3).join(', ')}${orgs.length > 3 ? ` and ${orgs.length - 3} more` : ''} today` : '', ...k.interviews.map((j) => `interview ${j.org} ${D.label(j.interview.date)}`), k.stepsDue ? `${plural(k.stepsDue, 'roadmap step')} due` : ''].filter(Boolean).join(' · ');
+    renderRoadmap($, k);
     const run = st.lastRun;
     $('crRun').textContent = run && run.at ? `Last check ${D.rel(D.key(new Date(run.at)))}${run.found != null ? ` · ${plural(run.found, 'new match', 'new matches')}` : ''}${run.drafted ? ` · ${run.drafted} written` : ''}` : 'The daily Career check hasn’t run yet.';
 
@@ -6209,7 +6587,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const appr = of('approved');
     $('crApprovedCard').hidden = !appr.length;
     setHTML($('crApproved'), appr.map(approvedHTML).join(''));
-    const matches = of('new').sort((a, b) => (b.score || 0) - (a.score || 0));
+    const matches = of('new').sort((a, b) => R.rank(st, b) - R.rank(st, a) || (b.score || 0) - (a.score || 0));
     setHTML($('crMatches'), matches.length ? matches.map(matchHTML).join('') : '<li class="empty">No matches yet. The daily Career check adds them.</li>');
     const track = st.jobs.filter((j) => ['applied', 'interview', 'offer', 'no'].includes(j.status)).sort((a, b) => ((b.applied || '') > (a.applied || '') ? 1 : -1));
     setHTML($('crTrack'), track.length ? track.map(trackHTML).join('') : '<li class="empty">Nothing applied yet.</li>');
@@ -6259,6 +6637,20 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const j = jobById(d.practice);
       return j && copy(practiceText(j), 'Copied. Paste it into Claude to practice.');
     }
+    if (d.star) {
+      const p = rmPath(d.star);
+      return p && change({ op: 'path.star', id: p.id, star: !p.star });
+    }
+    if (d.stepDel) return change({ op: 'step.del', id: d.stepDel });
+    if (d.sugAccept) {
+      const r = change({ op: 'suggest.accept', id: d.sugAccept });
+      if (r.ok && r.note) {
+        note = r.note;
+        redraw();
+      }
+      return r;
+    }
+    if (d.sugDismiss) return change({ op: 'suggest.dismiss', id: d.sugDismiss });
     if (d.crUndo) return undoMail(d.crUndo);
     if (d.crDismiss) return CM.inbox && CM.inbox.resolve(d.crDismiss, 'dismissed');
     if (d.expDrop) return change({ op: 'exp.drop', id: d.expDrop });
@@ -6274,6 +6666,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const id = idOf(el);
     const j = id && jobById(id);
+    if (d.rm === 'goal' || d.rm === 'pref') return change({ op: 'roadmap.set', [d.rm]: v });
+    if (d.stepDone) return change({ op: 'step.done', id: d.stepDone, done: el.checked });
     if (d.pack === 'summary' && j) return change({ op: 'pack.set', id, summary: v });
     if (d.reword && j) return change({ op: 'pack.reword', id, bullet: d.reword, text: v });
     if (d.bul && j && j.pack) {
@@ -6311,6 +6705,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const inp = f.querySelector('input');
       return clear(change({ op: 'bullet.add', expId: f.dataset.bulletAdd, text: inp.value }), inp);
     }
+    if (f.id === 'crStepForm') {
+      const body = { op: 'step.add', text: $('crStepText').value, by: $('crStepBy').value };
+      if ($('crStepPath').value) body.paths = [$('crStepPath').value];
+      return clear(change(body), $('crStepText'), $('crStepBy'));
+    }
     if (f.id === 'crSkillForm') return clear(change({ op: 'skill.add', text: $('crSkillNew').value }), $('crSkillNew'));
     if (f.id === 'crWinForm') return clear(change({ op: 'win.add', text: $('crWinNew').value }), $('crWinNew'));
     if (f.id === 'crNeverForm') return clear(change({ op: 'never.add', org: $('crNeverNew').value }), $('crNeverNew'));
@@ -6335,6 +6734,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       <div class="grid">
         <article class="card s12" id="crHeadCard"><header class="card-h"><h3>This week</h3><span class="fine" id="crRun"></span></header>
           <p class="cr-line" id="crLine"></p>
+        </article>
+        <article class="card s12" id="crRoadmapCard"><header class="card-h"><h3>Roadmap</h3><span class="fine" id="crRmHead"></span></header>
+          <label class="field">Where you want to end up<input id="crRmGoal" data-rm="goal" maxlength="200" placeholder="e.g. a steady finance career with good pay and a good work-to-time ratio"></label>
+          <ul class="sc-list" id="crRmNext"></ul>
+          <details class="cr-fold" id="crRmFold"><summary>Paths, steps and suggestions</summary><div id="crRmBody"></div></details>
         </article>
         <article class="card s12" id="crFillCard" hidden><header class="card-h"><h3>Fill these once</h3><span class="fine">every application uses them</span></header>
           <p class="fine">Applications ask these every time. Answer once and Claude uses your words; anything left blank makes it stop and ask you.</p>
@@ -10018,7 +10422,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (W) for (const b of W.billsOn(k)) out.push({ key: 'b' + b.id + k, src: 'wallet', title: `Pay ${b.name}`, sub: `${money(b.amount)} · ${b.kind === 'sub' ? 'subscription' : 'bill'}`, done: false, check: `wallet|bill|${b.id}|${k}` });
     if (CM.deals) for (const d of CM.deals.dueOn(k)) out.push({ key: 'd' + d.id, src: 'deals', title: `Sponsored post: ${d.brand}`, sub: '#ad on screen and in the caption · paid partnership label on', done: false, check: `deals|posted|${d.id}` });
     if (CM.newsletter && CM.newsletter.dueOn(k)) out.push({ key: 'nl' + k, src: 'newsletter', title: 'Send this week’s email', sub: 'drafted in Newsletter', open: 'newsletter' });
-    if (CM.career) for (const c of CM.career.plannerOn(k)) out.push(c.id.startsWith('fu-') ? { key: 'c' + c.id, src: 'career', title: c.title, sub: `${c.sub} · tick once you’ve sent it`, done: false, check: `career|followed|${c.job}` } : { key: 'c' + c.id, src: 'career', title: c.title, sub: [c.sub, c.note].filter(Boolean).join(' · '), open: 'career' });
+    if (CM.career) for (const c of CM.career.plannerOn(k)) out.push(c.id.startsWith('rs-') ? { key: 'c' + c.id, src: 'career', title: c.title, sub: `${c.sub} · tick when done`, done: false, check: `career|step|${c.step}` } : c.id.startsWith('fu-') ? { key: 'c' + c.id, src: 'career', title: c.title, sub: `${c.sub} · tick once you’ve sent it`, done: false, check: `career|followed|${c.job}` } : { key: 'c' + c.id, src: 'career', title: c.title, sub: [c.sub, c.note].filter(Boolean).join(' · '), open: 'career' });
     if (k === D.today() && CM.coach) {
       const t = CM.coach.today();
       out.push({ key: 'coach', src: 'coach', title: t.train ? `Checked in: ${t.train === 'trained' ? 'trained' : 'rest day'}` : 'Check in: trained or rest', sub: CM.coach.status(), done: !!t.train, open: 'coach' });
@@ -10928,7 +11332,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const top = jobs.filter((j) => j.status === 'new').sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 3);
       return `<p>${esc(a.job)}</p><dl class="st-kv"><dt>This week</dt><dd>${k.appliedWeek} of ${k.weekly} applied</dd><dt>Proofread</dt><dd>${k.proofread} waiting</dd>${k.approved ? `<dt>Approved</dt><dd>${k.approved} to send</dd>` : ''}</dl>
         ${ready.length ? `<h3>To proofread</h3>${ready.map((j) => plain(j.title, j.org, 'career')).join('')}` : ''}
-        ${fu.length ? `<h3>Today</h3>${fu.map((x) => (x.id.startsWith('fu-') ? tick(`career|followed|${x.job}`, false, x.title, x.sub, a.col) : plain(x.title, x.sub, 'career'))).join('')}` : ''}
+        ${fu.length ? `<h3>Today</h3>${fu.map((x) => (x.id.startsWith('fu-') ? tick(`career|followed|${x.job}`, false, x.title, x.sub, a.col) : x.id.startsWith('rs-') ? tick(`career|step|${x.step}`, false, x.title, x.sub, a.col) : plain(x.title, x.sub, 'career'))).join('')}` : ''}
         ${!ready.length && top.length ? `<h3>Best matches</h3>${top.map((j) => plain(j.title, `${j.org} · score ${j.score}`, 'career')).join('')}` : ''}
         <div class="st-acts">${open('career', 'Open Career')}</div>`;
     }
