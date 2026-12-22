@@ -21,6 +21,7 @@
 import { fxConfig } from './fxbot.mjs';
 import { BINARY_RULES, PO_RULES, inSession, indicators, srSignal, zoned, enrich, trendAt, ema } from './fxsr.mjs';
 import { JUMP_RULES, JUMP_GROUPS, JUMP_PAIRS, DRIVERS, findJumps, pullbackOf, jumpGroups, perAlert, asBet, moveZ, jumpDriver, driverText, strengthMeter } from './fxjump.mjs';
+import { createSecondSource, compareRows } from './fxsecond.mjs';
 
 const env = (k, d) => (process.env[k] != null && process.env[k] !== '' ? process.env[k] : d);
 
@@ -741,6 +742,31 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     if (dirty && !busy) await save();
   }
 
+  /** Prime's alerts, one per minute: the live ones, or last year's. */
+  const primeAlerts = (list, id = 'prime') => {
+    const G = new Map();
+    const gOf = (x) => { let g = G.get(x); if (!g) G.set(x, (g = jumpGroups(x))); return g; };
+    return perAlert(list.filter((x) => x.book === 'jumpFade' && x.features && x.features.pull != null), (x) => gOf(x).includes(id), gOf);
+  };
+  const histPrime = {}; // last year's never change after start
+  const histOf = (id) => (histPrime[id] ||= primeAlerts(seed, id));
+  const second = createSecondSource({
+    key: env('TWELVE_DATA_API_KEY', ''), readJSON, writeJSON, fetchImpl,
+    queue: () => (s ? [...primeAlerts(s.signals).reverse(), ...[...histOf('prime')].reverse()] : []),
+  });
+  /** The same Prime alerts on both price sources, 15-minute results. */
+  function secondView() {
+    const rows = second.rows();
+    return {
+      ...second.status(),
+      rows: ['prime', 'primeDay', 'primeRoll'].map((id) => {
+        const live = primeAlerts(s.signals, id);
+        const hist = histOf(id);
+        return { id, name: JUMP_GROUPS.find((g) => g.id === id).name, alerts: live.length, histAlerts: hist.length, live: compareRows(live, rows, 15, cfg, score), hist: compareRows(hist, rows, 15, cfg, score) };
+      }),
+    };
+  }
+
   function view() {
     const now = Date.now();
     const mine = s.signals.filter((x) => x.book === 'mine');
@@ -796,8 +822,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
           groups: JUMP_GROUPS.map((g) => {
             const l = asBet(g, perAlert(jumps, (x) => gOf(x).includes(g.id), gOf));
             const h = asBet(g, perAlert(jumpHist, (x) => (g.id === 'all' || (x.features && x.features.pull != null)) && gOf(x).includes(g.id), gOf));
-            return { id: g.id, name: g.name, trial: !!g.trial, flip: !!g.flip, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
+            return { id: g.id, name: g.name, part: g.part || null, trial: !!g.trial, flip: !!g.flip, n: l.length, byExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(l, e, cfg)])), hist: h.length, histByExp: Object.fromEntries(EXPIRIES.map((e) => [e, score(h, e, cfg)])) };
           }),
+          second: secondView(),
           recent: jumps.slice(-20).reverse().map((x) => ({ ...x, groups: gOf(x) })), mult: JUMP_RULES.mult, lookback: JUMP_RULES.lookback,
         };
       })(),
@@ -839,12 +866,19 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       jumpVersions: JUMP_GROUPS.map((g) => ({
         id: g.id,
         name: g.name,
+        part: g.part || null,
         trial: !!g.trial,
         live: byExp(asBet(g, inG(jumps, g.id))),
         thisWeek: byExp(asBet(g, inG(week, g.id))),
         lastYear15: r(score(asBet(g, g.id === 'all' ? inG(hist, g.id) : inG(hist.filter((x) => x.features && x.features.pull != null), g.id)), 15, cfg)),
         separateMoves: moves(inG(jumps, g.id)),
       })),
+      // The same Prime alerts scored on a second company's prices (Twelve Data), 15 minutes
+      secondSource: (() => {
+        const v = secondView();
+        const side = (c) => ({ compared: c.n, oanda: r(c.oanda), second: r(c.second), sameResult: c.same, jumpShowedToo: c.showed });
+        return { on: v.on, error: v.error, versions: v.rows.map((x) => ({ id: x.id, live: { alerts: x.alerts, ...side(x.live) }, lastYear: { alerts: x.histAlerts, ...side(x.hist) } })) };
+      })(),
       jumpByDay: [...new Set(week.map((x) => day(x.t)))].sort().map((d) => {
         const l = week.filter((x) => day(x.t) === d);
         return { day: d, ...Object.fromEntries(['prime', 'all', 'still', 'bestOne'].map((id) => [id, r(score(inG(l, id), 15, cfg))])) };
@@ -902,14 +936,18 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         timer = setInterval(tick, 20_000);
         jumpTimer = setInterval(jumpTick, 3_000);
         tick();
+        await second.load();
+        second.start();
       }
     },
     stop: () => {
+      second.stop();
       clearInterval(timer);
       clearInterval(jumpTimer);
     },
     tick,
     jumpTick,
+    secondTick: second.tick,
     _s: () => s,
     state() {
       if (!configured) return { configured: false };

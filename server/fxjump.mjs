@@ -36,13 +36,18 @@ export function pullbackOf(jump, entry) {
 const still = (f) => f.pull != null && f.pull < 0.25;
 const goodHours = (h) => (h >= 3 && h < 8) || (h >= 12 && h < 19);
 const oneCur = (f) => f.driver != null && f.driver !== 'both';
+const prime = (f, h, pair, z) => !skipped(pair) && still(f) && h >= 12 && h < 18 && (!z || z.weekday !== 'Sun');
 export const JUMP_GROUPS = [
   { id: 'all', name: 'Every 8x jump', test: (f, h, pair) => !skipped(pair) },
   // Prime (owner, Dec 17; data/review/po-deep-review.txt): still going, 12-6 PM New York, Monday-Friday
   // (not Sunday's market open). Counted one per alert, last year 66.7% at 15 minutes (67.8 / 65.6
   // halves, about 2.5 alerts a weekday, most 5:15-6 PM); 6-7 PM was a coin flip (50.3%), mornings and
   // nights 57-58%, Sunday's open 58% vs 66% on other evenings. This is the version the owner trades.
-  { id: 'prime', name: 'Prime: still going, 12–6 PM New York, Mon–Fri', test: (f, h, pair, z) => !skipped(pair) && still(f) && h >= 12 && h < 18 && (!z || z.weekday !== 'Sun') },
+  { id: 'prime', name: 'Prime: still going, 12–6 PM New York, Mon–Fri', test: prime },
+  // Prime in two halves (owner, Dec 22): 5-6 PM is the thin hour right after the 5 PM rollover, so this shows
+  // whether Prime works the rest of the afternoon too. For the results table only, not alert choices.
+  { id: 'primeDay', part: 'prime', name: 'Prime, 12–5 PM only', test: (f, h, pair, z) => prime(f, h, pair, z) && h < 17 },
+  { id: 'primeRoll', part: 'prime', name: 'Prime, 5–6 PM only', test: (f, h, pair, z) => prime(f, h, pair, z) && h >= 17 },
   { id: 'still', name: 'Still going at entry (gave back under 25%)', test: (f, h, pair) => !skipped(pair) && still(f) },
   { id: 'best', name: 'Still going + 3–8 AM or 12–7 PM New York', test: (f, h, pair) => !skipped(pair) && still(f) && goodHours(h) },
   // Currency strength (Dec 11, scripts/fx-jump-research2.mjs): still-going jumps where BOTH currencies
