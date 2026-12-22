@@ -2652,7 +2652,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     $('fxAlertOn').textContent = A.on ? 'Turn off' : 'Turn on';
     $('fxAlertOn').disabled = $('fxAlertTest').disabled = !A.ready;
     // Rebuilt only when it changes, so an opened or closed "Set up your phone" stays that way between polls.
-    const setupKey = `${A.ready}|${A.topic}|${!!A.sent}`;
+    const setupKey = `${A.ready}|${A.topic}|${A.shareTopic}|${!!A.sent}`;
     const setup = $('fxAlertSetup');
     if (setup.dataset.key !== setupKey) {
       setup.dataset.key = setupKey;
@@ -2661,7 +2661,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <li>Install <b>ntfy</b> from the App Store (free).</li>
           <li>In ntfy, tap <b>+</b> and paste this topic: <code id="fxTopic" style="word-break:break-all">${esc(A.topic)}</code> <button class="link" id="fxCopyTopic" type="button">Copy</button></li>
           <li>Tap <b>Send a test</b> above. In iPhone Settings, let ntfy show alerts on the lock screen with sound.</li>
-        </ol><p>Keep the topic private: anyone who has it can see your alerts. Tell Jarvis in chat if you want a new one.</p></details>`
+        </ol><p>Keep the topic private: anyone who has it can see your alerts. Tell Jarvis in chat if you want a new one.</p></details>${
+            A.shareTopic
+              ? `<details class="fine"><summary>Share alerts with friends</summary><ol>
+          <li>They install <b>ntfy</b> from the App Store or Play Store (free).</li>
+          <li>In ntfy, they tap <b>+</b> and paste this topic: <code id="fxShareTopic" style="word-break:break-all">${esc(A.shareTopic)}</code> <button class="link" id="fxCopyShare" type="button">Copy</button></li>
+        </ol><p>They get the trade alerts only, marked as a paper test. Anyone with this topic can read it and post to it, so only give it to people you trust. Don't charge for it.</p></details>`
+              : ''
+          }`
         : '<p class="fine">The server needs its alert topic first. Ask Jarvis in chat to set up phone alerts.</p>';
     }
     const log = A.log || [];
@@ -2745,8 +2752,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       pull();
     });
     root.addEventListener('click', (e) => {
-      if (!e.target.closest || !e.target.closest('#fxCopyTopic')) return;
-      const topic = st && st.alerts && st.alerts.topic;
+      const share = e.target.closest && e.target.closest('#fxCopyShare');
+      if (!share && !(e.target.closest && e.target.closest('#fxCopyTopic'))) return;
+      const topic = st && st.alerts && (share ? st.alerts.shareTopic : st.alerts.topic);
       if (!topic) return;
       const done = (ok) => ($('fxAlertMsg').textContent = ok ? 'Topic copied. Paste it in ntfy.' : 'Copy failed: select the topic and copy it.');
       if (navigator.clipboard) navigator.clipboard.writeText(topic).then(() => done(true), () => done(false));

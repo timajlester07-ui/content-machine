@@ -348,6 +348,10 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
 
   /* ---------- phone alerts ---------- */
   const NTFY = { url: env('NTFY_URL', 'https://ntfy.sh').replace(/\/$/, ''), topic: env('NTFY_TOPIC', ''), click: env('PUBLIC_URL', '') };
+  // A second channel he can give to friends: the trade alerts only, never the site address. His own topic also
+  // carries the morning message, so it is never used for this.
+  const SHARE = env('FX_SHARE_TOPIC', '') === NTFY.topic ? '' : env('FX_SHARE_TOPIC', '');
+  const SHARE_NOTE = 'Paper test, not financial advice.';
   let alertError = '';
   const alertedMin = new Map(); // jump minute -> when its alert went out (a late pair in the same minute is the same move)
   const alertsOf = () => (s.alerts ||= { on: true, group: 'prime', sent: 0, log: [] });
@@ -355,6 +359,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     if (!NTFY.topic) throw new Error('NTFY_TOPIC is not set on the server');
     const body = { topic: NTFY.topic, title: msg.title, message: msg.message, priority: msg.priority, tags: msg.tags };
     if (/^https:\/\//.test(NTFY.click)) body.click = NTFY.click;
+    await post(body);
+  }
+  async function post(body) {
     const r = await doFetch(NTFY.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error(`ntfy answered ${r.status}`);
   }
@@ -371,6 +378,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     for (const [m, list] of byMin) {
       alertedMin.set(m, now);
       const msg = jumpAlert(list);
+      // Sent alongside his, so a slow or failed friends copy never delays or marks his own alert.
+      if (SHARE) post({ topic: SHARE, title: msg.title, message: `${msg.message}\n${SHARE_NOTE}`, priority: msg.priority, tags: msg.tags }).catch((e) => console.warn(`Friends alert: ${e.message}`));
       try {
         await push(msg);
         const sentAt = Date.now();
@@ -769,7 +778,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       strength,
       alerts: (() => {
         const a = alertsOf();
-        return { ready: !!NTFY.topic, on: a.on, group: a.group, groups: ALERT_GROUPS, sent: a.sent, log: a.log.slice(-10).reverse(), error: alertError, topic: NTFY.topic || null, server: NTFY.url };
+        return { ready: !!NTFY.topic, on: a.on, group: a.group, groups: ALERT_GROUPS, sent: a.sent, log: a.log.slice(-10).reverse(), error: alertError, topic: NTFY.topic || null, shareTopic: SHARE || null, server: NTFY.url };
       })(),
       jumps: (() => {
         // Counted one per alert (owner, Dec 17): pairs jumping in the same minute are one move.
