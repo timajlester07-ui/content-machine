@@ -20,6 +20,7 @@ import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
 import { loadMoney } from './money.mjs';
 import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
+import { createLinked } from './linked.mjs';
 import { loadFood, photoBytes, photoStore } from './food.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -575,6 +576,27 @@ await paBot.start();
 const fxBot = createFxCalls({ readJSON, writeJSON });
 await fxBot.start();
 
+// ---- Linked balances: savings and investing, read through Plaid (look-only; see linked.mjs) ----
+const linked = createLinked({
+  readJSON,
+  writeJSON,
+  publicUrl: PUBLIC_URL,
+  onBalances: async (sums) => {
+    const body = { op: 'accounts' };
+    for (const k of ['savings', 'investing']) if (sums[k] >= 0) body[k] = { balance: sums[k] };
+    if (Object.keys(body).length > 1 && Money.op(store.wallet, body, nyDay(), walletId).ok) await writeJSON('store.json', store);
+  },
+});
+await linked.start();
+let linkedAt = 0;
+async function linkedTick() {
+  if (Date.now() - linkedAt < 6 * 3600_000) return; // Wallet also asks each time it opens
+  linkedAt = Date.now();
+  await linked.refresh().catch((e) => console.error('Linked balances:', e.message));
+}
+setTimeout(linkedTick, 90_000).unref();
+setInterval(linkedTick, 15 * 60_000).unref();
+
 // ---- Claude (optional) ----
 let claude = null;
 if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
@@ -866,6 +888,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, r.ok ? 200 : 400, { ...r, wallet: store.wallet });
     }
 
+    // Linked balances (passcode only): what's linked, and { op: 'refresh', force } | { op: 'link', kind, id } | { op: 'remove', id }.
+    // /linked is where the bank's sign-in sends you back.
+    if (p === '/linked') {
+      res.writeHead(302, { location: '/#wallet' });
+      return res.end();
+    }
+    if (p === '/api/linked' && req.method === 'GET') return send(res, 200, linked.state());
+    if (p === '/api/linked' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)) || '{}') || {};
+      const r = b.op === 'refresh' ? await linked.refresh(b.force === true) : b.op === 'link' ? await linked.link(String(b.kind || ''), String(b.id || '')) : b.op === 'remove' ? await linked.remove(String(b.id || '')) : { ok: false, error: 'Unknown change' };
+      return send(res, r.ok ? 200 : 400, { ...r, linked: linked.state(), wallet: store.wallet });
+    }
+
     // Coach's food log. His changes (passcode) come one at a time and get the record back; a photo meal saves its
     // picture as a file. The content loop reads what's waiting and posts estimates (job token or passcode).
     if (p === '/api/food' && req.method === 'POST') {
@@ -1155,5 +1190,6 @@ server.listen(PORT, HOST, () => {
   console.log('  Trading bot: paper money on real Solana prices (DexScreener + RugCheck)');
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   console.log(`  PO Bot: ${fxBot.state().configured ? 'paper calls and puts whenever the currency market is open, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
+  console.log(`  Linked balances: ${linked.state().on ? 'on (Plaid, look-only)' : 'off (add PLAID_CLIENT_ID and PLAID_SECRET)'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
 });

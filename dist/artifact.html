@@ -436,6 +436,15 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .w-mail small { font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
 .w-mail small.w-src { color: var(--faint); }
 .w-undone { opacity: 0.5; }
+.w-link { margin-bottom: 14px; }
+.w-link-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.w-link-h .w-h4 { margin: 0; }
+.w-live { font-size: 18px; }
+.w-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-stale { color: var(--warn); font-size: 12.5px; margin: 6px 0 0; }
+.w-mail small.w-stale { color: var(--warn); margin: 0; }
+.w-stale:empty { display: none; }
+.w-setup { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
 .w-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255, 176, 59, 0.45); color: var(--warn); font-size: 13px; }
 .w-sum { font-size: 13.5px; margin: 12px 0 0; overflow-wrap: anywhere; }
 .w-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -4345,8 +4354,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 /*
  * Wallet: personal money, look-only. Spending (logged from your email by a daily check, typed in, or
  * imported from a bank CSV), bills and subscriptions, a money plan (cushion, interest, trips, investing),
- * trips with their own fund, and the savings, checking and investing balances you type in.
- * It never connects to a bank and can't move money.
+ * trips with their own fund, and savings, checking and investing balances: typed in, or read live through
+ * Plaid (look-only, /api/linked). It never sees a bank password and can't move money.
  * The server keeps the record under 'wallet': the page sends one change at a time to POST /api/wallet and
  * takes the copy it sends back. The rules are js/money-rules.js, shared with the server, so a change
  * shows at once here and lands the same way there.
@@ -4412,6 +4421,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       });
     }
     refreshInbox();
+    if (root) refreshLinked();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') pull();
@@ -4448,6 +4458,67 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         told();
       })
       .catch(() => {});
+
+  // Balances read live through Plaid. The server holds the links; this is only names, amounts and times.
+  let linked = null;
+  let linkBusy = '';
+  let linkMsg = '';
+  const LINK_KINDS = [['savings', 'Savings', 'High yield savings, like American Express'], ['investing', 'Investing', 'Brokerage, like Robinhood']];
+  const linkFor = (kind) => (linked ? linked.items.filter((i) => i.kind === kind) : []);
+  async function linkedOp(body, busy) {
+    if (!CM.server || linkBusy) return null;
+    linkBusy = busy;
+    redraw();
+    let j = null;
+    try {
+      const r = await fetch('/api/linked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      j = await r.json();
+    } catch (e) {
+      j = { ok: false, error: 'Couldn’t reach Jarvis. Try again.' };
+    }
+    linkBusy = '';
+    if (j.linked) linked = j.linked;
+    if (okState(j.wallet)) take(j.wallet);
+    linkMsg = j.ok ? '' : j.error || 'That didn’t work.';
+    redraw();
+    return j;
+  }
+  function refreshLinked() {
+    if (!CM.server) return;
+    fetch('/api/linked')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !Array.isArray(d.items)) return;
+        linked = d;
+        redraw();
+        if (d.on && (d.items.length || d.pending)) linkedOp({ op: 'refresh' }, 'refresh');
+      })
+      .catch(() => {});
+  }
+  async function startLink(kind, id) {
+    const j = await linkedOp({ op: 'link', kind, id }, 'link');
+    if (j && j.ok && /^https:\/\//.test(j.url)) location.href = j.url;
+  }
+  const ago = (iso) => {
+    const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+  };
+  function linkedHTML() {
+    if (!linked) return '<p class="empty">Checking…</p>';
+    if (!linked.on)
+      return `<ol class="w-setup"><li>Make a free Plaid account at <a href="https://dashboard.plaid.com/signup" target="_blank" rel="noopener">dashboard.plaid.com</a> and choose the Trial plan.</li><li>Under Developers, Keys, copy the client ID and the <b>Production</b> secret.</li><li>In Railway, open the jarvis service, Variables, and add them as <code>PLAID_CLIENT_ID</code> and <code>PLAID_SECRET</code>.</li></ol><p class="fine">Then the buttons to link each account show up here.</p>`;
+    return `<ul class="sc-list">${LINK_KINDS.map(([kind, label, hint]) => {
+      const list = linkFor(kind);
+      if (!list.length) return `<li class="w-mail"><div><b>${label}</b><small>${hint}</small></div><button class="btn small" type="button" data-link="${kind}"${linkBusy ? ' disabled' : ''}>Link</button></li>`;
+      return list
+        .map((i) => {
+          const when = i.at ? `${i.daily ? 'Daily balance' : i.error ? 'Last live balance' : 'Live'} · ${ago(i.at)}` : 'No balance yet';
+          const parts = i.accounts.length > 1 ? `<small>${i.accounts.map((a) => `${esc(a.name)} ${f.usd(a.balance)}`).join(' · ')}</small>` : '';
+          return `<li class="w-mail"><div><b>${esc(i.name)}</b><small>${label} · ${when}</small>${parts}${i.error ? `<small class="w-stale">${esc(i.error)}</small>` : ''}</div><b class="num w-live">${i.total == null ? '—' : f.usd(i.total)}</b><div class="w-acts">${i.needsLogin ? `<button class="btn small" type="button" data-link="${kind}" data-link-id="${esc(i.id)}"${linkBusy ? ' disabled' : ''}>Sign in again</button>` : ''}<button class="btn small" type="button" data-unlink="${esc(i.id)}"${linkBusy ? ' disabled' : ''}>Disconnect</button></div></li>`;
+        })
+        .join('');
+    }).join('')}</ul>${linked.pending ? '<p class="fine">Waiting for a sign-in to finish. If you just finished one, tap Refresh.</p>' : ''}`;
+  }
 
   const monthOf = (k) => String(k).slice(0, 7);
   const thisMonth = () => monthOf(D.today());
@@ -4807,6 +4878,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     if (document.activeElement !== paySel) paySel.innerHTML = srcs.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     if (document.activeElement !== $('wPayAmt') && !$('wPayAmt').value && srcs[0] && srcs[0].usual) $('wPayAmt').placeholder = String(srcs[0].usual);
 
+    // Linked balances
+    $('wLinked').innerHTML = linkedHTML();
+    $('wLinkMsg').textContent = linkMsg;
+    $('wLinkRef').hidden = !(linked && linked.on && (linked.items.length || linked.pending));
+    $('wLinkRef').disabled = !!linkBusy;
+    $('wLinkRef').textContent = linkBusy === 'refresh' ? 'Checking…' : 'Refresh';
+    for (const [kind, id] of [['savings', 'wSavBal'], ['investing', 'wInvBal']]) $(id).disabled = linkFor(kind).some((i) => i.total != null);
+
     // Accounts
     const sv = st.accounts.savings;
     setVal($('wSavBal'), sv.balance);
@@ -4868,6 +4947,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (b.dataset.mailDo) applyMail(it);
       return resolveMail(id, b.dataset.mailDo ? 'done' : 'dismissed');
     }
+    if (b.dataset.link) return startLink(b.dataset.link, b.dataset.linkId || '');
+    if (b.dataset.unlink) return confirm('Disconnect this account? The last balance stays, and you can type over it.') && linkedOp({ op: 'remove', id: b.dataset.unlink }, 'remove');
+    if (b.id === 'wLinkRef') return linkedOp({ op: 'refresh', force: true }, 'refresh');
     if (b.dataset.mailUndo) return undoMail(b.dataset.mailUndo);
     if (b.dataset.delBill) return change({ op: 'bill.del', id: b.dataset.delBill });
     if (b.dataset.delTx) return change({ op: 'tx.del', id: b.dataset.delTx });
@@ -4986,7 +5068,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels.wallet = {
     eyebrow: 'Wallet · look-only',
-    sub: 'Spending logged from your email, bills, and a money plan for savings, trips and investing. It never connects to your bank and can’t move money.',
+    sub: 'Spending logged from your email, bills, and a money plan for savings, trips and investing. It can show balances live, look-only. It never sees a bank password and can’t move money.',
     status: () => W.status(),
     summary: () => {
       const due = W.billsDue(7);
@@ -4996,7 +5078,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const trips = p.trips.length ? ` Trips: ${p.trips.map((t) => (t.cost == null ? `${t.name} (${when(t.date)}, no cost yet)` : `${t.name} (${when(t.date)}, ${f.usd0(t.monthly)} a month from pay)`)).join('; ')}.` : '';
       const ac = st.accounts;
       const bal = [['savings', ac.savings.balance], ['checking', ac.checking.balance], ['investing', ac.investing.balance]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${f.usd0(v)}`);
-      const accts = bal.length ? ` Balances he typed: ${bal.join(', ')}.` : '';
+      const accts = bal.length ? ` Balances${linked && linked.items.length ? ` (live from Plaid: ${linked.items.map((i) => i.kind).join(', ')}; the rest typed)` : ' he typed'}: ${bal.join(', ')}.` : '';
       return `Wallet: ${W.status()}.${accts}${mail.length ? ` From email, waiting for a look: ${mail.join('; ')}.` : ''}${due.length ? ` Bills this week: ${due.map((x) => `${x.bill.name} ${f.usd(x.bill.amount)} ${D.rel(x.date)}`).join(', ')}.` : ''}${plan}${trips}${st.goal ? ` Savings goal ${st.goal.name}: ${f.usd0(st.goal.saved)} of ${f.usd0(st.goal.target)}.` : ''}`;
     },
     mount(el) {
@@ -5020,7 +5102,13 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <div class="row tight"><label class="field" style="max-width:200px">Monthly take-home<input id="wTake" type="number" min="0" step="10" placeholder="after taxes"></label><button class="btn small" type="button" id="wTakeUse" hidden style="align-self:flex-end"></button></div>
           <div id="wPlan"></div>
         </article>
-        <article class="card s5" id="wAcctCard"><header class="card-h"><h3>Accounts</h3><span class="fine">you type these</span></header>
+        <article class="card s5" id="wAcctCard"><header class="card-h"><h3>Accounts</h3><span class="fine">linked balances fill in, type the rest</span></header>
+          <section class="w-link" id="wLinkCard">
+            <div class="w-link-h"><h4 class="w-h4">Linked balances</h4><button class="btn small" type="button" id="wLinkRef" hidden>Refresh</button></div>
+            <div id="wLinked"></div>
+            <p class="w-stale" id="wLinkMsg" role="status" aria-live="polite"></p>
+            <p class="fine">You sign in on the bank’s own page. Jarvis only reads the balance: no password, no transfers, no trades.</p>
+          </section>
           <div class="row tight">
             <label class="field">Savings balance<input id="wSavBal" type="number" min="0" step="1"><small class="w-asof" id="wSavAsOf"></small></label>
             <label class="field">Savings APY %<input id="wSavApy" type="number" min="0" step="0.01"><small class="w-asof" id="wApyAsOf"></small></label>
@@ -5089,7 +5177,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           <ul class="cardlist">
             <li>On your bank’s website, open the account, choose Download or Export, and pick CSV for the last month or two. Then tap Import bank CSV here.</li>
             <li>Rows already here are skipped (including purchases the email check logged), so importing the same month twice is fine. Categories are guessed from the store name.</li>
-            <li>The file is read in your browser and saved only in your Jarvis. Wallet never logs in to your bank and can’t move money.</li>
+            <li>The file is read in your browser and saved only in your Jarvis. Wallet never sees your bank password and can’t move money.</li>
           </ul>
         </article>
       </div>`;
