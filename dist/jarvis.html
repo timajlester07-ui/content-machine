@@ -2696,7 +2696,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const log = A.log || [];
     $('fxAlertLog').innerHTML = `${A.error ? `<p class="fine down">Last alert failed: ${esc(A.error)}</p>` : ''}${
       log.length
-        ? `<table class="tbl"><tbody>${log.map((x) => `<tr><td class="num">${etDay(x.t)} ${etTime(x.t)}</td><td>${esc(x.title)}${x.n > 1 ? ` <small class="fine">+${x.n - 1} same minute</small>` : ''}${x.lag != null ? ` <small class="fine">sent ${x.lag}s after the minute closed</small>` : ''}</td></tr>`).join('')}</tbody></table>`
+        ? `<table class="tbl"><tbody>${log.map((x) => `<tr><td class="num">${etDay(x.t)} ${etTime(x.t)}</td><td>${esc(x.title)}${x.result != null ? ` <b class="${x.result > 0 ? 'up' : x.result < 0 ? 'down' : 'fine'}">${x.result > 0 ? 'Won' : x.result < 0 ? 'Lost' : 'Tie'}</b>` : ''}${x.n > 1 ? ` <small class="fine">+${x.n - 1} same minute</small>` : ''}${x.lag != null ? ` <small class="fine">sent ${x.lag}s after the minute closed</small>` : ''}</td></tr>`).join('')}</tbody></table>`
         : `<p class="fine">${A.sent ? '' : 'No alerts sent yet.'}</p>`
     }<p class="fine">${A.sent} alert${A.sent === 1 ? '' : 's'} sent so far. Alerts come only while the bot is running and the market is open${A.group === 'prime' ? '; Prime only sends 12–6 PM New York, Monday to Friday (about 2–3 a day, most 5:15–6 PM)' : ' (Sunday evening to Friday afternoon, New York)'}.</p>`;
   }
@@ -2726,7 +2726,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <article class="card s12"><header class="card-h"><h3>Prime by time of day</h3><span class="fine">and on a second price source</span></header><div class="tbl-wrap" id="fxSecond"></div></article>
         <article class="card s12" id="fxAlerts">
           <header class="card-h"><h3>Phone alerts</h3><span class="pills"><span class="pill" id="fxAlertState"></span></span></header>
-          <p class="fine">When a jump passes the version you pick, your phone gets PUT or CALL, the pair and the price. Every trade is a 15-minute expiry. Get in within 45 seconds (a minute late won about 66% instead of 70% last year) and skip it after 3 minutes. Skip it if you can't see the jump on Pocket Option's 1-minute chart or the payout is under 85%. Pairs that jump in the same minute are one move, so they come as one alert. Nothing is placed for you.</p>
+          <p class="fine">You get up to three messages. <b>Get ready</b>: a big jump just happened and a trade may follow in about a minute, so don't enter yet. <b>PUT or CALL</b> with the pair and price: that's the trade, always a 15-minute expiry. Then <b>WON or LOST</b> when the 15 minutes are up, on OANDA's prices, so a close one can differ on Pocket Option. If a setup falls apart, a silent <b>No trade</b> tells you to skip it. Get in within 45 seconds (a minute late won about 66% instead of 70% last year) and skip it after 3 minutes. Skip it if you can't see the jump on Pocket Option's 1-minute chart or the payout is under 85%. Pairs that jump in the same minute are one move, so they come as one alert. Nothing is placed for you.</p>
           <div class="row">
             <label class="fine" for="fxAlertGroup">Alert me for</label>
             <select id="fxAlertGroup">

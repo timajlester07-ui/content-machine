@@ -58,7 +58,12 @@ const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
  * in the same minute are one move, so they come as one alert, for the pickiest of them. Kept short on
  * the owner's request: PUT or CALL, the pair and the price (the trade is always a 15-minute expiry).
  * Alerts for other pairs keep coming while a trade runs; the same pair can't jump again for 15 minutes
- * (JUMP_RULES.gapMin). */
+ * (JUMP_RULES.gapMin).
+ * Around each trade alert (owner, Dec 23), on his own topic only: a "Get ready" when the jump candle closes,
+ * about a minute before the bet is known; a silent "No trade" if it came back first; and WON, LOST or TIE
+ * at the 15-minute expiry, on the same prices as the results table. */
+export const ALERT_EXPIRY = 15;
+const RESULT_LATE = 30 * 60000; // a result this long after the expiry (the server was off) isn't pushed
 export const ALERT_GROUPS = ['prime', 'still', 'best', 'oneCur', 'bestOne'];
 const ALERT_RANK = ['bestOne', 'best', 'oneCur', 'prime', 'still'];
 const alertRank = (rec) => {
@@ -386,12 +391,80 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         const sentAt = Date.now();
         a.sent++;
         // lag: seconds from the moment the bet became known (the entry minute's close) to the push
-        a.log.push({ t: sentAt, title: msg.title, n: list.length, lag: Math.round((sentAt - msg.top.t) / 1000) });
+        (a.waiting ||= []).push({ id: msg.top.id, title: msg.title });
+        a.log.push({ id: msg.top.id, t: sentAt, title: msg.title, n: list.length, lag: Math.round((sentAt - msg.top.t) / 1000) });
         if (a.log.length > 20) a.log.splice(0, a.log.length - 20);
         alertError = '';
       } catch (e) {
         alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
       }
+      dirty = true;
+    }
+  }
+
+  const warned = new Map(); // jump minute -> the pairs in its "Get ready", until the trade alert or the all-clear
+  /** Jumps whose candle just closed: the bet is only known a minute later, so this says get ready, not enter. */
+  async function sendWarnings(list, now) {
+    const a = alertsOf();
+    if (!a.on || !NTFY.topic) return;
+    const byMin = new Map();
+    for (const x of list) {
+      if (!x.groups.includes(a.group) || now - x.barT > 40000 || warned.has(x.barT) || alertedMin.has(x.barT)) continue;
+      if (!byMin.has(x.barT)) byMin.set(x.barT, []);
+      byMin.get(x.barT).push(x);
+    }
+    for (const [m, xs] of byMin) {
+      xs.sort((x, y) => alertRank(x) - alertRank(y) || y.features.jumpX - x.features.jumpX);
+      const [top, ...rest] = xs;
+      warned.set(m, xs.map((x) => x.pair));
+      try {
+        await push({
+          title: `Get ready: ${top.side.toUpperCase()} ${nice(top.pair)}${rest.length ? ` +${rest.length}` : ''}`,
+          message: `Setting up now. Don’t enter yet: wait for the trade alert in about a minute.${rest.length ? ` Also ${rest.slice(0, 3).map((x) => nice(x.pair)).join(', ')}.` : ''}`,
+          priority: 4,
+          tags: ['eyes'],
+        });
+        alertError = '';
+      } catch (e) {
+        warned.delete(m); // no all-clear for a warning that never arrived
+        alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
+      }
+    }
+  }
+  /** Warned, but the next minute gave no trade: say so without a sound. */
+  async function callOff(due) {
+    for (const [m, pairs] of warned) {
+      if (alertedMin.has(m)) warned.delete(m);
+      else if (due > m && pairs.every((p) => (lastEnd[`${p}|jump`] || 0) > m)) {
+        warned.delete(m);
+        await push({ title: `No trade: ${pairs.map(nice).slice(0, 2).join(', ')}`, message: 'The setup didn’t hold. Skip this one.', priority: 2, tags: ['no_entry_sign'] }).catch(() => {});
+      }
+    }
+  }
+  /** WON, LOST or TIE for each trade alert, once its 15 minutes are up. Kept in the record, so a restart can't lose one. */
+  async function sendResults(now) {
+    const a = alertsOf();
+    for (const w of [...(a.waiting || [])]) {
+      const sg = s.signals.find((x) => x.id === w.id);
+      const res = sg && sg.res[ALERT_EXPIRY];
+      if (sg && !res) continue;
+      const row = a.log.find((x) => x.id === w.id);
+      if (row && res && res.r != null) row.result = res.r;
+      if (a.on && NTFY.topic && res && res.r != null && now - sg.t < ALERT_EXPIRY * 60000 + RESULT_LATE) {
+        try {
+          await push({
+            title: `${res.r > 0 ? 'WON' : res.r < 0 ? 'LOST' : 'TIE'}: ${w.title}`,
+            message: `Price ${pxFmt(sg.pair, sg.entry)} → ${pxFmt(sg.pair, res.px)} after ${ALERT_EXPIRY} minutes`,
+            priority: 4,
+            tags: [res.r > 0 ? 'white_check_mark' : res.r < 0 ? 'x' : 'heavy_minus_sign'],
+          });
+          alertError = '';
+        } catch (e) {
+          alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
+          continue; // try again on the next pass
+        }
+      }
+      a.waiting = a.waiting.filter((x) => x !== w);
       dirty = true;
     }
   }
@@ -605,6 +678,15 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       fresh.push(pair);
     }
     if (fetched) strength = { at: now, list: strengthMeter(jumpBars, 60) };
+    // Currency strength in the jump minute: one pair, one currency, or the whole market?
+    const driverAt = (pair, bar) => jumpDriver(pair, bar.c > bar.o, (p) => {
+      const b = jumpBars[p];
+      if (!b) return null;
+      const i = b.findIndex((x) => x.t === bar.t);
+      return i < 0 ? null : moveZ(b, i);
+    });
+    // Never the same pair twice within 15 minutes, even across a restart (findJumps already does this on the candles)
+    const recent = (pair, end) => s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && end - x.barT < JUMP_RULES.gapMin * 60000 && x.barT <= end);
     // 2. A jump in the candle before the last one, on any pair
     const made = [];
     for (const pair of fresh) {
@@ -614,18 +696,10 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (!prev || last.t !== prev.end || !inWindow(last.end)) continue;
       const j = findJumps(bars).find((x) => x.i === bars.length - 2);
       if (!j) continue;
-      // Never the same pair twice within 15 minutes, even across a restart (findJumps already does this on the candles)
-      if (s.signals.some((x) => x.book === 'jumpFade' && x.pair === pair && prev.end - x.barT < JUMP_RULES.gapMin * 60000 && x.barT <= prev.end)) continue;
+      if (recent(pair, prev.end)) continue;
       const near = newsNear(s.news.events, pair, last.end, cfg);
       const pull = pullbackOf(prev, last);
-      // Currency strength in the jump minute: one pair, one currency, or the whole market?
-      const zOf = (p) => {
-        const b = jumpBars[p];
-        if (!b) return null;
-        const i = b.findIndex((x) => x.t === prev.t);
-        return i < 0 ? null : moveZ(b, i);
-      };
-      const st = jumpDriver(pair, prev.c > prev.o, zOf);
+      const st = driverAt(pair, prev);
       const rec = {
         id: `jumpFade-${pair}-1m-${prev.end}`, book: 'jumpFade', pair, chart: '1m', side: j.side, barT: prev.end, t: last.end, entry: last.c,
         why: `1-minute candle ${j.x}x the usual size ${j.side === 'put' ? 'up' : 'down'} at ${etClock(prev.t)}; betting it comes back`,
@@ -647,6 +721,20 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       think(`Jump: ${nice(pair)} moved ${j.x}x its usual 1-minute size ${j.side === 'put' ? 'up' : 'down'} (${pxFmt(pair, prev.o)} to ${pxFmt(pair, prev.c)}). Test bet against it: ${j.side.toUpperCase()} at ${pxFmt(pair, last.c)}, a minute later; ${how}. Strength: ${driverText(pair, st.driver)}. ${grade}${near.length ? ` News: ${rec.news.join('; ')}.` : ''}`);
     }
     if (made.length) await sendJumpAlerts(made, Date.now());
+    await callOff(due);
+    // 3. A jump in the candle that just closed: a trade may follow in a minute if it keeps going
+    const forming = [];
+    for (const pair of fresh) {
+      const bars = jumpBars[pair];
+      const last = bars[bars.length - 1];
+      const t = last.end + 60000;
+      if (!inWindow(t) || recent(pair, last.end)) continue;
+      const j = findJumps(bars).find((x) => x.i === bars.length - 1);
+      if (!j) continue;
+      const rec = { pair, side: j.side, barT: last.end, t, features: { jumpX: j.x, pull: 0, driver: driverAt(pair, last).driver } };
+      forming.push({ ...rec, groups: jumpGroups(rec) });
+    }
+    if (forming.length) await sendWarnings(forming, Date.now());
     if (failed) throw failed;
   }
 
@@ -708,6 +796,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
         if (open && s.running) for (const ch of CHARTS) await scanChart(ch, now, px);
         await enterPending(now, px);
         await settle(now, px);
+        await sendResults(now);
         learn();
       }
       lastError = '';
@@ -989,7 +1078,7 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     async testAlert() {
       if (!s) return { ok: false, error: 'The PO Bot is still starting.' };
       try {
-        await push({ title: 'Jarvis test alert', message: 'Phone alerts work. A real one looks like "PUT EUR/JPY" with "Price 150.220". Trade it at a 15-minute expiry.', priority: 4, tags: ['white_check_mark'] });
+        await push({ title: 'Jarvis test alert', message: 'Phone alerts work. A real one looks like "PUT EUR/JPY" with "Price 150.220". You get a "Get ready" about a minute before, and WON or LOST after 15 minutes.', priority: 4, tags: ['white_check_mark'] });
         alertError = '';
         return { ok: true };
       } catch (e) {
