@@ -270,7 +270,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
               ? `<details class="fine"><summary>Share alerts with friends</summary><ol>
           <li>They install <b>ntfy</b> from the App Store or Play Store (free).</li>
           <li>In ntfy, they tap <b>+</b> and paste this topic: <code id="fxShareTopic" style="word-break:break-all">${esc(A.shareTopic)}</code> <button class="link" id="fxCopyShare" type="button">Copy</button></li>
-        </ol><p>They get the trade alerts only, marked as a paper test. Anyone with this topic can read it and post to it, so only give it to people you trust. Don't charge for it.</p></details>`
+        </ol><p>They get the same trade messages as you (get ready, the trade, won or lost), marked as a paper test, and nothing else from Jarvis. Anyone with this topic can read it and post to it, so only give it to people you trust. Don't charge for it.</p></details>`
               : ''
           }`
         : '<p class="fine">The server needs its alert topic first. Ask Jarvis in chat to set up phone alerts.</p>';

@@ -59,7 +59,7 @@ const FF_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
  * the owner's request: PUT or CALL, the pair and the price (the trade is always a 15-minute expiry).
  * Alerts for other pairs keep coming while a trade runs; the same pair can't jump again for 15 minutes
  * (JUMP_RULES.gapMin).
- * Around each trade alert (owner, Dec 23), on his own topic only: a "Get ready" when the jump candle closes,
+ * Around each trade alert (owner, Dec 23), to him and the friends channel: a "Get ready" when the jump candle closes,
  * about a minute before the bet is known; a silent "No trade" if it came back first; and WON, LOST or TIE
  * at the 15-minute expiry, on the same prices as the results table. */
 export const ALERT_EXPIRY = 15;
@@ -354,8 +354,8 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
 
   /* ---------- phone alerts ---------- */
   const NTFY = { url: env('NTFY_URL', 'https://ntfy.sh').replace(/\/$/, ''), topic: env('NTFY_TOPIC', ''), click: env('PUBLIC_URL', '') };
-  // A second channel he can give to friends: the trade alerts only, never the site address. His own topic also
-  // carries the morning message, so it is never used for this.
+  // A second channel he can give to friends: the trade messages only (heads-up, alert, result), never the site
+  // address. His own topic also carries the morning message, so it is never used for this.
   const SHARE = env('FX_SHARE_TOPIC', '') === NTFY.topic ? '' : env('FX_SHARE_TOPIC', '');
   const SHARE_NOTE = 'Paper test, not financial advice.';
   let alertError = '';
@@ -366,6 +366,10 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     const body = { topic: NTFY.topic, title: msg.title, message: msg.message, priority: msg.priority, tags: msg.tags };
     if (/^https:\/\//.test(NTFY.click)) body.click = NTFY.click;
     await post(body);
+  }
+  /** The friends copy, sent alongside his, so a slow or failed one never delays or marks his own. */
+  function share(msg) {
+    if (SHARE) post({ topic: SHARE, title: msg.title, message: `${msg.message}\n${SHARE_NOTE}`, priority: msg.priority, tags: msg.tags }).catch((e) => console.warn(`Friends alert: ${e.message}`));
   }
   async function post(body) {
     const r = await doFetch(NTFY.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
@@ -384,20 +388,21 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
     for (const [m, list] of byMin) {
       alertedMin.set(m, now);
       const msg = jumpAlert(list);
-      // Sent alongside his, so a slow or failed friends copy never delays or marks his own alert.
-      if (SHARE) post({ topic: SHARE, title: msg.title, message: `${msg.message}\n${SHARE_NOTE}`, priority: msg.priority, tags: msg.tags }).catch((e) => console.warn(`Friends alert: ${e.message}`));
+      share(msg);
+      const wait = { id: msg.top.id, title: msg.title, mine: false, friends: !!SHARE }; // who still gets the result
       try {
         await push(msg);
         const sentAt = Date.now();
         a.sent++;
         // lag: seconds from the moment the bet became known (the entry minute's close) to the push
-        (a.waiting ||= []).push({ id: msg.top.id, title: msg.title });
+        wait.mine = true;
         a.log.push({ id: msg.top.id, t: sentAt, title: msg.title, n: list.length, lag: Math.round((sentAt - msg.top.t) / 1000) });
         if (a.log.length > 20) a.log.splice(0, a.log.length - 20);
         alertError = '';
       } catch (e) {
         alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
       }
+      if (wait.mine || wait.friends) (a.waiting ||= []).push(wait);
       dirty = true;
     }
   }
@@ -417,16 +422,18 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       xs.sort((x, y) => alertRank(x) - alertRank(y) || y.features.jumpX - x.features.jumpX);
       const [top, ...rest] = xs;
       warned.set(m, xs.map((x) => x.pair));
+      const msg = {
+        title: `Get ready: ${top.side.toUpperCase()} ${nice(top.pair)}${rest.length ? ` +${rest.length}` : ''}`,
+        message: `Setting up now. Don’t enter yet: wait for the trade alert in about a minute.${rest.length ? ` Also ${rest.slice(0, 3).map((x) => nice(x.pair)).join(', ')}.` : ''}`,
+        priority: 4,
+        tags: ['eyes'],
+      };
+      share(msg);
       try {
-        await push({
-          title: `Get ready: ${top.side.toUpperCase()} ${nice(top.pair)}${rest.length ? ` +${rest.length}` : ''}`,
-          message: `Setting up now. Don’t enter yet: wait for the trade alert in about a minute.${rest.length ? ` Also ${rest.slice(0, 3).map((x) => nice(x.pair)).join(', ')}.` : ''}`,
-          priority: 4,
-          tags: ['eyes'],
-        });
+        await push(msg);
         alertError = '';
       } catch (e) {
-        warned.delete(m); // no all-clear for a warning that never arrived
+        if (!SHARE) warned.delete(m); // no all-clear for a warning that never arrived
         alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
       }
     }
@@ -437,7 +444,9 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       if (alertedMin.has(m)) warned.delete(m);
       else if (due > m && pairs.every((p) => (lastEnd[`${p}|jump`] || 0) > m)) {
         warned.delete(m);
-        await push({ title: `No trade: ${pairs.map(nice).slice(0, 2).join(', ')}`, message: 'The setup didn’t hold. Skip this one.', priority: 2, tags: ['no_entry_sign'] }).catch(() => {});
+        const msg = { title: `No trade: ${pairs.map(nice).slice(0, 2).join(', ')}`, message: 'The setup didn’t hold. Skip this one.', priority: 2, tags: ['no_entry_sign'] };
+        share(msg);
+        await push(msg).catch(() => {});
       }
     }
   }
@@ -451,17 +460,25 @@ export function createFxCalls({ readJSON, writeJSON, fetchImpl }) {
       const row = a.log.find((x) => x.id === w.id);
       if (row && res && res.r != null) row.result = res.r;
       if (a.on && NTFY.topic && res && res.r != null && now - sg.t < ALERT_EXPIRY * 60000 + RESULT_LATE) {
-        try {
-          await push({
-            title: `${res.r > 0 ? 'WON' : res.r < 0 ? 'LOST' : 'TIE'}: ${w.title}`,
-            message: `Price ${pxFmt(sg.pair, sg.entry)} → ${pxFmt(sg.pair, res.px)} after ${ALERT_EXPIRY} minutes`,
-            priority: 4,
-            tags: [res.r > 0 ? 'white_check_mark' : res.r < 0 ? 'x' : 'heavy_minus_sign'],
-          });
-          alertError = '';
-        } catch (e) {
-          alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
-          continue; // try again on the next pass
+        const msg = {
+          title: `${res.r > 0 ? 'WON' : res.r < 0 ? 'LOST' : 'TIE'}: ${w.title}`,
+          message: `Price ${pxFmt(sg.pair, sg.entry)} → ${pxFmt(sg.pair, res.px)} after ${ALERT_EXPIRY} minutes`,
+          priority: 4,
+          tags: [res.r > 0 ? 'white_check_mark' : res.r < 0 ? 'x' : 'heavy_minus_sign'],
+        };
+        if (w.friends) {
+          share(msg);
+          w.friends = false; // once, even if his own is retried
+          dirty = true;
+        }
+        if (w.mine) {
+          try {
+            await push(msg);
+            alertError = '';
+          } catch (e) {
+            alertError = e.name === 'TimeoutError' ? 'ntfy timed out' : e.message;
+            continue; // try again on the next pass
+          }
         }
       }
       a.waiting = a.waiting.filter((x) => x !== w);
