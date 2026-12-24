@@ -1,6 +1,6 @@
 # Side channel: a faceless YouTube channel Jarvis mostly runs
 
-Status: design approved in chat (2026-12-19). Build after the owner's weekly usage resets.
+Status: dropped on 2026-12-24. Replaced by `2026-12-24-youtube-floor-design.md`.
 
 ## Why
 

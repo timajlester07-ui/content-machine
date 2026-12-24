@@ -18,6 +18,7 @@ import { createCopyBot } from './copybot.mjs';
 import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
+import * as Tube from './tube.mjs';
 import { loadMoney } from './money.mjs';
 import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
 import { createLinked } from './linked.mjs';
@@ -558,7 +559,7 @@ function loopRec() {
   return store.loop;
 }
 // Records only the server changes; a whole-key save from a page would wipe what a run or the server added.
-const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet', 'career', 'food']);
+const SERVER_OWNED = new Set(['scripts', 'producer', 'lessons', 'loop', 'scout', 'wallet', 'career', 'food', 'tube']);
 
 const trader = createTrader({ readJSON, writeJSON });
 await trader.start();
@@ -808,8 +809,9 @@ const server = http.createServer(async (req, res) => {
     // POST /api/career/roadmap (adds suggestions only; he taps Accept);
     // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
     // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
+    // The YouTube floor: GET /api/tube/brief (look) and POST /api/tube/run (adds ideas and scripts, rewrites only ones he sent back).
     // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates') && req.method === 'POST')) && inboxAuthed(req);
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run') && req.method === 'POST')) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -933,6 +935,21 @@ const server = http.createServer(async (req, res) => {
     if (fp && req.method === 'GET') {
       const img = store.food.meals.some((m) => m.id === fp[1] && m.photo) ? await photos.read(fp[1]) : null;
       return img ? send(res, 200, img, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' }) : send(res, 404, 'Not found');
+    }
+
+    // The YouTube floor: a content loop run reads the brief and sends ideas and scripts (job token or passcode); the page
+    // makes one change at a time (passcode only) and gets the whole record back. See tube.mjs.
+    if (p === '/api/tube/brief' && req.method === 'GET') return send(res, 200, Tube.brief(store, nyDay(), [HANDLE]));
+    if (p === '/api/tube/run' && req.method === 'POST') {
+      const r = Tube.run(store, JSON.parse((await readBody(req, 400_000)) || '{}'), nyDay(), [HANDLE]);
+      if (job) loopRec().lastRun = new Date().toISOString();
+      await writeJSON('store.json', store);
+      return send(res, 200, r);
+    }
+    if (p === '/api/tube' && req.method === 'POST') {
+      const r = Tube.op(store, JSON.parse((await readBody(req, 20_000)) || '{}'), nyDay());
+      if (r.ok) await writeJSON('store.json', store);
+      return send(res, r.ok ? 200 : 400, { ...r, tube: store.tube });
     }
 
     // Career: the daily Career check reads the brief and adds jobs (job token or passcode); the page changes the
