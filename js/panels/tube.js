@@ -416,7 +416,7 @@
   /* ---------- Cartoon Editor ---------- */
   CM.panels.yteditor = panel({
     eyebrow: 'YouTube · Cartoon Editor',
-    sub: 'Every video from script to finished to uploaded. To get one made, tell Claude “make the next video” in our chat. You upload it to YouTube yourself.',
+    sub: 'Every video from script to finished to uploaded. To get one made, say “make the next video” in your Claude chat. You upload it to YouTube yourself.',
     status: T.editorStatus,
     summary: () => `Cartoon Editor: ${T.editorStatus()}.`,
     build(el) {
