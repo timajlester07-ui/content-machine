@@ -1,7 +1,8 @@
 /*
- * The YouTube floor's rules: Idea Dump and Cartoon Scout → Writer → Reviewer → Producer → Editor, with no approvals.
- * The Content loop's runs do the thinking (see the README's "YouTube floor"); everything here is plain
- * rules the server applies when data arrives. Every function works on the `store` object passed in and
+ * The YouTube floor's rules: Idea Dump and Cartoon Scout → Writer → Producer → Editor → Reviewer. Nothing needs an
+ * approval until the finished video reaches him: he says what to fix, or saves it and posts it by hand.
+ * The Content loop writes the scripts and the Cartoon maker makes the videos (see the README's "YouTube floor");
+ * everything here is plain rules the server applies when data arrives. Every function works on the `store` object passed in and
  * changes `store.tube` in place. Dates are New York days, 'YYYY-MM-DD'.
  *
  * store.tube: { v: 1,
@@ -9,10 +10,14 @@
  *   ideas   [{ id, title, gag, why, source, day, script }]          Scout's ideas; script = the id it became
  *   nah     [title]                                                 ideas he removed, never suggested again
  *   scripts [{ id, title, from, dump, idea, lines [{ who, voice: 'guy'|'girl', say }], shots [], twist,
- *              yt { title, description, tags [] }, day, status: 'ready'|'redo'|'made'|'posted', note, love,
- *              made (day), video (https), posted (day), link (https), bump (moved up in Producer's line) }]
- *   checks  [{ title, ok, why, script, day }]                       Reviewer's log: what passed, what went back and why
- *   days    [weekdays he uploads, 0 = Sunday]                       Producer's upload days (the page works out the dates)
+ *              yt { title, description, tags [] }, day, note (what to change in the script), love, bump (moved up),
+ *              status: 'ready' (to make) | 'redo' (back to Writer) | 'making' | 'stuck' (failed twice, see why) |
+ *                      'review' (he watches it) | 'fix' (he said what to change) | 'made' (he saved it) | 'posted',
+ *              making { take, step: 'making'|'editing', pct, at, beat } while a run has it, tries, why,
+ *              cut (how many videos were made of it), secs, proof [{ name, ok, note }] (Editor's checks),
+ *              fix (his open note), fixes [{ note, day, cut }] (the ones already done),
+ *              made (day), posted (day), link (https) }]
+ *   checks  [{ title, ok, why, script, day }]                       the script checks: what passed, what went back and why
  *   tossed  [title], past [titles of ideas that aged off the list], lastRun }
  */
 import crypto from 'node:crypto';
@@ -30,12 +35,14 @@ const KEEP = { dumps: 200, ideas: 60, scripts: 300, titles: 300, checks: 60 };
 const MIN_WORDS = 25;
 const MAX_WORDS = 480; // about 3 minutes, the longest a YouTube Short can be
 const TOO_CLOSE = 0.6; // share of the longer words two scripts have in common
+/** Making stops while this many videos wait for him. A run that goes quiet this long is over; this many tries, then it's parked. */
+export const MAKE = { waiting: 3, quietHours: 3, tries: 2, posted: 5 };
 
 export function rec(store) {
   if (!store.tube || store.tube.v !== 1) store.tube = { v: 1 };
   const t = store.tube;
   for (const k of ['dumps', 'ideas', 'nah', 'past', 'scripts', 'tossed', 'checks']) t[k] = arr(t[k]);
-  if (!arr(t.days).length) t.days = [1, 3, 5];
+  delete t.days; // upload days, from before he saved and posted them himself
   return t;
 }
 
@@ -50,7 +57,7 @@ const named = (text, list) => {
 };
 
 const scoutToday = (t, day) => t.scripts.filter((s) => s.from === 'scout' && s.day === day).length;
-const pile = (t) => t.scripts.filter((s) => s.status === 'ready' || s.status === 'redo').length;
+const pile = (t) => t.scripts.filter((s) => ['ready', 'redo', 'stuck'].includes(s.status)).length;
 /** How many of Scout's ideas may still become scripts today. Tossed ones count, so a toss doesn't trigger another. */
 const scoutLeft = (t, day) => (pile(t) >= LIMITS.pile ? 0 : Math.max(0, LIMITS.scoutScripts - Math.max(scoutToday(t, day), t.scoutDay === day ? t.scoutCount || 0 : 0)));
 const full = (s) => ({ id: s.id, title: s.title, lines: s.lines, shots: s.shots, twist: s.twist, yt: s.yt });
@@ -85,7 +92,7 @@ function closeTo(lines, others) {
   });
 }
 
-/** Reviewer: clean and check one script from a run against the others he has. Returns { script } or { why }. */
+/** The script check: clean and check one script from a run against the others he has. Returns { script } or { why }. */
 function clean(x, avoid, others) {
   const title = clip(x.title, 100);
   if (!title) return { why: 'It needs a title.' };
@@ -162,12 +169,12 @@ export function run(store, body, today, extra = []) {
       continue;
     }
     if (old) {
-      Object.assign(old, c.script, { status: 'ready', note: '', day: today });
+      Object.assign(old, c.script, { status: 'ready', note: '', day: today, tries: 0, why: '' });
       log.script = old.id;
       out.redone++;
       continue;
     }
-    const s = { id: uid(), ...c.script, from: dump ? 'dump' : 'scout', dump: dump ? dump.id : '', idea: dump ? '' : idea.id, day: today, status: 'ready', note: '', love: false, made: '', video: '', posted: '', link: '', bump: 0 };
+    const s = { id: uid(), ...c.script, from: dump ? 'dump' : 'scout', dump: dump ? dump.id : '', idea: dump ? '' : idea.id, day: today, status: 'ready', note: '', love: false, bump: 0, making: null, tries: 0, why: '', cut: 0, secs: 0, proof: [], fix: '', fixes: [], made: '', posted: '', link: '' };
     t.scripts.push(s);
     log.script = s.id;
     if (dump) dump.scripts.push(s.id);
@@ -199,7 +206,7 @@ function trim(t) {
 }
 
 /** One change from the page: { op: 'dump', text } | { op: 'undump' | 'nah' | 'toss', id } | { op: 'redo', id, note } | { op: 'love', id, on }
- *  | { op: 'made', id, on, video } | { op: 'posted', id, on, link } | { op: 'next', id } | { op: 'days', days: [0-6] }. */
+ *  | { op: 'next' | 'retry', id } | { op: 'fix', id, note } | { op: 'save', id, on } | { op: 'posted', id, on, link }. */
 export function op(store, body, today) {
   const t = rec(store);
   const b = body && typeof body === 'object' ? body : {};
@@ -210,12 +217,6 @@ export function op(store, body, today) {
     if (t.dumps.some((d) => !d.scripts.length && d.text === text)) return { ok: false, error: 'That one is already waiting.' };
     t.dumps.push({ id: uid(), text, at: new Date().toISOString(), day: today, scripts: [] });
     trim(t);
-    return { ok: true };
-  }
-  if (b.op === 'days') {
-    const days = [...new Set(arr(b.days))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
-    if (!days.length) return { ok: false, error: 'Pick at least one day.' };
-    t.days = days;
     return { ok: true };
   }
   const id = String(b.id || '');
@@ -233,28 +234,120 @@ export function op(store, body, today) {
     return { ok: true };
   }
   const s = t.scripts.find((x) => x.id === id);
-  if (!['redo', 'love', 'made', 'posted', 'next', 'toss'].includes(b.op)) return { ok: false, error: 'Unknown change' };
+  if (!['redo', 'love', 'next', 'retry', 'fix', 'save', 'posted', 'toss'].includes(b.op)) return { ok: false, error: 'Unknown change' };
   if (!s) return gone;
+  const no = (error) => ({ ok: false, error });
   if (b.op === 'redo') {
-    if (s.status === 'made' || s.status === 'posted') return { ok: false, error: 'That one is already made.' };
+    if (s.status === 'making') return no('It’s being made right now.');
+    if (!['ready', 'redo', 'stuck'].includes(s.status)) return no('That one already has a video. Say what to fix on the Reviewer desk.');
     s.status = 'redo';
     s.note = clip(b.note, 500);
   } else if (b.op === 'love') s.love = b.on !== false;
-  else if (b.op === 'made') {
-    s.status = b.on === false ? 'ready' : 'made';
+  else if (b.op === 'next') {
+    s.bump = Math.max(Date.now(), ...t.scripts.map((q) => (q.bump || 0) + 1));
+  } else if (b.op === 'retry') {
+    if (s.status !== 'stuck') return no('That one isn’t stuck.');
+    Object.assign(s, { status: s.fix ? 'fix' : 'ready', tries: 0, why: '' });
+  } else if (b.op === 'fix') {
+    if (!['review', 'made', 'fix'].includes(s.status)) return no('There’s no finished video for that one yet.');
+    const note = clipLines(b.note, 1000);
+    if (!note) return no('Say what to fix first.');
+    Object.assign(s, { status: 'fix', fix: note, made: '', tries: 0, why: '' });
+  } else if (b.op === 'save') {
+    if (s.status !== 'review' && s.status !== 'made') return no('There’s no finished video for that one yet.');
+    s.status = b.on === false ? 'review' : 'made';
     s.made = b.on === false ? '' : today;
-    s.video = b.on === false ? '' : url(b.video);
   } else if (b.op === 'posted') {
-    if (s.status !== 'made' && s.status !== 'posted') return { ok: false, error: 'There’s no finished video for that one yet.' };
+    if (s.status !== 'made' && s.status !== 'posted') return no('Save the video first.');
     s.status = b.on === false ? 'made' : 'posted';
     s.posted = b.on === false ? '' : today;
     s.link = b.on === false ? '' : url(b.link);
-  } else if (b.op === 'next') {
-    s.bump = Math.max(Date.now(), ...t.scripts.map((q) => (q.bump || 0) + 1));
   } else {
     t.scripts = t.scripts.filter((x) => x !== s);
     t.tossed.push(s.title);
     trim(t);
   }
   return { ok: true };
+}
+
+/* ---------- Producer and Editor: the run that makes the videos ---------- */
+const nyDay = (now) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(now));
+
+/** Back in line after a failed try, or parked after the last one. */
+function backOff(s, why) {
+  s.tries = (s.tries || 0) + 1;
+  s.making = null;
+  s.why = clip(why, 300);
+  s.status = s.tries >= MAKE.tries ? 'stuck' : s.fix ? 'fix' : 'ready';
+}
+
+/** The next video to make: his fixes first, then ones he moved up, then his own ideas, then the oldest. */
+export function nextUp(store, now = Date.now()) {
+  const t = rec(store);
+  for (const s of t.scripts) if (s.status === 'making' && now - Date.parse(s.making.beat) > MAKE.quietHours * 3600e3) backOff(s, 'The run making it stopped partway.');
+  const taste = t.scripts.flatMap((s) => arr(s.fixes)).slice(-20).map((f) => f.note);
+  const none = (why) => ({ job: null, why, taste });
+  if (t.scripts.some((s) => s.status === 'making')) return none('One is being made right now.');
+  const first = (list) => {
+    const rank = (s) => [-(s.bump || 0), s.from === 'dump' ? 0 : 1, t.scripts.indexOf(s)];
+    return list.sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+    })[0];
+  };
+  let s = first(t.scripts.filter((x) => x.status === 'fix'));
+  if (!s && t.scripts.filter((x) => x.status === 'review').length >= MAKE.waiting) return none(`${MAKE.waiting} videos are waiting for him to watch.`);
+  s = s || first(t.scripts.filter((x) => x.status === 'ready'));
+  if (!s) return none('Nothing to make.');
+  return { job: { ...full(s), kind: s.fix ? 'fix' : 'new', fix: s.fix || '', fixes: arr(s.fixes), cut: s.cut || 0, tries: s.tries || 0, why: s.why || '' }, taste };
+}
+
+const mine = (t, id, take) => t.scripts.find((s) => s.id === String(id || '') && s.status === 'making' && take && s.making.take === take);
+const notYours = { ok: false, error: 'This run doesn’t have that video.' };
+
+/** The run's side: { op: 'take', id } → { take }, { op: 'stage', id, take, step, pct }, { op: 'fail', id, take, why }. */
+export function make(store, body, now = Date.now()) {
+  const t = rec(store);
+  const b = body && typeof body === 'object' ? body : {};
+  if (b.op === 'take') {
+    const n = nextUp(store, now);
+    const s = n.job && n.job.id === b.id && t.scripts.find((x) => x.id === b.id);
+    if (!s) return { ok: false, error: n.why || 'That one isn’t next.' };
+    const at = new Date(now).toISOString();
+    s.making = { take: uid(), step: 'making', pct: 0, at, beat: at };
+    s.status = 'making';
+    return { ok: true, take: s.making.take };
+  }
+  const s = mine(t, b.id, b.take);
+  if (!s) return notYours;
+  if (b.op === 'stage') {
+    if (b.step === 'making' || b.step === 'editing') s.making.step = b.step;
+    if (Number.isFinite(b.pct)) s.making.pct = Math.max(0, Math.min(100, Math.round(b.pct)));
+    s.making.beat = new Date(now).toISOString();
+    return { ok: true };
+  }
+  if (b.op === 'fail') {
+    backOff(s, b.why || 'It didn’t say why.');
+    return { ok: true };
+  }
+  return { ok: false, error: 'Unknown change' };
+}
+
+export const canFinish = (store, id, take) => !!mine(rec(store), id, take);
+
+/** The finished video is on the disk: Reviewer's turn. `done` is { secs, proof: [{ name, ok, note }] }. */
+export function finish(store, id, take, done, now = Date.now()) {
+  const s = mine(rec(store), id, take);
+  if (!s) return notYours;
+  if (s.fix) s.fixes = [...arr(s.fixes), { note: s.fix, day: nyDay(now), cut: s.cut || 0 }].slice(-20);
+  const proof = arr(done && done.proof).filter((p) => p && p.name).slice(0, 12).map((p) => ({ name: clip(p.name, 60), ok: p.ok !== false, note: clip(p.note, 200) }));
+  Object.assign(s, { status: 'review', making: null, tries: 0, why: '', fix: '', cut: (s.cut || 0) + 1, secs: Math.max(0, Math.min(600, Math.round(Number(done && done.secs) || 0))), proof });
+  return { ok: true, title: s.title };
+}
+
+/** Whose files stay on the disk: everything not posted yet, and the last few posted. */
+export function keep(store) {
+  const t = rec(store);
+  const posted = t.scripts.filter((s) => s.status === 'posted').sort((a, b) => (a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : 0));
+  return [...t.scripts.filter((s) => s.status !== 'posted'), ...posted.slice(-MAKE.posted)].map((s) => s.id);
 }

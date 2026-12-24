@@ -548,10 +548,28 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .wr-past { margin-top: 12px; }
 .wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Reviewer, Producer, Editor */
-.yt-days .btn[aria-pressed='true'] { background: var(--ink); color: var(--void); border-color: var(--ink); }
-.yt-days { margin: 0 0 8px; }
-.yt-rules { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--dim); }
+/* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Producer, Editor, Reviewer */
+.yt-watchlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.yt-watch { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.yt-watch video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; }
+.yt-side { display: grid; gap: 10px; }
+.yt-side h4, .yt-side p { margin: 0; }
+.yt-side h4 { font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.yt-fix { margin-top: 8px; }
+.yt-fix textarea { width: 100%; padding: 12px; margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
+.yt-now, .yt-proof { display: grid; gap: 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); }
+.yt-now b, .yt-proof b { font-weight: 500; overflow-wrap: anywhere; }
+.yt-now small, .yt-proof small { font-size: 12px; color: var(--dim); }
+.yt-bar { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--line); overflow: hidden; }
+.yt-bar i { display: block; height: 100%; background: #7ed39a; }
+.yt-proof ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; color: var(--dim); }
+.yt-proof li::before { content: '✓ '; color: #7ed39a; }
+.yt-proof li.no::before { content: '! '; color: var(--warn); }
+.yt-proof li b { color: var(--ink); }
+@media (max-width: 640px) {
+  .yt-watch { grid-template-columns: minmax(0, 1fr); }
+  .yt-watch video { width: auto; height: 58vh; max-width: 100%; margin: 0 auto; }
+}
 .yt-lab { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 500; }
 .yt-box textarea { width: 100%; padding: 12px; font-size: 16px; line-height: 1.5; }
 .yt-box .row { margin-top: 10px; }

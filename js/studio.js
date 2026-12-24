@@ -49,13 +49,13 @@
     { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
     { id: 'ytdump', name: 'Idea Dump', role: 'Where your ideas go', col: '#ffc94d', live: true, open: 'ytdump', job: 'Type or say anything funny that happened. Every dump becomes a cartoon script on its own; a rant can become a few.' },
     { id: 'ytscout', name: 'Cartoon Scout', role: 'Finds what annoys everybody', col: '#5ec8f2', live: true, open: 'ytscout', job: 'About ten new relatable ideas a day for the YouTube cartoons. The best ones become scripts on their own; Nah means never again.' },
-    { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Finished cartoon scripts: who says what, every shot, the twist, and the YouTube title and description. Nothing here needs your approval.' },
-    { id: 'ytreviewer', name: 'Cartoon Reviewer', role: 'Checks every script', col: '#b79bf0', live: true, open: 'ytreviewer', job: 'Checks each script the second it’s written: real names, no twist, too long, or too close to one you already have. Bad ones go back to be rewritten without you.' },
-    { id: 'ytproducer', name: 'Cartoon Producer', role: 'Upload days', col: '#7ed39a', live: true, open: 'ytproducer', job: 'Gives every script an upload day on its own, on the weekdays you pick. Finished videos go first, then your own ideas.' },
-    { id: 'yteditor', name: 'Cartoon Editor', role: 'Script to finished video', col: '#ff9ec4', live: true, open: 'yteditor', job: 'Every video from script to finished to uploaded. Say “make the next video” in your Claude chat to get one made. You upload it yourself.' },
+    { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Turns every idea into a finished script: who says what, every shot, the twist, and the YouTube title and description. It checks its own work and hands it to Producer.' },
+    { id: 'ytproducer', name: 'Cartoon Producer', role: 'Makes the videos', col: '#7ed39a', live: true, open: 'ytproducer', job: 'Takes the next script and makes the whole video by itself: voices, set, animation. Your fixes go first. It rests while 3 finished videos wait for you.' },
+    { id: 'yteditor', name: 'Cartoon Editor', role: 'Captions, sound, checks', col: '#ff9ec4', live: true, open: 'yteditor', job: 'Puts the captions and sound on, checks the finished video, and sends it to Reviewer. What you want fixed comes back here.' },
+    { id: 'ytreviewer', name: 'Cartoon Reviewer', role: 'You watch, then save or fix', col: '#b79bf0', live: true, open: 'ytreviewer', job: 'Finished videos wait here for you. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.' },
     // The doors between the offices
     { id: 'social', name: 'Social Media', role: 'The social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads work on their own floor.' },
-    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'The faceless YouTube channel: Idea Dump, plus its own Scout, Writer, Reviewer, Producer and Editor.' },
+    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'The faceless YouTube channel: ideas go in, finished cartoons come out. Scout, Writer, Producer, Editor, then you on the Reviewer desk.' },
     { id: 'ytback', name: 'Social Media', role: 'Back to the social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.' },
     { id: 'main', name: 'Main office', role: 'Back to the main office', col: '#9fc4ff', live: true, door: 'main', job: 'Jarvis, Planner, Coach, School, Wallet, Career, Trader, Watchdog and the business desks.' },
   ];
@@ -67,7 +67,7 @@
   const OFFICES = {
     main: { label: 'Main office', hub: 'jarvis', rooms: ['planner', 'coach', 'school', 'wallet', 'career', 'trader', 'watchdog', 'maker', 'sales', 'money', 'rules', 'social'] },
     social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main', 'youtube'] },
-    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytreviewer', 'ytproducer', 'yteditor', 'ytback'], slots: [2, 3, 4, 5, 6, 10] },
+    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytproducer', 'yteditor', 'ytreviewer', 'ytback'], slots: [2, 3, 4, 5, 6, 10] },
   };
   for (const [o, f] of Object.entries(OFFICES)) for (const id of [f.hub, ...f.rooms]) by[id].office = o;
   // The door you take in each office to get to another one (Main and YouTube are both next to Social).
@@ -79,7 +79,7 @@
   let office = 'main';
   const orderOf = (o) => [OFFICES[o].hub, ...OFFICES[o].rooms];
   // Hand-offs: arcs between desks. A hand-off to another office ends at this office's door.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'ytreviewer'], ['ytreviewer', 'ytproducer'], ['ytproducer', 'yteditor'], ['yteditor', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'ytproducer'], ['ytproducer', 'yteditor'], ['yteditor', 'ytreviewer'], ['ytreviewer', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
   const linksIn = (o) => {
     const seen = new Set();
     const out = [];
@@ -158,8 +158,8 @@
     by.ytdump.head = safe(() => CM.tube.dumpStatus(), 'Type or say anything funny');
     by.ytscout.head = safe(() => CM.tube.scoutStatus(), 'No ideas yet');
     by.ytwriter.head = safe(() => CM.tube.writerStatus(), 'No scripts yet');
-    by.ytreviewer.head = safe(() => CM.tube.reviewerStatus(), 'Checks every script');
-    by.ytproducer.head = safe(() => CM.tube.producerStatus(), 'Nothing to plan yet');
+    by.ytreviewer.head = safe(() => CM.tube.reviewerStatus(), 'Nothing to watch yet');
+    by.ytproducer.head = safe(() => CM.tube.producerStatus(), 'Nothing in line');
     by.yteditor.head = safe(() => CM.tube.editorStatus(), 'No videos yet');
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
@@ -311,11 +311,11 @@
       const list =
         a.id === 'ytdump' ? T.dumps().slice(0, 5).map((d) => plain(d.text.slice(0, 120), d.scripts.length ? 'script ready' : `waiting for the ${T.nextRun()} run`, 'ytdump'))
         : a.id === 'ytscout' ? T.ideas().slice(0, 6).map((i) => plain(i.title, i.script ? 'script ready' : i.gag, 'ytscout'))
-        : a.id === 'ytreviewer' ? T.checks().slice(0, 6).map((c) => plain(c.title, c.ok ? 'passed' : `sent back: ${c.why}`, 'ytreviewer'))
-        : a.id === 'ytproducer' ? T.plan().slice(0, 6).map((p) => plain(p.script.title, D.label(p.date), 'ytproducer'))
-        : a.id === 'yteditor' ? T.plan().slice(0, 6).map((p) => plain(p.script.title, p.script.status === 'made' ? 'ready to upload' : 'video not made yet', 'yteditor'))
+        : a.id === 'ytreviewer' ? [...T.toWatch().map((s) => plain(s.title, 'ready to watch', 'ytreviewer')), ...T.saved().map((s) => plain(s.title, 'saved, ready to post', 'ytreviewer'))].slice(0, 6)
+        : a.id === 'ytproducer' ? [...(T.making() ? [plain(T.making().title, `being made · ${T.making().making.pct}%`, 'ytproducer')] : []), ...T.plan().map((s) => plain(s.title, s.status === 'fix' ? 'your fix' : 'in line', 'ytproducer'))].slice(0, 6)
+        : a.id === 'yteditor' ? T.edited().slice(0, 6).map((s) => plain(s.title, `version ${s.cut} · ${(s.proof || []).filter((q) => q.ok).length} checks passed`, 'yteditor'))
         : T.ready().slice(-6).reverse().map((s) => plain(s.title, `about ${T.secs(s)} seconds`, 'ytwriter'));
-      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'], ytreviewer: ['Nothing checked yet.', 'Open Reviewer'], ytproducer: ['Every new script lands here with a day.', 'Upload days'], yteditor: ['No videos yet.', 'Open Editor'] }[a.id];
+      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'], ytreviewer: ['No finished videos yet.', 'Watch videos'], ytproducer: ['Every new script lands here by itself.', 'Open Producer'], yteditor: ['No videos yet.', 'Open Editor'] }[a.id];
       return `<p>${esc(a.job)}</p>${list.join('') || `<p class="st-empty">${none}</p>`}<div class="st-acts"><button class="st-btn pri" type="button" data-open="${a.id}">${label}</button></div>`;
     }
     if (a.id === 'maker' && CM.maker) {

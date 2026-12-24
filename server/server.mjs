@@ -19,6 +19,7 @@ import { createPaBot } from './pabot.mjs';
 import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
 import * as Tube from './tube.mjs';
+import { tubeFiles, SIZE as TUBE_SIZE } from './tubefiles.mjs';
 import { loadMoney } from './money.mjs';
 import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
 import { createLinked } from './linked.mjs';
@@ -85,6 +86,7 @@ store.career = Career.migrate(store.career);
 // Coach's food log (js/food-rules.js, shared with the page). Photos are files in DATA/food; meals older than 30 days go.
 const Food = loadFood();
 const photos = photoStore(DATA);
+const cartoons = tubeFiles(DATA);
 store.food = Food.migrate(store.food);
 await photos.remove(Food.tidy(store.food, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())));
 
@@ -810,9 +812,10 @@ const server = http.createServer(async (req, res) => {
     // POST /api/career/roadmap (adds suggestions only; he taps Accept);
     // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
     // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
-    // The YouTube floor: GET /api/tube/brief (look) and POST /api/tube/run (adds ideas and scripts, rewrites only ones he sent back).
+    // The YouTube floor: GET /api/tube/brief (look) and POST /api/tube/run (adds ideas and scripts, rewrites only ones he sent back);
+    // GET /api/tube/next, POST /api/tube/make, PUT /api/tube/video/<id> and /api/tube/work/<id> (makes the next video; it can't watch, save or post one).
     // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run') && req.method === 'POST')) && inboxAuthed(req);
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run' || p === '/api/tube/make') && req.method === 'POST') || (p === '/api/tube/next' && req.method === 'GET') || (p.startsWith('/api/tube/video/') && req.method === 'PUT') || (p.startsWith('/api/tube/work/') && (req.method === 'GET' || req.method === 'PUT'))) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
@@ -949,8 +952,54 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/tube' && req.method === 'POST') {
       const r = Tube.op(store, JSON.parse((await readBody(req, 20_000)) || '{}'), nyDay());
-      if (r.ok) await writeJSON('store.json', store);
+      if (r.ok) {
+        await writeJSON('store.json', store);
+        cartoons.prune(Tube.keep(store)).catch((e) => console.warn('Cartoons:', e.message));
+      }
       return send(res, r.ok ? 200 : 400, { ...r, tube: store.tube });
+    }
+    // Making the videos: the Cartoon maker asks what's next, takes it, reports in, and hands in the MP4 and its scene file.
+    if (p === '/api/tube/next' && req.method === 'GET') {
+      const n = Tube.nextUp(store);
+      if (n.job) n.job.work = await cartoons.hasWork(n.job.id);
+      return send(res, 200, n);
+    }
+    if (p === '/api/tube/make' && req.method === 'POST') {
+      const r = Tube.make(store, JSON.parse((await readBody(req, 5000)) || '{}'));
+      if (r.ok) await writeJSON('store.json', store);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    const tf = p.match(/^\/api\/tube\/(video|work)\/([a-z0-9]{1,20})$/i);
+    const cartoon = tf && store.tube && store.tube.scripts.find((s) => s.id === tf[2]);
+    if (tf && !cartoon) return send(res, 404, 'Not found');
+    if (tf && tf[1] === 'work') {
+      if (req.method === 'PUT') {
+        await cartoons.saveWork(cartoon.id, await readBody(req, TUBE_SIZE.work));
+        return send(res, 200, { ok: true });
+      }
+      const text = await cartoons.readWork(cartoon.id);
+      return text === null ? send(res, 404, 'Not found') : send(res, 200, text);
+    }
+    if (tf && req.method === 'PUT') {
+      const take = url.searchParams.get('take');
+      if (!Tube.canFinish(store, cartoon.id, take)) return send(res, 400, { ok: false, error: 'This run doesn’t have that video.' });
+      let proof;
+      try {
+        proof = JSON.parse(url.searchParams.get('proof') || '[]');
+      } catch {
+        return send(res, 400, { ok: false, error: 'proof isn’t JSON' });
+      }
+      await cartoons.saveVideo(cartoon.id, req);
+      const r = Tube.finish(store, cartoon.id, take, { secs: url.searchParams.get('secs'), proof });
+      if (r.ok) {
+        await writeJSON('store.json', store);
+        phone(cartoon.cut > 1 ? 'Fixed and ready to watch' : 'New cartoon ready to watch', `“${cartoon.title}” is done. Save it, or say what to fix.`, 'clapper', '/#ytreviewer').catch((e) => console.warn('Cartoon message:', e.message));
+      }
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (tf && (req.method === 'GET' || req.method === 'HEAD')) {
+      const name = url.searchParams.get('save') && (cartoon.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'cartoon');
+      return (await cartoons.sendVideo(cartoon.id, req, res, name)) || send(res, 404, 'Not found');
     }
 
     // Career: the daily Career check reads the brief and adds jobs (job token or passcode); the page changes the
@@ -1150,6 +1199,15 @@ const server = http.createServer(async (req, res) => {
 }
 const DIGEST_HOUR = Math.min(23, Math.max(0, Number(process.env.CONTENT_DIGEST_HOUR ?? 8) || 0));
 const nyHourNow = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+/** A message to his phone (the ntfy app); tapping it opens `hash` on the site. Quiet when no topic is set. */
+async function phone(title, message, tag, hash) {
+  const topic = process.env.NTFY_TOPIC || '';
+  if (!topic) return;
+  const body = { topic, title, message, tags: [tag] };
+  if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + hash;
+  const r = await fetch((process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) console.warn(`“${title}”: ntfy answered ${r.status}`);
+}
 async function morningMessage() {
   try {
     const L = loopRec();
@@ -1170,14 +1228,10 @@ async function morningMessage() {
       console.warn('Morning message: career line:', e.message);
     }
     const d = Loop.digest(store, today, new Date(), money, career);
-    const topic = process.env.NTFY_TOPIC || '';
-    if (!d || !topic) return;
+    if (!d) return;
     const moneyOnly = d.title === 'Money today';
     const careerOnly = d.title === 'Career today';
-    const body = { topic, title: d.title, message: d.message, tags: [moneyOnly ? 'moneybag' : careerOnly ? 'briefcase' : 'clapper'] };
-    if (/^https:\/\//.test(PUBLIC_URL)) body.click = PUBLIC_URL + (moneyOnly ? '/#wallet' : careerOnly ? '/#career' : '/#producer');
-    const r = await fetch((process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-    if (!r.ok) console.warn(`Morning message: ntfy answered ${r.status}`);
+    await phone(d.title, d.message, moneyOnly ? 'moneybag' : careerOnly ? 'briefcase' : 'clapper', moneyOnly ? '/#wallet' : careerOnly ? '/#career' : '/#producer');
   } catch (e) {
     console.warn('Morning message:', e.message);
   }

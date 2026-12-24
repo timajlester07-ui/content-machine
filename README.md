@@ -51,17 +51,18 @@ Scout → Writer → Reviewer → Producer → Editor, with no taps. Nothing pos
 
 ### YouTube floor
 
-Dump → script and Scout → script, with no approvals. For the faceless channel of short, funny, relatable 3D cartoons; separate from the TikTok desks.
+Idea → script → finished video, each desk handing to the next by itself. The first thing that needs you is watching the finished cartoon. For the faceless channel of short, funny, relatable 3D cartoons; separate from the TikTok desks.
 
 - **Idea Dump** (`/#ytdump`). Type or talk, one line or a rant. Every dump is written up on the next content loop run (never limited); a rant can become several scripts. It shows Waiting, then Script ready.
 - **Cartoon Scout** (`/#ytscout`). Up to 10 new everyday annoyances a day. The best 3 a day become scripts on their own, pausing while 20 unmade scripts are waiting. **Nah** removes an idea and it never comes back.
-- **Cartoon Writer** (`/#ytwriter`). Each script has who says what (voice `guy` is Michael, `girl` is Bella), every shot, the twist, and the YouTube title, description and tags. Optional buttons: **More like this**, **Redo** (with a note), **Copy**, **Toss**.
-- **Cartoon Reviewer** (`/#ytreviewer`). The server checks every script on arrival: a real name, no twist or shots, too short or over 3 minutes, a line with no voice, or too close to one you already have. A good one goes on; a bad one goes back to the run with the reason. The page logs both.
-- **Cartoon Producer** (`/#ytproducer`). Gives every script an upload day on its own, one per weekday you pick (Mon, Wed and Fri to start): finished videos first, then ones you moved up, then your own ideas. Dates are worked out live, so a missed day just moves up.
-- **Cartoon Editor** (`/#yteditor`). Each video from script to finished to uploaded, with the title and description to copy.
+- **Cartoon Writer** (`/#ytwriter`). Each script has who says what (voice `guy` is Michael, `girl` is Bella), every shot, the twist, and the YouTube title, description and tags. The server checks each one on arrival (a real name, no twist or shots, too short or over 3 minutes, a line with no voice, too close to one you already have) and a bad one is rewritten. Optional buttons: **More like this**, **Redo** (with a note), **Copy**, **Toss**.
+- **Cartoon Producer** (`/#ytproducer`). Makes the next video, one at a time, with how far along it is: your fixes first, then ones you moved up, then your own ideas. It rests while 3 finished videos wait for you. One that fails twice is parked with the reason and a **Try again** button.
+- **Cartoon Editor** (`/#yteditor`). Captions, sound and checks on the finished file (it lists what it checked), and the fixes you asked for.
+- **Cartoon Reviewer** (`/#ytreviewer`). You watch it here; your phone buzzes when one is ready. **Save video** opens the phone's share sheet (Save Video, or straight to the YouTube app) or downloads it on a computer. **Fix something** takes a note and the video comes back redone, with the old notes kept. Saved ones wait with the title and description to copy until you tap **I posted it**. Uploading is always by hand.
 - **How it runs.** The Content loop runs read `GET /api/tube/brief` (waiting dumps, redos with their notes, whether Scout is due, how many of its ideas may be scripted today, titles to stay away from, liked scripts, and `neverSay`) and send `POST /api/tube/run` with `{ ideas, scripts }`; each script names the `dump`, `idea` or `redo` it is for. The rules are in `server/tube.mjs`.
 - **Never names him or real people.** The server refuses a script that names an employer on the Career desk, a sponsor brand or the TikTok handle, says why, and the run sends it again. The names come from the live record, never from this repo.
-- **Records.** `tube` belongs to the server: the page sends one change at a time to `POST /api/tube` (passcode only) and a whole-record save is refused (409). The job token opens only the brief and the run. Videos are still made on request and uploaded by hand.
+- **Records.** `tube` belongs to the server: the page sends one change at a time to `POST /api/tube` (passcode only) and a whole-record save is refused (409). The job token opens only the brief and the run. It also opens the maker's routes below, but it can't watch, save, fix or post a video.
+- **How the videos are made.** A scheduled Claude task, "Cartoon maker", runs at 7:37 AM, 1:37 PM, 6:37 PM and 10:37 PM New York and makes one video with the kit in `cartoon/` (see `cartoon/GUIDE.md`). It asks `GET /api/tube/next`, takes the job and reports in with `POST /api/tube/make` (`take`, `stage`, `fail`), and hands in the MP4 with `PUT /api/tube/video/<id>?take=…` and its scene file with `PUT /api/tube/work/<id>`. A run that goes quiet for 3 hours loses the job. Files live in `DATA_DIR/tube` (60 MB a video, 300 MB in all); posted videos are cleared except the newest 5.
 
 ### Career desk
 
