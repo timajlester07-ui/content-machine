@@ -5,8 +5,9 @@ Replaces `2026-12-19-side-channel-design.md` (the lifting, fits and money channe
 
 ## Why
 
-The YouTube channel is now completely faceless: funny, relatable 3D cartoons (a retail store crew, plus
-everyday objects with faces), narrated by one person, with a small annoyance that builds and a twist at the
+The YouTube channel is now completely faceless: funny, relatable 3D cartoons about everyday life (owner, Dec 24: not just a store). One regular guy narrates
+his whole life: boyfriend and girlfriend, retail, the gym, day trading, parents, and anything else everybody
+relates to (plus everyday things with faces), narrated by one person, with a small annoyance that builds and a twist at the
 end. The owner wants to catch funny things the moment they happen and always have scripts ready, on their
 own floor with their own desks, separate from the TikTok ones.
 
