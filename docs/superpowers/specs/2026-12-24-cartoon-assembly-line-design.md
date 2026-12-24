@@ -19,7 +19,7 @@ This changes the order and jobs of the last three desks in `2026-12-24-youtube-f
 
 - **Order:** his fix notes first, then ones he moved up, then his own ideas, then the oldest.
 - **Stops by itself** while 3 finished videos wait for him. A fix is always worked on.
-- **One at a time.** A run takes a video, and nobody else can take one until it's finished, failed, or 5 hours old.
+- **One at a time.** A run takes a video, and nobody else can take one until it's finished, failed, or quiet for 3 hours.
 - **Two failures** park a script as `stuck` with the reason. He taps Try again or tosses it.
 - **Posting stays by hand.** Nothing here touches YouTube.
 - His phone buzzes when a video is ready to watch.

@@ -1,0 +1,94 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Lil;src:url(/kit/lilita-one.woff)}</style><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Draws one finished frame: the picture, then up to three words of the line being said, with the current word lit up.
+const X = c.getContext('2d');
+let P;
+const pics = new Map();
+const pop = (k) => { k = Math.max(0, Math.min(1, k)); return 1 + 2.9 * (k - 1) ** 3 + 1.9 * (k - 1) ** 2; };
+async function pic(url) {
+  if (!pics.has(url)) {
+    const m = new Image();
+    m.src = url;
+    await m.decode();
+    if (pics.size > 3) pics.delete(pics.keys().next().value);
+    pics.set(url, m);
+  }
+  return pics.get(url);
+}
+function chunks(q) {
+  if (q.chunks) return q;
+  const words = q.text.split(/\s+/).filter(Boolean);
+  const w = words.map((x) => x.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5 + (/[.!?…]["”']?$/.test(x) ? 4 : /[,;:—]$/.test(x) ? 2.5 : 0));
+  const all = w.reduce((a, b) => a + b, 0) - Math.max(0, w.at(-1) - words.at(-1).length - 1.5);
+  let a = 0;
+  q.words = words;
+  q.start = w.map((x) => { const s = a / all; a += x; return s; });
+  q.chunks = [];
+  let g = [];
+  words.forEach((x, i) => {
+    const chars = g.reduce((n, j) => n + words[j].length, 0);
+    if (g.length && chars + x.length > 17) { q.chunks.push(g); g = []; }
+    g.push(i);
+    if (g.length === 3 || /[.,!?…:;—]["”']?$/.test(x)) { q.chunks.push(g); g = []; }
+  });
+  if (g.length) q.chunks.push(g);
+  return q;
+}
+function caption(t) {
+  const q = P.cues.findLast((x) => t >= x.t - .03 && t < x.t + x.d + .14);
+  if (!q) return;
+  chunks(q);
+  let cur = 0;
+  q.start.forEach((s, i) => { if ((t - q.t) / q.d >= s) cur = i; });
+  const now = q.chunks.find((g) => g.includes(cur));
+  const began = q.t + q.start[now[0]] * q.d;
+  const shot = P.shots.findLast((s) => s.at <= began + .02) || P.shots[0];
+  X.font = '92px Lil';
+  X.textBaseline = 'middle';
+  X.lineJoin = 'round';
+  const words = now.map((i) => q.words[i]), wide = words.map((x) => X.measureText(x).width);
+  const all = wide.reduce((a, b) => a + b, 0) + 24 * (words.length - 1);
+  const f = Math.min(1.08, 940 / all) * (.75 + .25 * pop((t - began + .05) / .15));
+  X.save();
+  X.translate(540, shot.captions);
+  X.scale(f, f);
+  let x = -all / 2;
+  words.forEach((w, i) => {
+    X.lineWidth = 24;
+    X.strokeStyle = '#1b1630';
+    X.strokeText(w, x, 7);
+    X.strokeText(w, x, 0);
+    X.fillStyle = now[i] === cur ? (q.who === 'girl' ? '#ff9cc4' : '#ffd257') : '#fff';
+    X.fillText(w, x, 0);
+    x += wide[i] + 24;
+  });
+  X.restore();
+}
+window.boot = async (plan) => { P = plan; await document.fonts.load('80px Lil'); };
+async function draw(url, t) {
+  X.setTransform(1, 0, 0, 1, 0, 0);
+  X.imageSmoothingQuality = 'high';
+  X.drawImage(await pic(url), 0, 0, 1080, 1920);
+  caption(t);
+}
+window.frame = async (url, t) => { await draw(url, t); return c.toDataURL('image/jpeg', .94).slice(23); };
+// A contact sheet: small finished frames in rows, each labeled with its shot and time.
+window.sheet = async (list, across) => {
+  const w = 270, h = 480, top = 30, s = document.createElement('canvas'), rows = Math.ceil(list.length / across);
+  s.width = across * w;
+  s.height = rows * (h + top);
+  const Y = s.getContext('2d');
+  Y.fillStyle = '#111';
+  Y.fillRect(0, 0, s.width, s.height);
+  for (const [i, p] of list.entries()) {
+    await draw(p.url, p.t);
+    const x = (i % across) * w, y = Math.floor(i / across) * (h + top);
+    Y.imageSmoothingQuality = 'high';
+    Y.drawImage(c, x + 2, y + top, w - 4, h - 2);
+    Y.fillStyle = '#fff';
+    Y.font = '19px sans-serif';
+    Y.fillText(`${p.t.toFixed(2)}s  ${p.name}`.slice(0, 27), x + 6, y + 21);
+  }
+  return s.toDataURL('image/jpeg', .85).slice(23);
+};
+</script>

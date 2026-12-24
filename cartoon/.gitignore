@@ -1,0 +1,4 @@
+.v
+.work
+__pycache__/
+voices/model.onnx
