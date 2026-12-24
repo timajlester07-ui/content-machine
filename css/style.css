@@ -548,7 +548,10 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .wr-past { margin-top: 12px; }
 .wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* The YouTube floor: Idea Dump, Cartoon Scout, Cartoon Writer */
+/* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Reviewer, Producer, Editor */
+.yt-days .btn[aria-pressed='true'] { background: var(--ink); color: var(--void); border-color: var(--ink); }
+.yt-days { margin: 0 0 8px; }
+.yt-rules { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--dim); }
 .yt-lab { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 500; }
 .yt-box textarea { width: 100%; padding: 12px; font-size: 16px; line-height: 1.5; }
 .yt-box .row { margin-top: 10px; }

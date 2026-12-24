@@ -4,11 +4,11 @@ A personal command center. It opens with the original particle intro: a swirl of
 
 - **Main office:** Jarvis's Central Intel screen at the far end, and glass rooms down both sides of an aisle with a stream and trees: Planner, Coach, School, Wallet, Career, Trader, Watchdog, Maker, Sales & Support, Money and Rules.
 - **Social office:** the Librarian's hub with its brain of light, then Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.
-- **YouTube floor:** styled like the cartoon store, for the faceless YouTube channel: Idea Dump, Cartoon Scout and Cartoon Writer.
+- **YouTube floor:** styled like the cartoon store, for the faceless YouTube channel: Idea Dump, then its own Scout, Writer, Reviewer, Producer and Editor.
 
 Door rooms (or the **Main office / Social / YouTube** tabs at the top) take you between floors. Arcs over the rooms show who hands work to whom; a desk that needs you pulses. Tap a desk, its name tag or its card and the camera zooms to it at its desk, with the city outside the window, and opens its panel; **Esc** closes it. Jarvis greets you out loud on your first tap. Press **J** or **Talk** to talk. A link straight to a desk (for example `/#career`) skips the intro.
 
-All twenty-six desks work, all on real data. None of them posts, sends, sells or spends anything without your tap (on the YouTube floor, ideas and scripts are written with no taps, but uploading is still by hand):
+All twenty-nine desks work, all on real data. None of them posts, sends, sells or spends anything without your tap (on the YouTube floor, ideas and scripts are written with no taps, but uploading is still by hand):
 
 | Desk | What it does |
 | --- | --- |
@@ -55,7 +55,10 @@ Dump → script and Scout → script, with no approvals. For the faceless channe
 
 - **Idea Dump** (`/#ytdump`). Type or talk, one line or a rant. Every dump is written up on the next content loop run (never limited); a rant can become several scripts. It shows Waiting, then Script ready.
 - **Cartoon Scout** (`/#ytscout`). Up to 10 new everyday annoyances a day. The best 3 a day become scripts on their own, pausing while 20 unmade scripts are waiting. **Nah** removes an idea and it never comes back.
-- **Cartoon Writer** (`/#ytwriter`). Each script has who says what (voice `guy` is Michael, `girl` is Bella), every shot, the twist, and the YouTube title, description and tags. Optional buttons: **More like this**, **Redo** (with a note), **Mark made**, **Copy**, **Toss**.
+- **Cartoon Writer** (`/#ytwriter`). Each script has who says what (voice `guy` is Michael, `girl` is Bella), every shot, the twist, and the YouTube title, description and tags. Optional buttons: **More like this**, **Redo** (with a note), **Copy**, **Toss**.
+- **Cartoon Reviewer** (`/#ytreviewer`). The server checks every script on arrival: a real name, no twist or shots, too short or over 3 minutes, a line with no voice, or too close to one you already have. A good one goes on; a bad one goes back to the run with the reason. The page logs both.
+- **Cartoon Producer** (`/#ytproducer`). Gives every script an upload day on its own, one per weekday you pick (Mon, Wed and Fri to start): finished videos first, then ones you moved up, then your own ideas. Dates are worked out live, so a missed day just moves up.
+- **Cartoon Editor** (`/#yteditor`). Each video from script to finished to uploaded, with the title and description to copy.
 - **How it runs.** The Content loop runs read `GET /api/tube/brief` (waiting dumps, redos with their notes, whether Scout is due, how many of its ideas may be scripted today, titles to stay away from, liked scripts, and `neverSay`) and send `POST /api/tube/run` with `{ ideas, scripts }`; each script names the `dump`, `idea` or `redo` it is for. The rules are in `server/tube.mjs`.
 - **Never names him or real people.** The server refuses a script that names an employer on the Career desk, a sponsor brand or the TikTok handle, says why, and the run sends it again. The names come from the live record, never from this repo.
 - **Records.** `tube` belongs to the server: the page sends one change at a time to `POST /api/tube` (passcode only) and a whole-record save is refused (409). The job token opens only the brief and the run. Videos are still made on request and uploaded by hand.

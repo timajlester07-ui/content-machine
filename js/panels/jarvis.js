@@ -22,7 +22,7 @@
   }
 
   function findProject(q) {
-    q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+    q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().replace(/^the\s+/, '');
     if (!q) return null;
     const words = q.split(/\s+/).filter((x) => x.length > 2);
     return (

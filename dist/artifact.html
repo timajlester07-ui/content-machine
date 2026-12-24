@@ -1,6 +1,6 @@
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. The Studio has three floors: the Main office with Jarvis, Planner, Coach, School, Wallet, Career, the trading desk with your paper bots, Watchdog and the business desks, the Social office with the Librarian, Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads, and the YouTube floor with the Idea Dump, Cartoon Scout and Cartoon Writer.">
+<meta name="description" content="Jarvis: a personal command center. The Studio has three floors: the Main office with Jarvis, Planner, Coach, School, Wallet, Career, the trading desk with your paper bots, Watchdog and the business desks, the Social office with the Librarian, Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads, and the YouTube floor with the Idea Dump and its own Scout, Writer, Reviewer, Producer and Editor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -555,7 +555,10 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .wr-past { margin-top: 12px; }
 .wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* The YouTube floor: Idea Dump, Cartoon Scout, Cartoon Writer */
+/* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Reviewer, Producer, Editor */
+.yt-days .btn[aria-pressed='true'] { background: var(--ink); color: var(--void); border-color: var(--ink); }
+.yt-days { margin: 0 0 8px; }
+.yt-rules { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--dim); }
 .yt-lab { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 500; }
 .yt-box textarea { width: 100%; padding: 12px; font-size: 16px; line-height: 1.5; }
 .yt-box .row { margin-top: 10px; }
@@ -8441,9 +8444,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
- * The YouTube floor's three desks, all drawn from one record the server keeps (key 'tube', rules in
- * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day) and Cartoon Writer
- * (finished cartoon scripts). The content loop's runs turn dumps and Scout's best ideas into scripts on
+ * The YouTube floor's six desks, all drawn from one record the server keeps (key 'tube', rules in
+ * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day), Cartoon Writer
+ * (finished scripts), Cartoon Reviewer (the server's checks), Cartoon Producer (upload days) and
+ * Cartoon Editor (each video from script to uploaded). The content loop's runs turn dumps and Scout's best ideas into scripts on
  * their own; nothing on this floor waits for an approval, and nothing is uploaded from here.
  * Changes go through POST /api/tube, one at a time, so a page left open can't wipe what a run added.
  */
@@ -8456,10 +8460,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const VOICE = { guy: 'Michael', girl: 'Bella' };
   const RUNS = [7, 10, 13, 16, 19, 22]; // the content loop's hours in New York, at :07
 
-  const LISTS = ['dumps', 'ideas', 'nah', 'scripts', 'tossed'];
+  const LISTS = ['dumps', 'ideas', 'nah', 'scripts', 'tossed', 'checks'];
   const okState = (v) => v && v.v === 1;
   const tidy = (v) => {
     for (const k of LISTS) if (!Array.isArray(v[k])) v[k] = [];
+    if (!Array.isArray(v.days) || !v.days.length) v.days = [1, 3, 5];
     return v;
   };
   let st = CM.store.get(KEY, null);
@@ -8506,13 +8511,44 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const newest = (a) => a.slice().reverse();
+  const over = (s) => s.status === 'made' || s.status === 'posted';
   const words = (s) => s.lines.reduce((n, l) => n + l.say.split(/\s+/).length, 0);
   const secs = (s) => Math.max(5, Math.round(words(s) / 2.7 / 5) * 5); // about 160 words a minute, like the test clip
   const waiting = () => st.dumps.filter((d) => !d.scripts.length);
   const fresh = () => st.ideas.filter((i) => !i.script);
   const ready = () => st.scripts.filter((s) => s.status === 'ready');
 
+  const toMake = () => st.scripts.filter((s) => s.status === 'ready' || s.status === 'redo');
+  const finished = () => st.scripts.filter((s) => s.status === 'made');
+  const posted = () => st.scripts.filter((s) => s.status === 'posted');
+  /** Producer's line: finished videos first, then ones he moved up, then his own ideas, then the oldest. One per upload day. */
+  function plan(today = D.today()) {
+    const rank = (s) => [s.status === 'made' ? 0 : 1, -(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
+    const line = [...finished(), ...toMake()].sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      const i = x.findIndex((v, n) => v !== y[n]);
+      return i < 0 ? 0 : x[i] - y[i];
+    });
+    let day = posted().some((s) => s.posted === today) ? D.add(today, 1) : today;
+    return line.map((script) => {
+      while (!st.days.includes(D.parse(day).getDay())) day = D.add(day, 1);
+      const date = day;
+      day = D.add(day, 1);
+      return { script, date };
+    });
+  }
+  const sentBack = () => st.checks.filter((c) => !c.ok);
+
   const T = (CM.tube = {
+    plan,
+    checks: () => newest(st.checks),
+    finished,
+    reviewerStatus: () => (st.checks.length ? `${st.checks.length - sentBack().length} passed · ${sentBack().length} sent back` : 'Checks every script'),
+    producerStatus: () => {
+      const p = plan()[0];
+      return p ? `Next upload: ${D.label(p.date)}` : 'Nothing to plan yet';
+    },
+    editorStatus: () => (st.scripts.length ? `${toMake().length} to make · ${finished().length} to upload` : 'No videos yet'),
     pull,
     nextRun,
     dumps: () => newest(st.dumps),
@@ -8525,7 +8561,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     dumpStatus: () => (waiting().length ? `${waiting().length} waiting · next run ${nextRun()}` : 'Type or say anything funny'),
     scoutStatus: () => (st.ideas.length ? `${plural(fresh().length, 'new idea')}` : 'No ideas yet'),
     writerStatus: () => (st.scripts.length ? `${plural(ready().length, 'script')} ready` : 'No scripts yet'),
-    summary: () => `YouTube: ${plural(ready().length, 'script')} ready to make, ${plural(fresh().length, 'Scout idea')} and ${plural(waiting().length, 'dump')} waiting for the next run at ${nextRun()}.`,
+    summary: () => `YouTube: ${plural(ready().length, 'script')} ready to make, ${plural(finished().length, 'video')} ready to upload, ${plural(fresh().length, 'Scout idea')} and ${plural(waiting().length, 'dump')} waiting for the next run at ${nextRun()}.`,
     change,
   });
 
@@ -8685,7 +8721,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function card(s) {
     const id = esc(s.id);
     const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
-    const flag = s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : s.status === 'made' ? '<span class="wr-flag">Made</span>' : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
+    const flag = s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : over(s) ? `<span class="wr-flag">${s.status === 'made' ? 'Video made' : 'Uploaded'}</span>` : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
     const from = s.from === 'dump' ? 'your idea' : 'Scout’s idea';
     return `<li class="pr-post wr-row" data-id="${id}"><details${open.has(s.id) ? ' open' : ''}>
       <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(`${D.rel(s.day)} · from ${from} · about ${secs(s)} seconds`)}</small></span>${flag}</summary>
@@ -8694,7 +8730,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       <div class="wr-sec"><h4>What you see</h4><ol class="yt-shots">${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
       <div class="wr-sec"><h4>The twist</h4><p>${esc(s.twist)}</p></div>
       <div class="wr-sec"><h4>For YouTube</h4><p><b>${esc(s.yt.title)}</b></p>${s.yt.description ? `<p class="yt-desc">${esc(s.yt.description)}</p>` : ''}${s.yt.tags.length ? `<p class="fine">${s.yt.tags.map((g) => '#' + esc(g)).join(' ')}</p>` : ''}</div>
-      ${noting === s.id ? `<div class="row yt-note"><input class="grow" type="text" maxlength="500" placeholder="What should change? Like: make her ruder" aria-label="What should change?">${act('redo-send', 'Redo it', ' primary')}${act('redo-stop', 'Never mind')}</div>` : `<div class="row wr-acts">${act('love', s.love ? 'Loved ✓' : 'More like this')}${s.status === 'made' ? '' : act('redo', 'Redo')}${act('made', s.status === 'made' ? 'Not made yet' : 'Mark made')}${act('copy', 'Copy')}${act('toss', tossing === s.id ? 'Tap again to toss' : 'Toss')}</div>`}
+      ${noting === s.id ? `<div class="row yt-note"><input class="grow" type="text" maxlength="500" placeholder="What should change? Like: make her ruder" aria-label="What should change?">${act('redo-send', 'Redo it', ' primary')}${act('redo-stop', 'Never mind')}</div>` : `<div class="row wr-acts">${act('love', s.love ? 'Loved ✓' : 'More like this')}${over(s) ? '' : act('redo', 'Redo')}${act('copy', 'Copy')}${act('toss', tossing === s.id ? 'Tap again to toss' : 'Toss')}</div>`}
     </details></li>`;
   }
 
@@ -8715,8 +8751,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       // A note being typed survives a redraw.
       const old = root.querySelector('.yt-note input');
       const note = old ? { v: old.value, on: document.activeElement === old } : null;
-      const list = newest(st.scripts).filter((s) => s.status !== 'made');
-      const made = newest(st.scripts).filter((s) => s.status === 'made');
+      const list = newest(st.scripts).filter((s) => !over(s));
+      const made = newest(st.scripts).filter(over);
       $('ytN').textContent = ready().length ? `${ready().length} ready to make` : '';
       $('ytScripts').innerHTML = list.map(card).join('') || `<li class="empty">No scripts yet. Dump an idea and the next run (${nextRun()}) writes it.</li>`;
       $('ytMade').hidden = !made.length;
@@ -8740,7 +8776,6 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       if (!act || !s) return;
       if (act !== 'toss') tossing = '';
       if (act === 'love') change({ op: 'love', id: s.id, on: !s.love }, s.love ? '' : 'Noted. The next scripts lean that way.');
-      else if (act === 'made') change({ op: 'made', id: s.id, on: s.status !== 'made' }, s.status === 'made' ? '' : 'Moved to Made.');
       else if (act === 'redo') {
         noting = s.id;
         render();
@@ -8765,6 +8800,100 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         tossing = s.id;
         render();
       }
+    },
+  });
+
+  /* ---------- Cartoon Reviewer ---------- */
+  CM.panels.ytreviewer = panel({
+    eyebrow: 'YouTube · Cartoon Reviewer',
+    sub: 'Checks every script the second it’s written. Good ones go straight to Producer. Bad ones go back with the reason and get rewritten, you don’t have to do anything.',
+    status: T.reviewerStatus,
+    summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
+    build(el) {
+      el.innerHTML = `<div class="grid">
+        <article class="card s8"><header class="card-h"><h3>Checks</h3><span class="fine" id="ytN"></span></header><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytChecks"></ul></article>
+        <article class="card s4"><header class="card-h"><h3>What it looks for</h3></header><ul class="yt-rules"><li>Names your job, a sponsor or your TikTok</li><li>Too close to a script you already have (YouTube won’t pay for copy-paste videos)</li><li>No twist, or no shots</li><li>Under about 10 seconds or over 3 minutes</li><li>A line with no voice picked</li></ul></article></div>`;
+    },
+    draw($) {
+      $('ytN').textContent = st.checks.length ? T.reviewerStatus() : '';
+      $('ytChecks').innerHTML =
+        newest(st.checks)
+          .map((c) => {
+            const s = c.ok && st.scripts.find((x) => x.id === c.script);
+            return `<li class="w-mail"><div><b>${esc(c.title)}</b><small${c.ok ? ' class="w-src"' : ''}>${c.ok ? esc(D.rel(c.day)) : `${esc(D.rel(c.day))} · ${esc(c.why)}`}</small></div><div class="row yt-acts">${s ? `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>` : ''}<span class="wr-flag ${c.ok ? 'ok' : 'fix'}">${c.ok ? 'Passed' : 'Sent back'}</span></div></li>`;
+          })
+          .join('') || '<li class="empty">Nothing to check yet. Every script gets checked the moment it’s written.</li>';
+    },
+  });
+
+  /* ---------- Cartoon Producer ---------- */
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  CM.panels.ytproducer = panel({
+    eyebrow: 'YouTube · Cartoon Producer',
+    sub: 'Gives every script an upload day on its own. Pick the days you post, one video each. Finished videos go first, then your own ideas.',
+    status: T.producerStatus,
+    summary: () => `Cartoon Producer: ${T.producerStatus()}.`,
+    build(el) {
+      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Upload days</h3></header><div class="row yt-days" id="ytDays" role="group" aria-label="Upload days"></div><p class="fine" id="ytMsg" aria-live="polite"></p></article>
+        <article class="card s12"><header class="card-h"><h3>Coming up</h3><span class="fine" id="ytN"></span></header><ul class="pr-list" id="ytPlan"></ul></article></div>`;
+    },
+    draw($) {
+      const p = plan();
+      $('ytDays').innerHTML = DAYS.map((d, i) => `<button class="btn small" type="button" data-day="${i}" aria-pressed="${st.days.includes(i)}">${d}</button>`).join('');
+      $('ytN').textContent = p.length ? plural(p.length, 'video') : '';
+      $('ytPlan').innerHTML =
+        p
+          .map(({ script: s, date }, n) => `<li class="w-mail" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><small class="w-src">${esc(D.label(date))} · ${s.status === 'made' ? 'video ready to upload' : s.status === 'redo' ? 'script being redone' : 'video not made yet'}</small></div><div class="row yt-acts">${n && s.status !== 'made' ? '<button class="btn small" type="button" data-act="next">Move up</button>' : ''}<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button></div></li>`)
+          .join('') || '<li class="empty">Nothing yet. Every new script lands here with a day.</li>';
+    },
+    click(b) {
+      if (b.dataset.day) {
+        const d = Number(b.dataset.day);
+        // Show it at once: a second tap has to build on the first.
+        const days = st.days.includes(d) ? st.days.filter((x) => x !== d) : [...st.days, d];
+        if (days.length) st.days = days;
+        change({ op: 'days', days });
+        render();
+      } else if (b.dataset.act === 'next') change({ op: 'next', id: b.closest('[data-id]').dataset.id }, 'Moved to the front.');
+    },
+  });
+
+  /* ---------- Cartoon Editor ---------- */
+  CM.panels.yteditor = panel({
+    eyebrow: 'YouTube · Cartoon Editor',
+    sub: 'Every video from script to finished to uploaded. To get one made, tell Claude “make the next video” in our chat. You upload it to YouTube yourself.',
+    status: T.editorStatus,
+    summary: () => `Cartoon Editor: ${T.editorStatus()}.`,
+    build(el) {
+      const col = (id, title) => `<article class="card s12"><header class="card-h"><h3>${title}</h3><span class="fine" id="${id}N"></span></header><ul class="pr-list" id="${id}"></ul></article>`;
+      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid">${col('ytUp', 'Ready to upload')}${col('ytMake', 'Next to make')}${col('ytPosted', 'Uploaded')}</div>`;
+    },
+    draw($) {
+      const line = plan();
+      const row = (s, sub, acts) => `<li class="w-mail" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><small class="w-src">${esc(sub)}</small></div><div class="row yt-acts">${acts}</div></li>`;
+      const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
+      const watch = (u, label) => (CM.https(u) ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${label}</a>` : '');
+      const fill = (id, rows, none) => {
+        $(id).innerHTML = rows.join('') || `<li class="empty">${none}</li>`;
+        $(id + 'N').textContent = rows.length || '';
+      };
+      const see = (s) => `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>`;
+      fill('ytUp', line.filter((p) => p.script.status === 'made').map(({ script: s, date }) => row(s, `upload ${D.rel(date)}`, `${watch(s.video, 'Watch')}${act('title', 'Copy title')}${act('desc', 'Copy description')}${act('unmade', 'Not done yet')}${act('posted', 'I uploaded it', ' primary')}`)), 'No finished videos waiting.');
+      fill('ytMake', line.filter((p) => p.script.status !== 'made').map(({ script: s, date }) => row(s, `planned for ${D.rel(date)} · about ${secs(s)} seconds`, `${see(s)}${s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : act('made', 'Video’s done')}`)), 'No scripts waiting for a video.');
+      fill('ytPosted', newest(posted()).map((s) => row(s, D.rel(s.posted), `${watch(s.link, 'Open')}${act('unposted', 'Not uploaded')}`)), 'Nothing uploaded yet.');
+    },
+    click(b) {
+      const li = b.closest('[data-id]');
+      const s = li && st.scripts.find((x) => x.id === li.dataset.id);
+      const act = b.dataset.act;
+      if (!s || !act) return;
+      if (act === 'made' || act === 'unmade') change({ op: 'made', id: s.id, on: act === 'made' }, act === 'made' ? 'Ready to upload.' : 'Back in line to be made.');
+      else if (act === 'posted' || act === 'unposted') change({ op: 'posted', id: s.id, on: act === 'posted' }, act === 'posted' ? 'Nice. It’s in Uploaded.' : 'Back in Ready to upload.');
+      else
+        CM.copy(act === 'title' ? s.yt.title : [s.yt.description, s.yt.tags.map((g) => '#' + g).join(' ')].filter(Boolean).join('\n\n')).then((ok) => {
+          msg = ok ? 'Copied.' : 'Couldn’t copy. Open the script and copy it by hand.';
+          render();
+        });
     },
   });
 })();
@@ -11079,7 +11208,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }
 
   function findProject(q) {
-    q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+    q = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().replace(/^the\s+/, '');
     if (!q) return null;
     const words = q.split(/\s+/).filter((x) => x.length > 2);
     return (
@@ -11537,7 +11666,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * The Studio: Jarvis's home page. Three floors, one on screen at a time: the Main office
  * (Jarvis's Central Intel at the far end, the life and business desks in glass rooms down both
  * sides of an aisle with a stream), the Social office (the Librarian's hub and every social
- * desk) and the YouTube floor (Idea Dump, Cartoon Scout and Cartoon Writer in a cartoon store).
+ * desk) and the YouTube floor (Idea Dump and the cartoon desks, in a cartoon store).
  * Door rooms lead between them. Every desk works and reads real data from its page:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
@@ -11585,9 +11714,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'ytdump', name: 'Idea Dump', role: 'Where your ideas go', col: '#ffc94d', live: true, open: 'ytdump', job: 'Type or say anything funny that happened. Every dump becomes a cartoon script on its own; a rant can become a few.' },
     { id: 'ytscout', name: 'Cartoon Scout', role: 'Finds what annoys everybody', col: '#5ec8f2', live: true, open: 'ytscout', job: 'About ten new relatable ideas a day for the YouTube cartoons. The best ones become scripts on their own; Nah means never again.' },
     { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Finished cartoon scripts: who says what, every shot, the twist, and the YouTube title and description. Nothing here needs your approval.' },
+    { id: 'ytreviewer', name: 'Cartoon Reviewer', role: 'Checks every script', col: '#b79bf0', live: true, open: 'ytreviewer', job: 'Checks each script the second it’s written: real names, no twist, too long, or too close to one you already have. Bad ones go back to be rewritten without you.' },
+    { id: 'ytproducer', name: 'Cartoon Producer', role: 'Upload days', col: '#7ed39a', live: true, open: 'ytproducer', job: 'Gives every script an upload day on its own, on the weekdays you pick. Finished videos go first, then your own ideas.' },
+    { id: 'yteditor', name: 'Cartoon Editor', role: 'Script to finished video', col: '#ff9ec4', live: true, open: 'yteditor', job: 'Every video from script to finished to uploaded. Say “make the next video” in your Claude chat to get one made. You upload it yourself.' },
     // The doors between the offices
     { id: 'social', name: 'Social Media', role: 'The social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads work on their own floor.' },
-    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'Idea Dump, Cartoon Scout and Cartoon Writer for the faceless YouTube channel.' },
+    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'The faceless YouTube channel: Idea Dump, plus its own Scout, Writer, Reviewer, Producer and Editor.' },
     { id: 'ytback', name: 'Social Media', role: 'Back to the social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.' },
     { id: 'main', name: 'Main office', role: 'Back to the main office', col: '#9fc4ff', live: true, door: 'main', job: 'Jarvis, Planner, Coach, School, Wallet, Career, Trader, Watchdog and the business desks.' },
   ];
@@ -11599,7 +11731,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const OFFICES = {
     main: { label: 'Main office', hub: 'jarvis', rooms: ['planner', 'coach', 'school', 'wallet', 'career', 'trader', 'watchdog', 'maker', 'sales', 'money', 'rules', 'social'] },
     social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main', 'youtube'] },
-    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytback'], slots: [2, 3, 10] },
+    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytreviewer', 'ytproducer', 'yteditor', 'ytback'], slots: [2, 3, 4, 5, 6, 10] },
   };
   for (const [o, f] of Object.entries(OFFICES)) for (const id of [f.hub, ...f.rooms]) by[id].office = o;
   // The door you take in each office to get to another one (Main and YouTube are both next to Social).
@@ -11611,7 +11743,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   let office = 'main';
   const orderOf = (o) => [OFFICES[o].hub, ...OFFICES[o].rooms];
   // Hand-offs: arcs between desks. A hand-off to another office ends at this office's door.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'ytreviewer'], ['ytreviewer', 'ytproducer'], ['ytproducer', 'yteditor'], ['yteditor', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
   const linksIn = (o) => {
     const seen = new Set();
     const out = [];
@@ -11690,6 +11822,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.ytdump.head = safe(() => CM.tube.dumpStatus(), 'Type or say anything funny');
     by.ytscout.head = safe(() => CM.tube.scoutStatus(), 'No ideas yet');
     by.ytwriter.head = safe(() => CM.tube.writerStatus(), 'No scripts yet');
+    by.ytreviewer.head = safe(() => CM.tube.reviewerStatus(), 'Checks every script');
+    by.ytproducer.head = safe(() => CM.tube.producerStatus(), 'Nothing to plan yet');
+    by.yteditor.head = safe(() => CM.tube.editorStatus(), 'No videos yet');
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
     for (const a of AG) {
@@ -11840,8 +11975,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const list =
         a.id === 'ytdump' ? T.dumps().slice(0, 5).map((d) => plain(d.text.slice(0, 120), d.scripts.length ? 'script ready' : `waiting for the ${T.nextRun()} run`, 'ytdump'))
         : a.id === 'ytscout' ? T.ideas().slice(0, 6).map((i) => plain(i.title, i.script ? 'script ready' : i.gag, 'ytscout'))
+        : a.id === 'ytreviewer' ? T.checks().slice(0, 6).map((c) => plain(c.title, c.ok ? 'passed' : `sent back: ${c.why}`, 'ytreviewer'))
+        : a.id === 'ytproducer' ? T.plan().slice(0, 6).map((p) => plain(p.script.title, D.label(p.date), 'ytproducer'))
+        : a.id === 'yteditor' ? T.plan().slice(0, 6).map((p) => plain(p.script.title, p.script.status === 'made' ? 'ready to upload' : 'video not made yet', 'yteditor'))
         : T.ready().slice(-6).reverse().map((s) => plain(s.title, `about ${T.secs(s)} seconds`, 'ytwriter'));
-      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'] }[a.id];
+      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'], ytreviewer: ['Nothing checked yet.', 'Open Reviewer'], ytproducer: ['Every new script lands here with a day.', 'Upload days'], yteditor: ['No videos yet.', 'Open Editor'] }[a.id];
       return `<p>${esc(a.job)}</p>${list.join('') || `<p class="st-empty">${none}</p>`}<div class="st-acts"><button class="st-btn pri" type="button" data-open="${a.id}">${label}</button></div>`;
     }
     if (a.id === 'maker' && CM.maker) {
@@ -13110,9 +13248,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'newsletter', name: 'Newsletter', pos: [-32, -46], color: '#9fd3ff', aliases: ['email list', 'subscribers', 'weekly email'] },
     { id: 'rules', name: 'Rules', pos: [-34, -20], color: '#d8d2c4', aliases: ['business setup', 'llc', 'ein', 'disclosures', 'legal'] },
     { id: 'ads', name: 'Ads', pos: [30, -25], color: '#ff9e6d', aliases: ['paid ads', 'ad budget', 'ad spend', 'ad tests'] },
-    { id: 'ytdump', name: 'Idea Dump', pos: [34, -44], color: '#ffc94d', aliases: ['youtube', 'youtube floor', 'the idea dump', 'dump', 'dump an idea', 'cartoons'] },
+    { id: 'ytdump', name: 'Idea Dump', pos: [34, -44], color: '#ffc94d', aliases: ['youtube', 'youtube floor', 'idea dump', 'dump', 'dump an idea', 'cartoons'] },
     { id: 'ytscout', name: 'Cartoon Scout', pos: [36, -34], color: '#5ec8f2', aliases: ['youtube scout', 'youtube ideas', 'cartoon ideas'] },
     { id: 'ytwriter', name: 'Cartoon Writer', pos: [32, -54], color: '#ff7f6e', aliases: ['youtube writer', 'youtube scripts', 'cartoon scripts'] },
+    { id: 'ytreviewer', name: 'Cartoon Reviewer', pos: [40, -48], color: '#b79bf0', aliases: ['youtube reviewer'] },
+    { id: 'ytproducer', name: 'Cartoon Producer', pos: [40, -40], color: '#7ed39a', aliases: ['youtube producer', 'youtube schedule', 'upload days'] },
+    { id: 'yteditor', name: 'Cartoon Editor', pos: [38, -58], color: '#ff9ec4', aliases: ['youtube editor', 'cartoon videos'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },

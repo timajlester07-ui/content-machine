@@ -1,7 +1,8 @@
 /*
- * The YouTube floor's three desks, all drawn from one record the server keeps (key 'tube', rules in
- * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day) and Cartoon Writer
- * (finished cartoon scripts). The content loop's runs turn dumps and Scout's best ideas into scripts on
+ * The YouTube floor's six desks, all drawn from one record the server keeps (key 'tube', rules in
+ * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day), Cartoon Writer
+ * (finished scripts), Cartoon Reviewer (the server's checks), Cartoon Producer (upload days) and
+ * Cartoon Editor (each video from script to uploaded). The content loop's runs turn dumps and Scout's best ideas into scripts on
  * their own; nothing on this floor waits for an approval, and nothing is uploaded from here.
  * Changes go through POST /api/tube, one at a time, so a page left open can't wipe what a run added.
  */
@@ -14,10 +15,11 @@
   const VOICE = { guy: 'Michael', girl: 'Bella' };
   const RUNS = [7, 10, 13, 16, 19, 22]; // the content loop's hours in New York, at :07
 
-  const LISTS = ['dumps', 'ideas', 'nah', 'scripts', 'tossed'];
+  const LISTS = ['dumps', 'ideas', 'nah', 'scripts', 'tossed', 'checks'];
   const okState = (v) => v && v.v === 1;
   const tidy = (v) => {
     for (const k of LISTS) if (!Array.isArray(v[k])) v[k] = [];
+    if (!Array.isArray(v.days) || !v.days.length) v.days = [1, 3, 5];
     return v;
   };
   let st = CM.store.get(KEY, null);
@@ -64,13 +66,44 @@
   }
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const newest = (a) => a.slice().reverse();
+  const over = (s) => s.status === 'made' || s.status === 'posted';
   const words = (s) => s.lines.reduce((n, l) => n + l.say.split(/\s+/).length, 0);
   const secs = (s) => Math.max(5, Math.round(words(s) / 2.7 / 5) * 5); // about 160 words a minute, like the test clip
   const waiting = () => st.dumps.filter((d) => !d.scripts.length);
   const fresh = () => st.ideas.filter((i) => !i.script);
   const ready = () => st.scripts.filter((s) => s.status === 'ready');
 
+  const toMake = () => st.scripts.filter((s) => s.status === 'ready' || s.status === 'redo');
+  const finished = () => st.scripts.filter((s) => s.status === 'made');
+  const posted = () => st.scripts.filter((s) => s.status === 'posted');
+  /** Producer's line: finished videos first, then ones he moved up, then his own ideas, then the oldest. One per upload day. */
+  function plan(today = D.today()) {
+    const rank = (s) => [s.status === 'made' ? 0 : 1, -(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
+    const line = [...finished(), ...toMake()].sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      const i = x.findIndex((v, n) => v !== y[n]);
+      return i < 0 ? 0 : x[i] - y[i];
+    });
+    let day = posted().some((s) => s.posted === today) ? D.add(today, 1) : today;
+    return line.map((script) => {
+      while (!st.days.includes(D.parse(day).getDay())) day = D.add(day, 1);
+      const date = day;
+      day = D.add(day, 1);
+      return { script, date };
+    });
+  }
+  const sentBack = () => st.checks.filter((c) => !c.ok);
+
   const T = (CM.tube = {
+    plan,
+    checks: () => newest(st.checks),
+    finished,
+    reviewerStatus: () => (st.checks.length ? `${st.checks.length - sentBack().length} passed · ${sentBack().length} sent back` : 'Checks every script'),
+    producerStatus: () => {
+      const p = plan()[0];
+      return p ? `Next upload: ${D.label(p.date)}` : 'Nothing to plan yet';
+    },
+    editorStatus: () => (st.scripts.length ? `${toMake().length} to make · ${finished().length} to upload` : 'No videos yet'),
     pull,
     nextRun,
     dumps: () => newest(st.dumps),
@@ -83,7 +116,7 @@
     dumpStatus: () => (waiting().length ? `${waiting().length} waiting · next run ${nextRun()}` : 'Type or say anything funny'),
     scoutStatus: () => (st.ideas.length ? `${plural(fresh().length, 'new idea')}` : 'No ideas yet'),
     writerStatus: () => (st.scripts.length ? `${plural(ready().length, 'script')} ready` : 'No scripts yet'),
-    summary: () => `YouTube: ${plural(ready().length, 'script')} ready to make, ${plural(fresh().length, 'Scout idea')} and ${plural(waiting().length, 'dump')} waiting for the next run at ${nextRun()}.`,
+    summary: () => `YouTube: ${plural(ready().length, 'script')} ready to make, ${plural(finished().length, 'video')} ready to upload, ${plural(fresh().length, 'Scout idea')} and ${plural(waiting().length, 'dump')} waiting for the next run at ${nextRun()}.`,
     change,
   });
 
@@ -243,7 +276,7 @@
   function card(s) {
     const id = esc(s.id);
     const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
-    const flag = s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : s.status === 'made' ? '<span class="wr-flag">Made</span>' : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
+    const flag = s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : over(s) ? `<span class="wr-flag">${s.status === 'made' ? 'Video made' : 'Uploaded'}</span>` : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
     const from = s.from === 'dump' ? 'your idea' : 'Scout’s idea';
     return `<li class="pr-post wr-row" data-id="${id}"><details${open.has(s.id) ? ' open' : ''}>
       <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(`${D.rel(s.day)} · from ${from} · about ${secs(s)} seconds`)}</small></span>${flag}</summary>
@@ -252,7 +285,7 @@
       <div class="wr-sec"><h4>What you see</h4><ol class="yt-shots">${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
       <div class="wr-sec"><h4>The twist</h4><p>${esc(s.twist)}</p></div>
       <div class="wr-sec"><h4>For YouTube</h4><p><b>${esc(s.yt.title)}</b></p>${s.yt.description ? `<p class="yt-desc">${esc(s.yt.description)}</p>` : ''}${s.yt.tags.length ? `<p class="fine">${s.yt.tags.map((g) => '#' + esc(g)).join(' ')}</p>` : ''}</div>
-      ${noting === s.id ? `<div class="row yt-note"><input class="grow" type="text" maxlength="500" placeholder="What should change? Like: make her ruder" aria-label="What should change?">${act('redo-send', 'Redo it', ' primary')}${act('redo-stop', 'Never mind')}</div>` : `<div class="row wr-acts">${act('love', s.love ? 'Loved ✓' : 'More like this')}${s.status === 'made' ? '' : act('redo', 'Redo')}${act('made', s.status === 'made' ? 'Not made yet' : 'Mark made')}${act('copy', 'Copy')}${act('toss', tossing === s.id ? 'Tap again to toss' : 'Toss')}</div>`}
+      ${noting === s.id ? `<div class="row yt-note"><input class="grow" type="text" maxlength="500" placeholder="What should change? Like: make her ruder" aria-label="What should change?">${act('redo-send', 'Redo it', ' primary')}${act('redo-stop', 'Never mind')}</div>` : `<div class="row wr-acts">${act('love', s.love ? 'Loved ✓' : 'More like this')}${over(s) ? '' : act('redo', 'Redo')}${act('copy', 'Copy')}${act('toss', tossing === s.id ? 'Tap again to toss' : 'Toss')}</div>`}
     </details></li>`;
   }
 
@@ -273,8 +306,8 @@
       // A note being typed survives a redraw.
       const old = root.querySelector('.yt-note input');
       const note = old ? { v: old.value, on: document.activeElement === old } : null;
-      const list = newest(st.scripts).filter((s) => s.status !== 'made');
-      const made = newest(st.scripts).filter((s) => s.status === 'made');
+      const list = newest(st.scripts).filter((s) => !over(s));
+      const made = newest(st.scripts).filter(over);
       $('ytN').textContent = ready().length ? `${ready().length} ready to make` : '';
       $('ytScripts').innerHTML = list.map(card).join('') || `<li class="empty">No scripts yet. Dump an idea and the next run (${nextRun()}) writes it.</li>`;
       $('ytMade').hidden = !made.length;
@@ -298,7 +331,6 @@
       if (!act || !s) return;
       if (act !== 'toss') tossing = '';
       if (act === 'love') change({ op: 'love', id: s.id, on: !s.love }, s.love ? '' : 'Noted. The next scripts lean that way.');
-      else if (act === 'made') change({ op: 'made', id: s.id, on: s.status !== 'made' }, s.status === 'made' ? '' : 'Moved to Made.');
       else if (act === 'redo') {
         noting = s.id;
         render();
@@ -323,6 +355,100 @@
         tossing = s.id;
         render();
       }
+    },
+  });
+
+  /* ---------- Cartoon Reviewer ---------- */
+  CM.panels.ytreviewer = panel({
+    eyebrow: 'YouTube · Cartoon Reviewer',
+    sub: 'Checks every script the second it’s written. Good ones go straight to Producer. Bad ones go back with the reason and get rewritten, you don’t have to do anything.',
+    status: T.reviewerStatus,
+    summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
+    build(el) {
+      el.innerHTML = `<div class="grid">
+        <article class="card s8"><header class="card-h"><h3>Checks</h3><span class="fine" id="ytN"></span></header><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytChecks"></ul></article>
+        <article class="card s4"><header class="card-h"><h3>What it looks for</h3></header><ul class="yt-rules"><li>Names your job, a sponsor or your TikTok</li><li>Too close to a script you already have (YouTube won’t pay for copy-paste videos)</li><li>No twist, or no shots</li><li>Under about 10 seconds or over 3 minutes</li><li>A line with no voice picked</li></ul></article></div>`;
+    },
+    draw($) {
+      $('ytN').textContent = st.checks.length ? T.reviewerStatus() : '';
+      $('ytChecks').innerHTML =
+        newest(st.checks)
+          .map((c) => {
+            const s = c.ok && st.scripts.find((x) => x.id === c.script);
+            return `<li class="w-mail"><div><b>${esc(c.title)}</b><small${c.ok ? ' class="w-src"' : ''}>${c.ok ? esc(D.rel(c.day)) : `${esc(D.rel(c.day))} · ${esc(c.why)}`}</small></div><div class="row yt-acts">${s ? `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>` : ''}<span class="wr-flag ${c.ok ? 'ok' : 'fix'}">${c.ok ? 'Passed' : 'Sent back'}</span></div></li>`;
+          })
+          .join('') || '<li class="empty">Nothing to check yet. Every script gets checked the moment it’s written.</li>';
+    },
+  });
+
+  /* ---------- Cartoon Producer ---------- */
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  CM.panels.ytproducer = panel({
+    eyebrow: 'YouTube · Cartoon Producer',
+    sub: 'Gives every script an upload day on its own. Pick the days you post, one video each. Finished videos go first, then your own ideas.',
+    status: T.producerStatus,
+    summary: () => `Cartoon Producer: ${T.producerStatus()}.`,
+    build(el) {
+      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Upload days</h3></header><div class="row yt-days" id="ytDays" role="group" aria-label="Upload days"></div><p class="fine" id="ytMsg" aria-live="polite"></p></article>
+        <article class="card s12"><header class="card-h"><h3>Coming up</h3><span class="fine" id="ytN"></span></header><ul class="pr-list" id="ytPlan"></ul></article></div>`;
+    },
+    draw($) {
+      const p = plan();
+      $('ytDays').innerHTML = DAYS.map((d, i) => `<button class="btn small" type="button" data-day="${i}" aria-pressed="${st.days.includes(i)}">${d}</button>`).join('');
+      $('ytN').textContent = p.length ? plural(p.length, 'video') : '';
+      $('ytPlan').innerHTML =
+        p
+          .map(({ script: s, date }, n) => `<li class="w-mail" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><small class="w-src">${esc(D.label(date))} · ${s.status === 'made' ? 'video ready to upload' : s.status === 'redo' ? 'script being redone' : 'video not made yet'}</small></div><div class="row yt-acts">${n && s.status !== 'made' ? '<button class="btn small" type="button" data-act="next">Move up</button>' : ''}<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button></div></li>`)
+          .join('') || '<li class="empty">Nothing yet. Every new script lands here with a day.</li>';
+    },
+    click(b) {
+      if (b.dataset.day) {
+        const d = Number(b.dataset.day);
+        // Show it at once: a second tap has to build on the first.
+        const days = st.days.includes(d) ? st.days.filter((x) => x !== d) : [...st.days, d];
+        if (days.length) st.days = days;
+        change({ op: 'days', days });
+        render();
+      } else if (b.dataset.act === 'next') change({ op: 'next', id: b.closest('[data-id]').dataset.id }, 'Moved to the front.');
+    },
+  });
+
+  /* ---------- Cartoon Editor ---------- */
+  CM.panels.yteditor = panel({
+    eyebrow: 'YouTube · Cartoon Editor',
+    sub: 'Every video from script to finished to uploaded. To get one made, tell Claude “make the next video” in our chat. You upload it to YouTube yourself.',
+    status: T.editorStatus,
+    summary: () => `Cartoon Editor: ${T.editorStatus()}.`,
+    build(el) {
+      const col = (id, title) => `<article class="card s12"><header class="card-h"><h3>${title}</h3><span class="fine" id="${id}N"></span></header><ul class="pr-list" id="${id}"></ul></article>`;
+      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid">${col('ytUp', 'Ready to upload')}${col('ytMake', 'Next to make')}${col('ytPosted', 'Uploaded')}</div>`;
+    },
+    draw($) {
+      const line = plan();
+      const row = (s, sub, acts) => `<li class="w-mail" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><small class="w-src">${esc(sub)}</small></div><div class="row yt-acts">${acts}</div></li>`;
+      const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
+      const watch = (u, label) => (CM.https(u) ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">${label}</a>` : '');
+      const fill = (id, rows, none) => {
+        $(id).innerHTML = rows.join('') || `<li class="empty">${none}</li>`;
+        $(id + 'N').textContent = rows.length || '';
+      };
+      const see = (s) => `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>`;
+      fill('ytUp', line.filter((p) => p.script.status === 'made').map(({ script: s, date }) => row(s, `upload ${D.rel(date)}`, `${watch(s.video, 'Watch')}${act('title', 'Copy title')}${act('desc', 'Copy description')}${act('unmade', 'Not done yet')}${act('posted', 'I uploaded it', ' primary')}`)), 'No finished videos waiting.');
+      fill('ytMake', line.filter((p) => p.script.status !== 'made').map(({ script: s, date }) => row(s, `planned for ${D.rel(date)} · about ${secs(s)} seconds`, `${see(s)}${s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : act('made', 'Video’s done')}`)), 'No scripts waiting for a video.');
+      fill('ytPosted', newest(posted()).map((s) => row(s, D.rel(s.posted), `${watch(s.link, 'Open')}${act('unposted', 'Not uploaded')}`)), 'Nothing uploaded yet.');
+    },
+    click(b) {
+      const li = b.closest('[data-id]');
+      const s = li && st.scripts.find((x) => x.id === li.dataset.id);
+      const act = b.dataset.act;
+      if (!s || !act) return;
+      if (act === 'made' || act === 'unmade') change({ op: 'made', id: s.id, on: act === 'made' }, act === 'made' ? 'Ready to upload.' : 'Back in line to be made.');
+      else if (act === 'posted' || act === 'unposted') change({ op: 'posted', id: s.id, on: act === 'posted' }, act === 'posted' ? 'Nice. It’s in Uploaded.' : 'Back in Ready to upload.');
+      else
+        CM.copy(act === 'title' ? s.yt.title : [s.yt.description, s.yt.tags.map((g) => '#' + g).join(' ')].filter(Boolean).join('\n\n')).then((ok) => {
+          msg = ok ? 'Copied.' : 'Couldn’t copy. Open the script and copy it by hand.';
+          render();
+        });
     },
   });
 })();

@@ -20,6 +20,11 @@ own floor with their own desks, separate from the TikTok ones.
   title, description and tags. Buttons: More like this, Redo (with a note), Made, Toss, Copy.
 - Everything flows by itself: dumps and Scout's best ideas are scripted with no tap.
 
+- **Cartoon Reviewer, Producer and Editor** (added 2026-12-24, when he asked where they were): the Reviewer
+  checks every script on arrival and shows what passed and what went back and why; the Producer gives every
+  script an upload day by itself on the weekdays he picks; the Editor follows each one from script to finished
+  video to uploaded. None of them waits for an approval.
+
 ## Rules
 
 - **Pace:** every dump and redo is written on the next run. Scout's ideas: the best 3 a day, pausing while
