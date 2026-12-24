@@ -476,17 +476,34 @@
     }
   }
 
+  /** What to paste into each app, made from the title, description and tags the Writer already wrote.
+   *  Hashtags can't hold spaces or punctuation, and TikTok and Instagram get five at most. */
+  function posts(s) {
+    const tags = [...new Set(s.yt.tags.map((g) => g.replace(/[^\p{L}\p{N}_]+/gu, '').toLowerCase()).filter(Boolean))].map((g) => '#' + g);
+    const title = s.yt.title.replace(/\s*#shorts?\b/gi, '').trim() || s.title;
+    const join = (...parts) => parts.filter(Boolean).join('\n\n');
+    const few = tags.filter((g) => !/^#(yt|youtube)?shorts?$/.test(g)).slice(0, 5).join(' ');
+    return [
+      { app: 'YouTube', parts: [['Title', s.yt.title], ['Description', join(s.yt.description, tags.join(' '))]] },
+      { app: 'TikTok', parts: [['Title', title], ['Description', join(s.yt.description, few)]] },
+      { app: 'Instagram', parts: [['Caption', join(title, s.yt.description, few)]] },
+    ];
+  }
+  const postText = (s) => `<div class="yt-posts">${posts(s)
+    .map((p, i) => `<section><h5>${p.app}</h5>${p.parts.filter(([, v]) => v).map(([k, v]) => `<div class="yt-paste"><p><small>${k}</small>${esc(v)}</p><button class="btn small" type="button" data-act="paste" data-paste="${i}.${k}" aria-label="Copy the ${p.app} ${k.toLowerCase()}">Copy</button></div>`).join('')}</section>`)
+    .join('')}</div>`;
+
   const watchCard = (s) => {
     const last = (s.fixes || []).slice(-1)[0];
     return `<div class="yt-watch"><video controls playsinline preload="metadata" src="${esc(videoUrl(s))}"></video>
       <div class="yt-side"><h4>${esc(s.title)}</h4><p class="fine">${esc([s.secs && `${s.secs} seconds`, s.cut > 1 && `version ${s.cut}`].filter(Boolean).join(' · '))}</p>${last ? `<p class="fine">You asked: “${esc(last.note)}”</p>` : ''}
         <div class="row yt-acts">${act('save', 'Save video', ' primary')}${act('fix', 'Fix something')}${see(s)}</div>
-        <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div></div></div>`;
+        <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div>${postText(s)}</div></div>`;
   };
 
   CM.panels.ytreviewer = panel({
     eyebrow: 'YouTube · Cartoon Reviewer',
-    sub: 'Finished videos wait here for you. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.',
+    sub: 'Finished videos wait here for you, with the title and description for YouTube, TikTok and Instagram under each one. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.',
     status: T.reviewerStatus,
     summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
     build(el) {
@@ -522,7 +539,7 @@
       const fixing = st.scripts.filter((s) => s.fix);
       $('ytFixing').closest('.card').hidden = !fixing.length;
       $('ytFixing').innerHTML = fixing.map((s) => row(s, `“${s.fix}” · ${s.status === 'making' ? 'being fixed now' : s.status === 'stuck' ? 'stuck, see Producer' : `next run ${nextMake()}`}`, '')).join('');
-      $('ytSaved').innerHTML = newest(saved()).map((s) => row(s, `saved ${D.rel(s.made)}`, `${act('title', 'Copy title')}${act('desc', 'Copy description')}${act('again', 'Save video')}${act('unsave', 'Watch again')}${act('posted', 'I posted it', ' primary')}`, 'w-src')).join('') || '<li class="empty">Videos you save show up here with the title and description to copy.</li>';
+      $('ytSaved').innerHTML = newest(saved()).map((s) => `<li class="yt-saved" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><small class="w-src">saved ${esc(D.rel(s.made))}</small><div class="row yt-acts">${act('again', 'Save video')}${act('unsave', 'Watch again')}${act('posted', 'I posted it', ' primary')}</div>${postText(s)}</li>`).join('') || '<li class="empty">Videos you save show up here with the title and description to copy.</li>';
       $('ytPosted').closest('.card').hidden = !posted().length;
       $('ytPosted').innerHTML = newest(posted()).map((s) => row(s, D.rel(s.posted), act('unposted', 'Not posted'), 'w-src')).join('');
     },
@@ -552,11 +569,14 @@
       } else if (a === 'fix-send') change({ op: 'fix', id: s.id, note: li.querySelector('textarea').value }, `Sent back. It goes first in the ${nextMake()} run.`);
       else if (a === 'unsave') change({ op: 'save', id: s.id, on: false }, 'Back in Watch these.');
       else if (a === 'posted' || a === 'unposted') change({ op: 'posted', id: s.id, on: a === 'posted' }, a === 'posted' ? 'Nice. It’s in Posted.' : 'Back in Saved.');
-      else
-        CM.copy(a === 'title' ? s.yt.title : [s.yt.description, s.yt.tags.map((g) => '#' + g).join(' ')].filter(Boolean).join('\n\n')).then((ok) => {
-          msg = ok ? 'Copied.' : 'Couldn’t copy. Open the script and copy it by hand.';
-          render();
+      else if (a === 'paste') {
+        const [i, k] = b.dataset.paste.split('.');
+        CM.copy(posts(s)[i].parts.find(([name]) => name === k)[1]).then((ok) => {
+          // Said on the button itself: the message line is far up the page on a phone.
+          b.textContent = ok ? 'Copied ✓' : 'Couldn’t copy';
+          setTimeout(() => (b.textContent = 'Copy'), 1800);
         });
+      }
     },
   });
 })();

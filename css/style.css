@@ -557,6 +557,14 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .yt-side h4 { font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
 .yt-fix { margin-top: 8px; }
 .yt-fix textarea { width: 100%; padding: 12px; margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
+.yt-posts { display: grid; gap: 14px; margin-top: 8px; }
+.yt-posts section { display: grid; gap: 6px; }
+.yt-posts h5 { margin: 0; font-size: 14px; font-weight: 500; }
+.yt-paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.yt-paste p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.yt-paste small { display: block; font-size: 12px; color: var(--dim); }
+.yt-saved { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.yt-saved > b { font-weight: 500; overflow-wrap: anywhere; }
 .yt-now, .yt-proof { display: grid; gap: 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); }
 .yt-now b, .yt-proof b { font-weight: 500; overflow-wrap: anywhere; }
 .yt-now small, .yt-proof small { font-size: 12px; color: var(--dim); }
