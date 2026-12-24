@@ -109,6 +109,7 @@
     }
     // The life desks answer from their own records first.
     const notOpen = !/^(open|show|go to|launch|take me to)\b/.test(l) && !/\b(bots?|coins?|trading|trader|copy|forex|crypto|price action|po)\b/.test(l);
+    if (notOpen && CM.tube && /\b(youtube|cartoons?|idea dump)\b/.test(l)) return say(CM.tube.summary());
     if (notOpen && CM.panels.money && /\b(business money|profit|revenue|set aside|taxes?)\b/.test(l)) return say(CM.panels.money.summary());
     if (notOpen && CM.panels.deals && /\b(deals?|sponsors?|sponsorships?|sponsored|media kit|brands?)\b/.test(l)) return say(CM.panels.deals.summary());
     if (notOpen && CM.panels.sales && /\b(sales|orders?|customers?|support)\b/.test(l)) return say(CM.panels.sales.summary());

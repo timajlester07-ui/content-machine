@@ -81,8 +81,16 @@
       }
       emit({ speaking: false });
     },
-    /** Listen for one sentence. Resolves with the transcript, or '' if nothing was heard. */
-    listen(onPartial) {
+    /** Stop listening and keep what was heard (for a long listen). */
+    done() {
+      try {
+        if (rec) rec.stop();
+      } catch (e) {
+        /* ignore */
+      }
+    },
+    /** Listen for one sentence, or with `long` until done() is called. Resolves with the transcript, or '' if nothing was heard. */
+    listen(onPartial, long) {
       if (!Rec) return Promise.reject(new Error('Speech recognition is not available in this browser.'));
       this.stop();
       if (rec) {
@@ -96,6 +104,7 @@
         rec = new Rec();
         rec.lang = 'en-US';
         rec.interimResults = true;
+        rec.continuous = !!long;
         rec.maxAlternatives = 1;
         let finalText = '';
         rec.onresult = (ev) => {

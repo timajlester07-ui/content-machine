@@ -548,6 +548,23 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .wr-past { margin-top: 12px; }
 .wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The YouTube floor: Idea Dump, Cartoon Scout, Cartoon Writer */
+.yt-lab { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 500; }
+.yt-box textarea { width: 100%; padding: 12px; font-size: 16px; line-height: 1.5; }
+.yt-box .row { margin-top: 10px; }
+.yt-box .fine { margin: 0; }
+.yt-dump b { white-space: pre-line; font-weight: 400; }
+.yt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.yt-chips .btn { max-width: 100%; white-space: normal; text-align: left; border-color: rgba(255, 201, 77, 0.45); }
+.yt-acts { margin: 0; gap: 6px; }
+.yt-lines { display: grid; gap: 8px; }
+.wr-sec .yt-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.yt-line > span { font-weight: 500; overflow-wrap: anywhere; }
+.yt-line small { display: block; font: 10.5px var(--f-mono); color: var(--dim); }
+.yt-line.guy > span { color: #5ec8f2; }
+.yt-line.girl > span { color: #ff9d8f; }
+.yt-shots { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 13.5px; line-height: 1.5; }
+.yt-desc { white-space: pre-line; }
 /* Scout, Maker, Librarian */
 .sx-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: rgba(79, 195, 255, 0.14); color: #4fc3ff; font-size: 12px; }
 .w-mail.sx-sent b { color: var(--dim); }
