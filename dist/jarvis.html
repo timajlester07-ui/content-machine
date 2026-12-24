@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Jarvis: a personal command center. The Studio has two offices: the Main office with Jarvis, Planner, Coach, School, Wallet, Career, the trading desk with your paper bots, Watchdog and the business desks, and the Social office with the Librarian, Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.">
+<meta name="description" content="Jarvis: a personal command center. The Studio has three floors: the Main office with Jarvis, Planner, Coach, School, Wallet, Career, the trading desk with your paper bots, Watchdog and the business desks, the Social office with the Librarian, Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads, and the YouTube floor with the Idea Dump, Cartoon Scout and Cartoon Writer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -560,6 +560,23 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .wr-past { margin-top: 12px; }
 .wr-past > summary { cursor: pointer; font: 11px var(--f-mono); color: var(--dim); margin-bottom: 8px; }
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The YouTube floor: Idea Dump, Cartoon Scout, Cartoon Writer */
+.yt-lab { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 500; }
+.yt-box textarea { width: 100%; padding: 12px; font-size: 16px; line-height: 1.5; }
+.yt-box .row { margin-top: 10px; }
+.yt-box .fine { margin: 0; }
+.yt-dump b { white-space: pre-line; font-weight: 400; }
+.yt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.yt-chips .btn { max-width: 100%; white-space: normal; text-align: left; border-color: rgba(255, 201, 77, 0.45); }
+.yt-acts { margin: 0; gap: 6px; }
+.yt-lines { display: grid; gap: 8px; }
+.wr-sec .yt-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.yt-line > span { font-weight: 500; overflow-wrap: anywhere; }
+.yt-line small { display: block; font: 10.5px var(--f-mono); color: var(--dim); }
+.yt-line.guy > span { color: #5ec8f2; }
+.yt-line.girl > span { color: #ff9d8f; }
+.yt-shots { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 13.5px; line-height: 1.5; }
+.yt-desc { white-space: pre-line; }
 /* Scout, Maker, Librarian */
 .sx-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: rgba(79, 195, 255, 0.14); color: #4fc3ff; font-size: 12px; }
 .w-mail.sx-sent b { color: var(--dim); }
@@ -666,7 +683,7 @@ code { font: 12px var(--f-mono); padding: 1px 5px; border-radius: 4px; backgroun
 #crTrack select[data-status] { width: auto; min-width: 150px; }
 </style>
 <style>
-/* The Studio: Jarvis's home page. Two bright office floors (Main and Social) seen from above at night,
+/* The Studio: Jarvis's home page. Three bright floors (Main, Social and YouTube) seen from above at night,
    name tags over each desk and two rows of desk cards below. Same palette and type as the rest of
    Jarvis. Classes are prefixed st- so they never collide with the dashboard styles in style.css. */
 #st-gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -823,7 +840,7 @@ button.st-go { cursor: pointer; }
   <div class="st-brand">
     <div class="st-brow"><span class="st-dot" aria-hidden="true"></span><span class="st-title">Jarvis</span></div>
     <span class="st-sub" id="st-counts"></span>
-    <nav class="st-tabs" id="st-tabs" aria-label="Offices"><button type="button" data-office="main" aria-pressed="true">Main office<span class="n"></span></button><button type="button" data-office="social" aria-pressed="false">Social<span class="n"></span></button></nav>
+    <nav class="st-tabs" id="st-tabs" aria-label="Offices"><button type="button" data-office="main" aria-pressed="true">Main office<span class="n"></span></button><button type="button" data-office="social" aria-pressed="false">Social<span class="n"></span></button><button type="button" data-office="youtube" aria-pressed="false">YouTube<span class="n"></span></button></nav>
     <div class="st-tools">
       <button class="st-btn" id="st-replay" type="button">Replay entry</button>
       <a class="st-btn" href="classic.html" title="The particle world from before the Studio">Old world</a>
@@ -1326,8 +1343,16 @@ button.st-go { cursor: pointer; }
       }
       emit({ speaking: false });
     },
-    /** Listen for one sentence. Resolves with the transcript, or '' if nothing was heard. */
-    listen(onPartial) {
+    /** Stop listening and keep what was heard (for a long listen). */
+    done() {
+      try {
+        if (rec) rec.stop();
+      } catch (e) {
+        /* ignore */
+      }
+    },
+    /** Listen for one sentence, or with `long` until done() is called. Resolves with the transcript, or '' if nothing was heard. */
+    listen(onPartial, long) {
       if (!Rec) return Promise.reject(new Error('Speech recognition is not available in this browser.'));
       this.stop();
       if (rec) {
@@ -1341,6 +1366,7 @@ button.st-go { cursor: pointer; }
         rec = new Rec();
         rec.lang = 'en-US';
         rec.interimResults = true;
+        rec.continuous = !!long;
         rec.maxAlternatives = 1;
         let finalText = '';
         rec.onresult = (ev) => {
@@ -8422,6 +8448,336 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
+ * The YouTube floor's three desks, all drawn from one record the server keeps (key 'tube', rules in
+ * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day) and Cartoon Writer
+ * (finished cartoon scripts). The content loop's runs turn dumps and Scout's best ideas into scripts on
+ * their own; nothing on this floor waits for an approval, and nothing is uploaded from here.
+ * Changes go through POST /api/tube, one at a time, so a page left open can't wipe what a run added.
+ */
+(function () {
+  'use strict';
+  const CM = window.CM;
+  const esc = CM.esc;
+  const D = CM.day;
+  const KEY = 'tube';
+  const VOICE = { guy: 'Michael', girl: 'Bella' };
+  const RUNS = [7, 10, 13, 16, 19, 22]; // the content loop's hours in New York, at :07
+
+  const LISTS = ['dumps', 'ideas', 'nah', 'scripts', 'tossed'];
+  const okState = (v) => v && v.v === 1;
+  const tidy = (v) => {
+    for (const k of LISTS) if (!Array.isArray(v[k])) v[k] = [];
+    return v;
+  };
+  let st = CM.store.get(KEY, null);
+  st = tidy(okState(st) ? st : { v: 1 });
+  let root = null;
+  let draw = () => {};
+  let msg = '';
+  const render = () => root && draw();
+
+  function pull() {
+    return CM.store.pull(KEY).then((v) => {
+      if (!okState(v)) return;
+      st = tidy(v);
+      render();
+    });
+  }
+  pull();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  setInterval(() => {
+    if (root && document.visibilityState === 'visible') pull();
+  }, 60_000);
+
+  /** Send one change; the server's copy replaces ours once nothing else is on its way. Resolves to true if it took. */
+  function change(body, done) {
+    return CM.store.send(KEY, '/api/tube', body).then((j) => {
+      if (j.last && okState(j.tube)) {
+        st = tidy(j.tube);
+        CM.store.keep(KEY, st);
+      }
+      msg = j.ok ? done || '' : j.error;
+      render();
+      return j.ok;
+    });
+  }
+
+  /** When the content loop runs next, as "4:07 PM" or "7:07 AM tomorrow". */
+  function nextRun(now = new Date()) {
+    const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }).format(now).split(':').map(Number);
+    const at = RUNS.find((r) => r > h || (r === h && m < 7));
+    const r = at || RUNS[0];
+    return `${r % 12 || 12}:07 ${r < 12 ? 'AM' : 'PM'}${at ? '' : ' tomorrow'}`;
+  }
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const newest = (a) => a.slice().reverse();
+  const words = (s) => s.lines.reduce((n, l) => n + l.say.split(/\s+/).length, 0);
+  const secs = (s) => Math.max(5, Math.round(words(s) / 2.7 / 5) * 5); // about 160 words a minute, like the test clip
+  const waiting = () => st.dumps.filter((d) => !d.scripts.length);
+  const fresh = () => st.ideas.filter((i) => !i.script);
+  const ready = () => st.scripts.filter((s) => s.status === 'ready');
+
+  const T = (CM.tube = {
+    pull,
+    nextRun,
+    dumps: () => newest(st.dumps),
+    waiting,
+    ideas: () => newest(st.ideas),
+    fresh,
+    scripts: () => newest(st.scripts),
+    ready,
+    secs,
+    dumpStatus: () => (waiting().length ? `${waiting().length} waiting · next run ${nextRun()}` : 'Type or say anything funny'),
+    scoutStatus: () => (st.ideas.length ? `${plural(fresh().length, 'new idea')}` : 'No ideas yet'),
+    writerStatus: () => (st.scripts.length ? `${plural(ready().length, 'script')} ready` : 'No scripts yet'),
+    summary: () => `YouTube: ${plural(ready().length, 'script')} ready to make, ${plural(fresh().length, 'Scout idea')} and ${plural(waiting().length, 'dump')} waiting for the next run at ${nextRun()}.`,
+    change,
+  });
+
+  /** A panel's shared life: draw on every change, listen while it's open. */
+  const panel = (def) => ({
+    ...def,
+    mount(el) {
+      root = el;
+      msg = '';
+      def.build(el);
+      draw = () => {
+        def.draw((id) => el.querySelector('#' + id));
+        const m = el.querySelector('#ytMsg');
+        if (m) m.textContent = msg;
+      };
+      el.onclick = (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.script) {
+          open.add(b.dataset.script);
+          jump = b.dataset.script;
+          return CM.app.open('ytwriter');
+        }
+        if (def.click) def.click(b, el);
+      };
+      pull();
+      render();
+      if (def.ready) def.ready(el);
+    },
+    unmount() {
+      if (root) root.onclick = null;
+      if (hearing) CM.voice.done();
+      root = null;
+      draw = () => {};
+    },
+  });
+
+  /* ---------- Idea Dump ---------- */
+  let typed = ''; // what's in the box, kept if you leave the page and come back
+  let hearing = false;
+  let sending = false;
+  const scriptChips = (ids) =>
+    ids
+      .map((id) => st.scripts.find((s) => s.id === id))
+      .filter(Boolean)
+      .map((s) => `<button class="btn small" type="button" data-script="${esc(s.id)}">${esc(s.title)}</button>`)
+      .join('');
+
+  CM.panels.ytdump = panel({
+    eyebrow: 'YouTube · Idea Dump',
+    sub: 'Dump anything funny that happened or that annoys everybody. One line or a whole rant, messy is fine. Each one turns into a cartoon script on its own.',
+    status: T.dumpStatus,
+    summary: T.summary,
+    build(el) {
+      const mic = CM.voice && CM.voice.canListen;
+      el.innerHTML = `
+      <div class="grid">
+        <article class="card s12 yt-box">
+          <label class="yt-lab" for="ytText">What happened?</label>
+          <textarea id="ytText" rows="4" maxlength="5000" placeholder="This lady came in two minutes before close, touched every shirt, then called her sister to come look too"></textarea>
+          <div class="row"><button class="btn primary" id="ytSend" type="button">Dump it</button>${mic ? '<button class="btn" id="ytTalk" type="button">Talk</button>' : ''}<span class="fine" id="ytNext"></span></div>
+          <p class="fine" id="ytMsg" aria-live="polite"></p>
+        </article>
+        <article class="card s6"><header class="card-h"><h3>Waiting</h3><span class="fine" id="ytWaitN"></span></header><ul class="pr-list" id="ytWait"></ul></article>
+        <article class="card s6"><header class="card-h"><h3>Script ready</h3><span class="fine" id="ytDoneN"></span></header><ul class="pr-list" id="ytDone"></ul></article>
+      </div>`;
+      const box = el.querySelector('#ytText');
+      box.value = typed;
+      box.oninput = () => (typed = box.value);
+      box.onkeydown = (e) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) el.querySelector('#ytSend').click();
+      };
+    },
+    draw($) {
+      const w = newest(waiting());
+      const done = newest(st.dumps.filter((d) => d.scripts.length));
+      const row = (d, foot) => `<li class="w-mail yt-dump"><div><b>${esc(d.text)}</b><small class="w-src">${esc(D.rel(d.day))}</small>${foot}</div><button class="icon" type="button" data-undump="${esc(d.id)}" aria-label="Remove this idea">×</button></li>`;
+      $('ytNext').textContent = `Next run: ${nextRun()}`;
+      $('ytSend').disabled = sending;
+      if ($('ytTalk')) $('ytTalk').textContent = hearing ? 'Listening… tap to stop' : 'Talk';
+      $('ytWaitN').textContent = w.length || '';
+      $('ytDoneN').textContent = done.length || '';
+      $('ytWait').innerHTML = w.map((d) => row(d, '')).join('') || '<li class="empty">Nothing waiting. Dump as many as you want, there’s no limit.</li>';
+      $('ytDone').innerHTML = done.map((d) => row(d, `<div class="yt-chips">${scriptChips(d.scripts) || '<small>You tossed the script.</small>'}</div>`)).join('') || '<li class="empty">Scripts made from your ideas show up here.</li>';
+    },
+    click(b, el) {
+      const box = el.querySelector('#ytText');
+      if (b.id === 'ytSend') {
+        const text = box.value.trim();
+        if (sending) return;
+        sending = true;
+        render();
+        change({ op: 'dump', text }, `Got it. The next run (${nextRun()}) writes it.`).then((ok) => {
+          sending = false;
+          // Only clear what was sent; anything typed since stays.
+          if (ok && typed.trim() === text) typed = '';
+          const now = root && root.querySelector('#ytText');
+          if (now) now.value = typed;
+          render();
+        });
+        typed = box.value;
+      } else if (b.id === 'ytTalk') {
+        if (hearing) return CM.voice.done();
+        const before = box.value.trim();
+        const put = (said) => {
+          typed = [before, said].filter(Boolean).join('\n');
+          const now = root && root.querySelector('#ytText');
+          if (now) now.value = typed;
+        };
+        hearing = true;
+        msg = '';
+        CM.voice
+          .listen(put, true)
+          .then((said) => said && put(said))
+          .catch((e) => (msg = e.message))
+          .then(() => {
+            hearing = false;
+            render();
+          });
+        render();
+      } else if (b.dataset.undump) change({ op: 'undump', id: b.dataset.undump }, 'Removed.');
+    },
+  });
+
+  /* ---------- Cartoon Scout ---------- */
+  CM.panels.ytscout = panel({
+    eyebrow: 'YouTube · Cartoon Scout',
+    sub: 'Finds little everyday annoyances everybody knows, about ten a day. The best ones turn into scripts on their own. Nah means never show me anything like that again.',
+    status: T.scoutStatus,
+    summary: () => `Cartoon Scout: ${T.scoutStatus()}.`,
+    build(el) {
+      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Ideas</h3><span class="fine">new ones every morning at 7:07</span></header><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytIdeas"></ul></article></div>`;
+    },
+    draw($) {
+      $('ytIdeas').innerHTML =
+        newest(st.ideas)
+          .map((i) => {
+            const s = st.scripts.find((x) => x.id === i.script);
+            const src = /^https:\/\//.test(String(i.source || '')) ? `<a class="sx-src" href="${esc(i.source)}" target="_blank" rel="noopener">Source</a>` : '';
+            return `<li class="w-mail"><div><b>${esc(i.title)}</b>${i.gag ? `<small>${esc(i.gag)}</small>` : ''}<small class="w-src">${[esc(D.rel(i.day)), esc(i.why || ''), src].filter(Boolean).join(' · ')}</small></div>
+              <div class="row yt-acts">${s ? `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>` : ''}<button class="btn small" type="button" data-nah="${esc(i.id)}">Nah</button></div></li>`;
+          })
+          .join('') || '<li class="empty">No ideas yet. Scout’s first list comes with the next morning run.</li>';
+    },
+    click(b) {
+      if (b.dataset.nah) change({ op: 'nah', id: b.dataset.nah }, 'Gone. Scout won’t bring that one back.');
+    },
+  });
+
+  /* ---------- Cartoon Writer ---------- */
+  const open = new Set(); // scripts opened on this visit
+  let jump = ''; // the script to scroll to (tapped on another desk)
+  let noting = ''; // the script whose redo note is being typed
+  let tossing = ''; // the script waiting for the second Toss tap
+  const plainText = (s) => [s.title, '', ...s.lines.map((l) => `${l.who} (${VOICE[l.voice]}): ${l.say}`), '', 'Shots:', ...s.shots.map((x, n) => `${n + 1}. ${x}`), '', `Twist: ${s.twist}`, '', `YouTube title: ${s.yt.title}`, s.yt.description, s.yt.tags.map((g) => '#' + g).join(' ')].join('\n');
+
+  function card(s) {
+    const id = esc(s.id);
+    const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
+    const flag = s.status === 'redo' ? '<span class="wr-flag work">Being redone</span>' : s.status === 'made' ? '<span class="wr-flag">Made</span>' : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
+    const from = s.from === 'dump' ? 'your idea' : 'Scout’s idea';
+    return `<li class="pr-post wr-row" data-id="${id}"><details${open.has(s.id) ? ' open' : ''}>
+      <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(`${D.rel(s.day)} · from ${from} · about ${secs(s)} seconds`)}</small></span>${flag}</summary>
+      ${s.status === 'redo' ? `<p class="fine">The next run (${nextRun()}) rewrites this${s.note ? `: “${esc(s.note)}”` : ''}.</p>` : ''}
+      <div class="wr-sec"><h4>Who says what</h4><div class="yt-lines">${s.lines.map((l) => `<p class="yt-line ${l.voice === 'girl' ? 'girl' : 'guy'}"><span>${esc(l.who)}<small>${VOICE[l.voice]}</small></span>${esc(l.say)}</p>`).join('')}</div></div>
+      <div class="wr-sec"><h4>What you see</h4><ol class="yt-shots">${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
+      <div class="wr-sec"><h4>The twist</h4><p>${esc(s.twist)}</p></div>
+      <div class="wr-sec"><h4>For YouTube</h4><p><b>${esc(s.yt.title)}</b></p>${s.yt.description ? `<p class="yt-desc">${esc(s.yt.description)}</p>` : ''}${s.yt.tags.length ? `<p class="fine">${s.yt.tags.map((g) => '#' + esc(g)).join(' ')}</p>` : ''}</div>
+      ${noting === s.id ? `<div class="row yt-note"><input class="grow" type="text" maxlength="500" placeholder="What should change? Like: make her ruder" aria-label="What should change?">${act('redo-send', 'Redo it', ' primary')}${act('redo-stop', 'Never mind')}</div>` : `<div class="row wr-acts">${act('love', s.love ? 'Loved ✓' : 'More like this')}${s.status === 'made' ? '' : act('redo', 'Redo')}${act('made', s.status === 'made' ? 'Not made yet' : 'Mark made')}${act('copy', 'Copy')}${act('toss', tossing === s.id ? 'Tap again to toss' : 'Toss')}</div>`}
+    </details></li>`;
+  }
+
+  CM.panels.ytwriter = panel({
+    eyebrow: 'YouTube · Cartoon Writer',
+    sub: 'Finished cartoon scripts, written on their own from your dumps and Scout’s best ideas. The buttons are only for when you want something different.',
+    status: T.writerStatus,
+    summary: () => `Cartoon Writer: ${T.writerStatus()}.`,
+    build(el) {
+      noting = tossing = '';
+      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Scripts</h3><span class="fine" id="ytN"></span></header><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytScripts"></ul><details class="wr-past" id="ytMade" hidden><summary id="ytMadeN"></summary><ul class="pr-list" id="ytMadeList"></ul></details></article></div>`;
+      el.addEventListener('toggle', (e) => {
+        const li = e.target.closest('[data-id]');
+        if (li) open[e.target.open ? 'add' : 'delete'](li.dataset.id);
+      }, true);
+    },
+    draw($) {
+      // A note being typed survives a redraw.
+      const old = root.querySelector('.yt-note input');
+      const note = old ? { v: old.value, on: document.activeElement === old } : null;
+      const list = newest(st.scripts).filter((s) => s.status !== 'made');
+      const made = newest(st.scripts).filter((s) => s.status === 'made');
+      $('ytN').textContent = ready().length ? `${ready().length} ready to make` : '';
+      $('ytScripts').innerHTML = list.map(card).join('') || `<li class="empty">No scripts yet. Dump an idea and the next run (${nextRun()}) writes it.</li>`;
+      $('ytMade').hidden = !made.length;
+      $('ytMadeN').textContent = `Made (${made.length})`;
+      $('ytMadeList').innerHTML = made.map(card).join('');
+      const now = root.querySelector('.yt-note input');
+      if (now && note) {
+        now.value = note.v;
+        if (note.on) now.focus();
+      }
+    },
+    ready(el) {
+      const li = jump && el.querySelector(`[data-id="${CSS.escape(jump)}"]`);
+      jump = '';
+      if (li) li.scrollIntoView({ block: 'start' });
+    },
+    click(b, el) {
+      const li = b.closest('[data-id]');
+      const act = b.dataset.act;
+      const s = li && st.scripts.find((x) => x.id === li.dataset.id);
+      if (!act || !s) return;
+      if (act !== 'toss') tossing = '';
+      if (act === 'love') change({ op: 'love', id: s.id, on: !s.love }, s.love ? '' : 'Noted. The next scripts lean that way.');
+      else if (act === 'made') change({ op: 'made', id: s.id, on: s.status !== 'made' }, s.status === 'made' ? '' : 'Moved to Made.');
+      else if (act === 'redo') {
+        noting = s.id;
+        render();
+        el.querySelector('.yt-note input').focus();
+      } else if (act === 'redo-stop') {
+        noting = '';
+        render();
+      } else if (act === 'redo-send') {
+        const note = li.querySelector('input').value;
+        noting = '';
+        change({ op: 'redo', id: s.id, note }, `Sent back. The next run (${nextRun()}) rewrites it.`);
+      } else if (act === 'copy') {
+        CM.copy(plainText(s)).then((ok) => {
+          msg = ok ? 'Script copied.' : 'Couldn’t copy. Select the text and copy it by hand.';
+          render();
+        });
+      } else if (act === 'toss') {
+        if (tossing === s.id) {
+          tossing = '';
+          return change({ op: 'toss', id: s.id }, 'Tossed.');
+        }
+        tossing = s.id;
+        render();
+      }
+    },
+  });
+})();
+</script>
+<script>
+/*
  * Maker: what you sell. Each product has a status, a price, links to its files and a launch checklist.
  * Maker never lists, prices or sells anything by itself: you tick the steps as you do them.
  * Saved in the store under 'maker' (shared by every device through the server).
@@ -10817,6 +11173,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     // The life desks answer from their own records first.
     const notOpen = !/^(open|show|go to|launch|take me to)\b/.test(l) && !/\b(bots?|coins?|trading|trader|copy|forex|crypto|price action|po)\b/.test(l);
+    if (notOpen && CM.tube && /\b(youtube|cartoons?|idea dump)\b/.test(l)) return say(CM.tube.summary());
     if (notOpen && CM.panels.money && /\b(business money|profit|revenue|set aside|taxes?)\b/.test(l)) return say(CM.panels.money.summary());
     if (notOpen && CM.panels.deals && /\b(deals?|sponsors?|sponsorships?|sponsored|media kit|brands?)\b/.test(l)) return say(CM.panels.deals.summary());
     if (notOpen && CM.panels.sales && /\b(sales|orders?|customers?|support)\b/.test(l)) return say(CM.panels.sales.summary());
@@ -11184,10 +11541,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 </script>
 <script>
 /*
- * The Studio: Jarvis's home page. Two office floors, one on screen at a time: the Main office
+ * The Studio: Jarvis's home page. Three floors, one on screen at a time: the Main office
  * (Jarvis's Central Intel at the far end, the life and business desks in glass rooms down both
- * sides of an aisle with a stream) and the Social office (the Librarian's hub and every social
- * desk). A door room in each leads to the other. Every desk works and reads real data from its page:
+ * sides of an aisle with a stream), the Social office (the Librarian's hub and every social
+ * desk) and the YouTube floor (Idea Dump, Cartoon Scout and Cartoon Writer in a cartoon store).
+ * Door rooms lead between them. Every desk works and reads real data from its page:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
  *   Producer (posting plan), Reviewer (checks drafts), Community (comments and DMs),
@@ -11231,34 +11589,42 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', live: true, open: 'newsletter', job: 'An email list so no app can take your audience, with each week’s email drafted from what you posted and trained. You send it yourself.' },
     { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', live: true, open: 'rules', job: 'Taxes and records, sponsor disclosure, music on paid posts, refunds and sales tax, as a checklist in plain words.' },
     { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
-    // The doors between the two offices
+    { id: 'ytdump', name: 'Idea Dump', role: 'Where your ideas go', col: '#ffc94d', live: true, open: 'ytdump', job: 'Type or say anything funny that happened. Every dump becomes a cartoon script on its own; a rant can become a few.' },
+    { id: 'ytscout', name: 'Cartoon Scout', role: 'Finds what annoys everybody', col: '#5ec8f2', live: true, open: 'ytscout', job: 'About ten new relatable ideas a day for the YouTube cartoons. The best ones become scripts on their own; Nah means never again.' },
+    { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Finished cartoon scripts: who says what, every shot, the twist, and the YouTube title and description. Nothing here needs your approval.' },
+    // The doors between the offices
     { id: 'social', name: 'Social Media', role: 'The social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads work on their own floor.' },
+    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'Idea Dump, Cartoon Scout and Cartoon Writer for the faceless YouTube channel.' },
+    { id: 'ytback', name: 'Social Media', role: 'Back to the social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.' },
     { id: 'main', name: 'Main office', role: 'Back to the main office', col: '#9fc4ff', live: true, door: 'main', job: 'Jarvis, Planner, Coach, School, Wallet, Career, Trader, Watchdog and the business desks.' },
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
 
-  /* ---------- the two offices ---------- */
-  // Each office: a hub room at the far end and glass rooms down both sides of the aisle, the door to the other office last.
+  /* ---------- the offices ---------- */
+  // Each office: a hub room at the far end and glass rooms down both sides of the aisle, the doors to the other offices last.
+  // slots: which of the 12 rooms each desk takes (left, right, left…, far end first), when it isn't just the first ones.
   const OFFICES = {
     main: { label: 'Main office', hub: 'jarvis', rooms: ['planner', 'coach', 'school', 'wallet', 'career', 'trader', 'watchdog', 'maker', 'sales', 'money', 'rules', 'social'] },
-    social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main'] },
+    social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main', 'youtube'] },
+    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytback'], slots: [2, 3, 10] },
   };
   for (const [o, f] of Object.entries(OFFICES)) for (const id of [f.hub, ...f.rooms]) by[id].office = o;
-  const DOOR = { main: 'social', social: 'main' }; // the door room in each office
+  // The door you take in each office to get to another one (Main and YouTube are both next to Social).
+  const DOOR = { main: { social: 'social', youtube: 'social' }, social: { main: 'main', youtube: 'youtube' }, youtube: { social: 'ytback', main: 'ytback' } };
   const DESKS = AG.filter((a) => !a.door);
   const LIVE = DESKS.filter((a) => a.live).map((a) => a.id);
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   let office = 'main';
   const orderOf = (o) => [OFFICES[o].hub, ...OFFICES[o].rooms];
-  // Hand-offs: arcs between desks. A hand-off to the other office ends at this office's door.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout']].filter(([f, t]) => by[f].live && by[t].live);
+  // Hand-offs: arcs between desks. A hand-off to another office ends at this office's door.
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
   const linksIn = (o) => {
     const seen = new Set();
     const out = [];
     for (const [f, t] of LINKS) {
-      const a = by[f].office === o ? f : DOOR[o];
-      const b = by[t].office === o ? t : DOOR[o];
+      const a = by[f].office === o ? f : DOOR[o][by[f].office];
+      const b = by[t].office === o ? t : DOOR[o][by[t].office];
       const k = a + '>' + b;
       if (a === b || seen.has(k) || (by[f].office !== o && by[t].office !== o)) continue;
       seen.add(k);
@@ -11328,17 +11694,19 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     by.rules.head = safe(() => CM.rules.status(), 'Business setup');
     by.ads.head = safe(() => CM.ads.status(), 'Not yet');
     by.writer.head = safe(() => CM.writer.status(), `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`);
+    by.ytdump.head = safe(() => CM.tube.dumpStatus(), 'Type or say anything funny');
+    by.ytscout.head = safe(() => CM.tube.scoutStatus(), 'No ideas yet');
+    by.ytwriter.head = safe(() => CM.tube.writerStatus(), 'No scripts yet');
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
     for (const a of AG) {
       if (!a.live) a.head = a.hire ? 'Not hired yet' : 'Not set up yet';
       else a.st = items.some((w) => w.desk === a.id) ? 'wait' : 'on';
     }
-    // Each door says how the other office is doing, and blinks when a desk there needs you.
-    for (const o of Object.keys(OFFICES)) {
-      const there = orderOf(o === 'main' ? 'social' : 'main').filter((id) => !by[id].door);
+    // Each door says how the office behind it is doing, and blinks when a desk there needs you.
+    for (const d of AG.filter((a) => a.door)) {
+      const there = orderOf(d.door).filter((id) => !by[id].door);
       const need = there.filter((id) => by[id].st === 'wait').length;
-      const d = by[DOOR[o]];
       d.st = need ? 'wait' : 'on';
       d.head = need ? `${need} desk${need > 1 ? 's' : ''} need${need > 1 ? '' : 's'} you` : `${there.length} desks · tap to go in`;
     }
@@ -11474,6 +11842,15 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, i.scripted ? 'scripted' : S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
       return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. The content loop adds ideas on its next run.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
     }
+    if (/^yt/.test(a.id) && CM.tube) {
+      const T = CM.tube;
+      const list =
+        a.id === 'ytdump' ? T.dumps().slice(0, 5).map((d) => plain(d.text.slice(0, 120), d.scripts.length ? 'script ready' : `waiting for the ${T.nextRun()} run`, 'ytdump'))
+        : a.id === 'ytscout' ? T.ideas().slice(0, 6).map((i) => plain(i.title, i.script ? 'script ready' : i.gag, 'ytscout'))
+        : T.ready().slice(-6).reverse().map((s) => plain(s.title, `about ${T.secs(s)} seconds`, 'ytwriter'));
+      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'] }[a.id];
+      return `<p>${esc(a.job)}</p>${list.join('') || `<p class="st-empty">${none}</p>`}<div class="st-acts"><button class="st-btn pri" type="button" data-open="${a.id}">${label}</button></div>`;
+    }
     if (a.id === 'maker' && CM.maker) {
       const M = CM.maker;
       const p = M.current();
@@ -11607,7 +11984,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
   }
 
-  /** Go to the other floor: the panel closes, the cards and tags change, the room fades across. */
+  /** Go to another floor: the panel closes, the cards and tags change, the room fades across. */
   let onOffice = () => {};
   function goOffice(o) {
     if (!OFFICES[o]) return;
@@ -11715,7 +12092,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   function layout() {
     for (const f of Object.values(OFFICES)) {
       Object.assign(by[f.hub], { side: 0, cx: 0, cz: -20.4, fx: 0, fz: -18.8, lx: 0, ly: 2.75, lz: -18.8 });
-      f.rooms.forEach((id, i) => {
+      f.rooms.forEach((id, n) => {
+        const i = f.slots ? f.slots[n] : n;
         const side = i % 2 ? 1 : -1;
         const row = Math.floor(i / 2);
         const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
@@ -12071,7 +12449,107 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         g.fillText(text, w / 2, h / 2 + 4);
       });
 
-    /* --- the two offices --- */
+    /* --- the cartoon store: shelves, clothes racks, a register and a clock, some with faces --- */
+    function store(grp, rooms) {
+      const bins = {}; // boxes by colour, each colour drawn as one mesh
+      const put = (col, ...b) => (bins[col] = bins[col] || []).push(box(...b));
+      const GOODS = ['#ff7f6e', '#ffc94d', '#5ec8f2', '#7ed39a', '#b79bf0', '#ff9ec4'];
+      const pick = () => GOODS[Math.floor(rnd() * GOODS.length)];
+      const eye = flat(0xffffff);
+      const ink = flat(0x1b2233);
+      // Two round eyes and a flat little mouth on the side of a thing that faces the aisle (dir -1 or 1 along x).
+      const face = (x, y, z, dir, s = 1) => {
+        for (const k of [-1, 1]) {
+          const w = new T.Mesh(new T.SphereGeometry(0.17 * s, 14, 10), eye);
+          w.position.set(x, y, z + k * 0.22 * s);
+          const p = new T.Mesh(new T.SphereGeometry(0.085 * s, 10, 8), ink);
+          p.position.set(x + dir * 0.12 * s, y, z + k * 0.2 * s);
+          grp.add(w, p);
+        }
+        const m = new T.Mesh(new T.BoxGeometry(0.05, 0.05 * s, 0.26 * s), ink);
+        m.position.set(x + dir * 0.02, y - 0.3 * s, z);
+        grp.add(m);
+      };
+      rooms.forEach((i, n) => {
+        const side = i % 2 ? 1 : -1;
+        const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
+        const cz = PLAN.z0 + PLAN.depth * (Math.floor(i / 2) + 0.5);
+        const kind = ['shelf', 'rack', 'register'][n % 3];
+        if (kind === 'shelf') {
+          for (const x of [cx - 2, cx + 2]) {
+            put('#f7f4ec', 1.1, 0.16, 4.4, x, 0.08, cz);
+            put('#f7f4ec', 0.08, 2, 4.4, x, 1, cz);
+            for (const y of [0.16, 0.8, 1.44]) {
+              if (y > 0.2) put('#f7f4ec', 1.1, 0.06, 4.4, x, y - 0.03, cz);
+              for (const s of [-1, 1]) {
+                for (let z = cz - 2; z < cz + 1.8; z += 0.52) {
+                  const h = 0.28 + rnd() * 0.24;
+                  if (rnd() > 0.12) put(pick(), 0.34, h, 0.4, x + s * 0.3, y + h / 2, z + 0.24);
+                }
+              }
+            }
+          }
+        } else if (kind === 'rack') {
+          for (const x of [cx - 2, cx + 2]) {
+            put('#8b93a6', 0.06, 0.06, 4, x, 1.62, cz);
+            for (const s of [-1, 1]) {
+              put('#8b93a6', 0.06, 1.62, 0.06, x, 0.81, cz + s * 2);
+              put('#8b93a6', 0.8, 0.06, 0.06, x, 0.03, cz + s * 2);
+            }
+            for (let z = cz - 1.75; z < cz + 1.8; z += 0.29) {
+              const c = pick();
+              put(c, 0.62, 0.78, 0.1, x, 1.12, z); // the shirt
+              put(c, 1, 0.24, 0.1, x, 1.38, z); // its sleeves
+            }
+          }
+        } else {
+          const x = cx - side * 1.6;
+          put('#ffffff', 1.1, 1, 4, x, 0.5, cz);
+          put('#ff7f6e', 1.2, 0.1, 4.1, x, 1.05, cz);
+          put('#3b4356', 0.7, 0.5, 0.9, x, 1.35, cz + 0.6);
+          put('#5ec8f2', 0.12, 0.7, 0.95, x - side * 0.1, 1.95, cz + 0.6);
+          face(x - side * 0.2, 2.02, cz + 0.6, -side);
+          for (const [k, z] of [[0, -1.3], [1, -0.8]]) put(GOODS[k * 3 + 1], 0.5, 0.55 - k * 0.12, 0.36, x, 1.38 - k * 0.06, cz + z); // shopping bags
+          put('#7ed39a', 1.4, 0.05, 2.2, cx + side * 2.4, 0.03, cz);
+        }
+      });
+      for (const [c, geos] of Object.entries(bins)) grp.add(merge(geos, lam(c)));
+      // the wall clock, forever two minutes to close
+      const dial = canvasTex(256, 256, (g) => {
+        g.translate(128, 128);
+        g.fillStyle = '#ff7f6e';
+        g.beginPath();
+        g.arc(0, 0, 126, 0, 7);
+        g.fill();
+        g.fillStyle = '#fffdf6';
+        g.beginPath();
+        g.arc(0, 0, 106, 0, 7);
+        g.fill();
+        g.strokeStyle = '#1b2233';
+        g.lineCap = 'round';
+        const hand = (turn, len, w) => {
+          g.lineWidth = w;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(Math.sin(turn * 2 * Math.PI) * len, -Math.cos(turn * 2 * Math.PI) * len);
+          g.stroke();
+        };
+        for (let i = 0; i < 12; i++) {
+          g.lineWidth = 8;
+          g.beginPath();
+          g.moveTo(Math.sin((i * Math.PI) / 6) * 84, -Math.cos((i * Math.PI) / 6) * 84);
+          g.lineTo(Math.sin((i * Math.PI) / 6) * 94, -Math.cos((i * Math.PI) / 6) * 94);
+          g.stroke();
+        }
+        hand((8 + 58 / 60) / 12, 50, 14);
+        hand(58 / 60, 76, 9);
+      });
+      const clock = new T.Mesh(new T.CircleGeometry(1.5, 40), flat(0xffffff, { map: dial, transparent: true }));
+      clock.position.set(6.6, 3.4, PLAN.back + 0.6);
+      grp.add(clock, merge([box(0.2, 2.2, 0.2, 6.6, 1.1, PLAN.back + 0.4)], legMat));
+    }
+
+    /* --- the offices --- */
     const offices = {};
     const hitsBy = {};
     let brain = null;
@@ -12109,7 +12587,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           rug.rotation.x = -Math.PI / 2;
           rug.position.y = 0.012;
           room.add(rug);
-          const sign = new T.Mesh(new T.PlaneGeometry(5.2, 1.3), flat(0xffffff, { map: signTex(a.door === 'social' ? 'SOCIAL MEDIA  →' : 'MAIN OFFICE  →', a.col, a.door === 'social' ? '#ffffff' : '#0b1220'), transparent: true }));
+          const sign = new T.Mesh(new T.PlaneGeometry(5.2, 1.3), flat(0xffffff, { map: signTex({ social: 'SOCIAL MEDIA  →', main: 'MAIN OFFICE  →', youtube: 'YOUTUBE  →' }[a.door], a.col, a.door === 'social' ? '#ffffff' : '#0b1220'), transparent: true }));
           sign.position.set(a.cx, 2.1, a.cz + 1.9);
           grp.add(sign);
           room.add(plant(-3.6, -2, 1), plant(-3.6, 2, 1));
@@ -12143,8 +12621,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         hitBox(id, PLAN.wall - PLAN.aisle - 0.4, 3.2, PLAN.depth - 0.4, a.cx, 1.6, a.cz);
         a.v = v;
       });
-      // an empty room becomes a small lounge
-      for (let i = f.rooms.length; i < 12; i++) {
+      // an empty room becomes a small lounge (or, on the YouTube floor, a corner of the cartoon store)
+      const taken = new Set(f.slots || f.rooms.map((id, n) => n));
+      if (o === 'youtube') store(grp, [...Array(12).keys()].filter((i) => !taken.has(i)));
+      else for (let i = 0; i < 12; i++) {
+        if (taken.has(i)) continue;
         const side = i % 2 ? 1 : -1;
         const cz = PLAN.z0 + PLAN.depth * (Math.floor(i / 2) + 0.5);
         const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
@@ -12174,7 +12655,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         ring.position.set(a.fx, 0.03, a.fz);
         grp.add(ring);
         a.v.pulse = ring;
-        const tex = o === 'main' ? bigScreen('CENTRAL INTEL', 'JARVIS · CHIEF OF STAFF', a.col) : bigScreen('SHARED MEMORY', 'LIBRARIAN · VOICE GUIDE', a.col);
+        const tex = bigScreen(...{ main: ['CENTRAL INTEL', 'JARVIS · CHIEF OF STAFF'], social: ['SHARED MEMORY', 'LIBRARIAN · VOICE GUIDE'], youtube: ['IDEA DUMP', 'SAY IT · IT BECOMES A CARTOON'] }[o], a.col);
         const scr = new T.Mesh(new T.PlaneGeometry(8.4, 3.28), flat(0xffffff, { map: tex }));
         scr.position.set(0, 2.75, PLAN.back + 0.5);
         grp.add(scr, merge([box(8.8, 3.6, 0.2, 0, 2.75, PLAN.back + 0.38), box(0.25, 1.0, 0.25, -3, 0.5, PLAN.back + 0.4), box(0.25, 1.0, 0.25, 3, 0.5, PLAN.back + 0.4)], legMat));
@@ -12187,7 +12668,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           g.font = `800 120px ${FONT}`;
           g.textAlign = 'center';
           g.textBaseline = 'middle';
-          g.fillText(o === 'main' ? 'MAIN OFFICE' : 'SOCIAL MEDIA', w / 2, h / 2);
+          g.fillText({ main: 'MAIN OFFICE', social: 'SOCIAL MEDIA', youtube: 'YOUTUBE' }[o], w / 2, h / 2);
         });
         const m = new T.Mesh(new T.PlaneGeometry(7, 1.5), flat(0xffffff, { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
         m.rotation.x = -Math.PI / 2;
@@ -12268,7 +12749,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
     function showOffice(o) {
       for (const [k, g] of Object.entries(offices)) g.visible = k === o;
-      floorMat.color.set(o === 'social' ? 0xf3e9ec : 0xe9edf2);
+      floorMat.color.set({ main: 0xe9edf2, social: 0xf3e9ec, youtube: 0xecd9a6 }[o]);
     }
     showOffice(office);
 
@@ -12307,7 +12788,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     let H = 1;
     const portrait = () => W / H < 0.8;
     // Wide screens look in from the corner across from the door, so the door room stays in view.
-    const home = () => (portrait() ? { yaw: 0, pitch: 1.02, r: 65, look: [0, 0, -1.5] } : { yaw: office === 'social' ? 0.5 : -0.5, pitch: 0.86, r: 61, look: [0, 0, 0.8] });
+    const home = () => (portrait() ? { yaw: 0, pitch: 1.02, r: 65, look: [0, 0, -1.5] } : { yaw: office === 'main' ? -0.5 : 0.5, pitch: 0.86, r: 61, look: [0, 0, 0.8] });
     const view = { yaw: 0, pitch: 0.9, r: 50 };
     const resetView = () => Object.assign(view, home());
     const ENTRY = () => new T.Vector3(0, 46, 78);
@@ -12580,9 +13061,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       refresh();
     },
     refresh,
-    /** Which floor is showing: 'main' or 'social'. */
+    /** Which floor is showing: 'main', 'social' or 'youtube'. */
     office: () => office,
-    /** Go to the main office or the social office (closes any open panel). */
+    /** Go to one of the floors (closes any open panel). */
     goOffice,
     /** The camera's way into the room, as the intro fades. */
     arrive: () => replay(),
@@ -12636,6 +13117,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'newsletter', name: 'Newsletter', pos: [-32, -46], color: '#9fd3ff', aliases: ['email list', 'subscribers', 'weekly email'] },
     { id: 'rules', name: 'Rules', pos: [-34, -20], color: '#d8d2c4', aliases: ['business setup', 'llc', 'ein', 'disclosures', 'legal'] },
     { id: 'ads', name: 'Ads', pos: [30, -25], color: '#ff9e6d', aliases: ['paid ads', 'ad budget', 'ad spend', 'ad tests'] },
+    { id: 'ytdump', name: 'Idea Dump', pos: [34, -44], color: '#ffc94d', aliases: ['youtube', 'youtube floor', 'the idea dump', 'dump', 'dump an idea', 'cartoons'] },
+    { id: 'ytscout', name: 'Cartoon Scout', pos: [36, -34], color: '#5ec8f2', aliases: ['youtube scout', 'youtube ideas', 'cartoon ideas'] },
+    { id: 'ytwriter', name: 'Cartoon Writer', pos: [32, -54], color: '#ff7f6e', aliases: ['youtube writer', 'youtube scripts', 'cartoon scripts'] },
     { id: 'trading-bots', name: 'Coin Bot', pos: [5.5, -24], color: '#43d99a', aliases: ['trading bots', 'trader', 'coins', 'crypto', 'solana'] },
     { id: 'copy-bot', name: 'Copy Bot', pos: [9, -37], color: '#ffb347', aliases: ['copy', 'copy trading', 'wallets', 'copy bot'] },
     { id: 'pa-bot', name: 'Price Action Bot', pos: [-22, -25], color: '#4fc3ff', aliases: ['price action', 'price action bot', 'chart bot', 'swing', 'day trades', 'pa bot'] },

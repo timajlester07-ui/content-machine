@@ -1,13 +1,14 @@
 # Jarvis
 
-A personal command center. It opens with the original particle intro: a swirl of light that forms a glowing ring while Jarvis types a greeting ("Good evening, sir. Still building, I see."); press **Enter** or **Skip intro**. Then comes the home page, **the Studio**: two bright office floors seen from above at night, one at a time.
+A personal command center. It opens with the original particle intro: a swirl of light that forms a glowing ring while Jarvis types a greeting ("Good evening, sir. Still building, I see."); press **Enter** or **Skip intro**. Then comes the home page, **the Studio**: three bright floors seen from above at night, one at a time.
 
 - **Main office:** Jarvis's Central Intel screen at the far end, and glass rooms down both sides of an aisle with a stream and trees: Planner, Coach, School, Wallet, Career, Trader, Watchdog, Maker, Sales & Support, Money and Rules.
 - **Social office:** the Librarian's hub with its brain of light, then Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.
+- **YouTube floor:** styled like the cartoon store, for the faceless YouTube channel: Idea Dump, Cartoon Scout and Cartoon Writer.
 
-A door room in each office (or the **Main office / Social** tabs at the top) takes you to the other one. Arcs over the rooms show who hands work to whom; a desk that needs you pulses. Tap a desk, its name tag or its card and the camera zooms to it at its desk, with the city outside the window, and opens its panel; **Esc** closes it. Jarvis greets you out loud on your first tap. Press **J** or **Talk** to talk. A link straight to a desk (for example `/#career`) skips the intro.
+Door rooms (or the **Main office / Social / YouTube** tabs at the top) take you between floors. Arcs over the rooms show who hands work to whom; a desk that needs you pulses. Tap a desk, its name tag or its card and the camera zooms to it at its desk, with the city outside the window, and opens its panel; **Esc** closes it. Jarvis greets you out loud on your first tap. Press **J** or **Talk** to talk. A link straight to a desk (for example `/#career`) skips the intro.
 
-All twenty-three desks work, all on real data. None of them posts, sends, sells or spends anything without your tap:
+All twenty-six desks work, all on real data. None of them posts, sends, sells or spends anything without your tap (on the YouTube floor, ideas and scripts are written with no taps, but uploading is still by hand):
 
 | Desk | What it does |
 | --- | --- |
@@ -47,6 +48,17 @@ Scout → Writer → Reviewer → Producer → Editor, with no taps. Nothing pos
 - **Posted.** The TikTok video count going up marks today's and yesterday's planned posts as posted, with Undo on Producer.
 - **Morning message.** At 8 AM New York the server sends one phone message (through `NTFY_TOPIC`) with today's post, shots left, new ideas, scripts approved and anything that needs you. Once a day; nothing is sent when there's nothing to say. Switch it off on Producer.
 - **Records.** `scripts`, `producer`, `scout`, `lessons` and `loop` belong to the server: a page sends small changes and a whole-record save is refused (409), so an old page left open on a phone can't wipe what the loop added. `CONTENT_DIGEST_HOUR` (default 8) moves the morning message. **Old world** (`classic.html`) is the earlier particle world, kept for a couple of weeks.
+
+### YouTube floor
+
+Dump → script and Scout → script, with no approvals. For the faceless channel of short, funny, relatable 3D cartoons; separate from the TikTok desks.
+
+- **Idea Dump** (`/#ytdump`). Type or talk, one line or a rant. Every dump is written up on the next content loop run (never limited); a rant can become several scripts. It shows Waiting, then Script ready.
+- **Cartoon Scout** (`/#ytscout`). Up to 10 new everyday annoyances a day. The best 3 a day become scripts on their own, pausing while 20 unmade scripts are waiting. **Nah** removes an idea and it never comes back.
+- **Cartoon Writer** (`/#ytwriter`). Each script has who says what (voice `guy` is Michael, `girl` is Bella), every shot, the twist, and the YouTube title, description and tags. Optional buttons: **More like this**, **Redo** (with a note), **Mark made**, **Copy**, **Toss**.
+- **How it runs.** The Content loop runs read `GET /api/tube/brief` (waiting dumps, redos with their notes, whether Scout is due, how many of its ideas may be scripted today, titles to stay away from, liked scripts, and `neverSay`) and send `POST /api/tube/run` with `{ ideas, scripts }`; each script names the `dump`, `idea` or `redo` it is for. The rules are in `server/tube.mjs`.
+- **Never names him or real people.** The server refuses a script that names an employer on the Career desk, a sponsor brand or the TikTok handle, says why, and the run sends it again. The names come from the live record, never from this repo.
+- **Records.** `tube` belongs to the server: the page sends one change at a time to `POST /api/tube` (passcode only) and a whole-record save is refused (409). The job token opens only the brief and the run. Videos are still made on request and uploaded by hand.
 
 ### Career desk
 
@@ -294,7 +306,7 @@ index.html          the Studio (home page)
 classic.html        the old particle world
 css/style.css       dashboard styles
 css/studio.css      Studio styles
-js/studio.js        the Studio: the two offices, desks, Waiting on you, Watchdog
+js/studio.js        the Studio: the three floors, desks, Waiting on you, Watchdog
 js/intro.js         the original particle intro over the Studio
 js/core.js          storage (local + server sync), formatting, charts
 js/voice.js         speaking and listening

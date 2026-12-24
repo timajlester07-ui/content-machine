@@ -1,8 +1,9 @@
 /*
- * The Studio: Jarvis's home page. Two office floors, one on screen at a time: the Main office
+ * The Studio: Jarvis's home page. Three floors, one on screen at a time: the Main office
  * (Jarvis's Central Intel at the far end, the life and business desks in glass rooms down both
- * sides of an aisle with a stream) and the Social office (the Librarian's hub and every social
- * desk). A door room in each leads to the other. Every desk works and reads real data from its page:
+ * sides of an aisle with a stream), the Social office (the Librarian's hub and every social
+ * desk) and the YouTube floor (Idea Dump, Cartoon Scout and Cartoon Writer in a cartoon store).
+ * Door rooms lead between them. Every desk works and reads real data from its page:
  *   Jarvis (talk or type), Planner (today from every desk), Trader (the four paper bots),
  *   Coach (daily check-in), School, Wallet, Writer and Analyst (TikTok), Scout (ranked ideas),
  *   Producer (posting plan), Reviewer (checks drafts), Community (comments and DMs),
@@ -46,34 +47,42 @@
     { id: 'newsletter', name: 'Newsletter', role: 'An email list you own', col: '#9fd3ff', live: true, open: 'newsletter', job: 'An email list so no app can take your audience, with each week’s email drafted from what you posted and trained. You send it yourself.' },
     { id: 'rules', name: 'Rules', role: 'Business setup', col: '#d8d2c4', live: true, open: 'rules', job: 'Taxes and records, sponsor disclosure, music on paid posts, refunds and sales tax, as a checklist in plain words.' },
     { id: 'ads', name: 'Ads', role: 'Paid ads', col: '#ff9e6d', live: true, open: 'ads', job: 'Small ad tests with caps it won’t let you go over, and whether each sale cost less than it made. It never touches your ad account.' },
-    // The doors between the two offices
+    { id: 'ytdump', name: 'Idea Dump', role: 'Where your ideas go', col: '#ffc94d', live: true, open: 'ytdump', job: 'Type or say anything funny that happened. Every dump becomes a cartoon script on its own; a rant can become a few.' },
+    { id: 'ytscout', name: 'Cartoon Scout', role: 'Finds what annoys everybody', col: '#5ec8f2', live: true, open: 'ytscout', job: 'About ten new relatable ideas a day for the YouTube cartoons. The best ones become scripts on their own; Nah means never again.' },
+    { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Finished cartoon scripts: who says what, every shot, the twist, and the YouTube title and description. Nothing here needs your approval.' },
+    // The doors between the offices
     { id: 'social', name: 'Social Media', role: 'The social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads work on their own floor.' },
+    { id: 'youtube', name: 'YouTube', role: 'The cartoon floor', col: '#ffc94d', live: true, door: 'youtube', job: 'Idea Dump, Cartoon Scout and Cartoon Writer for the faceless YouTube channel.' },
+    { id: 'ytback', name: 'Social Media', role: 'Back to the social office', col: '#ff5fa2', live: true, door: 'social', job: 'Scout, Writer, Reviewer, Editor, Producer, TikTok, Community, Newsletter, Deals and Ads.' },
     { id: 'main', name: 'Main office', role: 'Back to the main office', col: '#9fc4ff', live: true, door: 'main', job: 'Jarvis, Planner, Coach, School, Wallet, Career, Trader, Watchdog and the business desks.' },
   ];
   const by = Object.fromEntries(AG.map((a) => [a.id, a]));
 
-  /* ---------- the two offices ---------- */
-  // Each office: a hub room at the far end and glass rooms down both sides of the aisle, the door to the other office last.
+  /* ---------- the offices ---------- */
+  // Each office: a hub room at the far end and glass rooms down both sides of the aisle, the doors to the other offices last.
+  // slots: which of the 12 rooms each desk takes (left, right, left…, far end first), when it isn't just the first ones.
   const OFFICES = {
     main: { label: 'Main office', hub: 'jarvis', rooms: ['planner', 'coach', 'school', 'wallet', 'career', 'trader', 'watchdog', 'maker', 'sales', 'money', 'rules', 'social'] },
-    social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main'] },
+    social: { label: 'Social', hub: 'librarian', rooms: ['scout', 'writer', 'reviewer', 'editor', 'producer', 'analyst', 'community', 'newsletter', 'deals', 'ads', 'main', 'youtube'] },
+    youtube: { label: 'YouTube', hub: 'ytdump', rooms: ['ytscout', 'ytwriter', 'ytback'], slots: [2, 3, 10] },
   };
   for (const [o, f] of Object.entries(OFFICES)) for (const id of [f.hub, ...f.rooms]) by[id].office = o;
-  const DOOR = { main: 'social', social: 'main' }; // the door room in each office
+  // The door you take in each office to get to another one (Main and YouTube are both next to Social).
+  const DOOR = { main: { social: 'social', youtube: 'social' }, social: { main: 'main', youtube: 'youtube' }, youtube: { social: 'ytback', main: 'ytback' } };
   const DESKS = AG.filter((a) => !a.door);
   const LIVE = DESKS.filter((a) => a.live).map((a) => a.id);
   const LATER = AG.filter((a) => !a.live && !a.hire);
   const HIRE = AG.filter((a) => a.hire);
   let office = 'main';
   const orderOf = (o) => [OFFICES[o].hub, ...OFFICES[o].rooms];
-  // Hand-offs: arcs between desks. A hand-off to the other office ends at this office's door.
-  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout']].filter(([f, t]) => by[f].live && by[t].live);
+  // Hand-offs: arcs between desks. A hand-off to another office ends at this office's door.
+  const LINKS = [['analyst', 'writer'], ['writer', 'jarvis'], ['analyst', 'jarvis'], ['coach', 'jarvis'], ['trader', 'jarvis'], ['watchdog', 'jarvis'], ['watchdog', 'trader'], ['scout', 'writer'], ['writer', 'reviewer'], ['reviewer', 'jarvis'], ['school', 'planner'], ['coach', 'planner'], ['planner', 'jarvis'], ['wallet', 'jarvis'], ['career', 'planner'], ['career', 'jarvis'], ['writer', 'producer'], ['producer', 'planner'], ['producer', 'editor'], ['reviewer', 'editor'], ['maker', 'sales'], ['sales', 'money'], ['money', 'jarvis'], ['community', 'writer'], ['community', 'deals'], ['deals', 'money'], ['ads', 'money'], ['newsletter', 'sales'], ['rules', 'money'], ['librarian', 'writer'], ['librarian', 'scout'], ['ytdump', 'ytwriter'], ['ytscout', 'ytwriter'], ['ytwriter', 'jarvis']].filter(([f, t]) => by[f].live && by[t].live);
   const linksIn = (o) => {
     const seen = new Set();
     const out = [];
     for (const [f, t] of LINKS) {
-      const a = by[f].office === o ? f : DOOR[o];
-      const b = by[t].office === o ? t : DOOR[o];
+      const a = by[f].office === o ? f : DOOR[o][by[f].office];
+      const b = by[t].office === o ? t : DOOR[o][by[t].office];
       const k = a + '>' + b;
       if (a === b || seen.has(k) || (by[f].office !== o && by[t].office !== o)) continue;
       seen.add(k);
@@ -143,17 +152,19 @@
     by.rules.head = safe(() => CM.rules.status(), 'Business setup');
     by.ads.head = safe(() => CM.ads.status(), 'Not yet');
     by.writer.head = safe(() => CM.writer.status(), `${ideas} idea${ideas === 1 ? '' : 's'} in the pipeline`);
+    by.ytdump.head = safe(() => CM.tube.dumpStatus(), 'Type or say anything funny');
+    by.ytscout.head = safe(() => CM.tube.scoutStatus(), 'No ideas yet');
+    by.ytwriter.head = safe(() => CM.tube.writerStatus(), 'No scripts yet');
     by.analyst.head = tk ? `${tk.compact(tk.stats().followers)} followers` : 'TikTok numbers';
     by.watchdog.head = bad ? `${bad} problem${bad > 1 ? 's' : ''}` : checking ? 'Checking the bots' : `All ${BOT_IDS.length} bots OK`;
     for (const a of AG) {
       if (!a.live) a.head = a.hire ? 'Not hired yet' : 'Not set up yet';
       else a.st = items.some((w) => w.desk === a.id) ? 'wait' : 'on';
     }
-    // Each door says how the other office is doing, and blinks when a desk there needs you.
-    for (const o of Object.keys(OFFICES)) {
-      const there = orderOf(o === 'main' ? 'social' : 'main').filter((id) => !by[id].door);
+    // Each door says how the office behind it is doing, and blinks when a desk there needs you.
+    for (const d of AG.filter((a) => a.door)) {
+      const there = orderOf(d.door).filter((id) => !by[id].door);
       const need = there.filter((id) => by[id].st === 'wait').length;
-      const d = by[DOOR[o]];
       d.st = need ? 'wait' : 'on';
       d.head = need ? `${need} desk${need > 1 ? 's' : ''} need${need > 1 ? '' : 's'} you` : `${there.length} desks · tap to go in`;
     }
@@ -289,6 +300,15 @@
       const rows = list.map((i) => plain(`${i.rank ? i.rank + '. ' : ''}${i.title}`, i.scripted ? 'scripted' : S.inWriter(i) ? 'in Writer' : i.why || '', 'scout')).join('');
       return `<p>${esc(a.job)}</p>${rows || '<p class="st-empty">No research yet. The content loop adds ideas on its next run.</p>'}<div class="st-acts">${S.unsent().length ? '<button class="st-btn pri" type="button" data-act="scout-send">Send all to Writer</button>' : ''}${open('scout', 'Open Scout')}</div>`;
     }
+    if (/^yt/.test(a.id) && CM.tube) {
+      const T = CM.tube;
+      const list =
+        a.id === 'ytdump' ? T.dumps().slice(0, 5).map((d) => plain(d.text.slice(0, 120), d.scripts.length ? 'script ready' : `waiting for the ${T.nextRun()} run`, 'ytdump'))
+        : a.id === 'ytscout' ? T.ideas().slice(0, 6).map((i) => plain(i.title, i.script ? 'script ready' : i.gag, 'ytscout'))
+        : T.ready().slice(-6).reverse().map((s) => plain(s.title, `about ${T.secs(s)} seconds`, 'ytwriter'));
+      const [none, label] = { ytdump: ['Nothing dumped yet.', 'Dump an idea'], ytscout: ['No ideas yet. Scout’s first list comes with the next morning run.', 'Open Scout'], ytwriter: ['No scripts yet. Dump an idea to get one.', 'Open scripts'] }[a.id];
+      return `<p>${esc(a.job)}</p>${list.join('') || `<p class="st-empty">${none}</p>`}<div class="st-acts"><button class="st-btn pri" type="button" data-open="${a.id}">${label}</button></div>`;
+    }
     if (a.id === 'maker' && CM.maker) {
       const M = CM.maker;
       const p = M.current();
@@ -422,7 +442,7 @@
     }
   }
 
-  /** Go to the other floor: the panel closes, the cards and tags change, the room fades across. */
+  /** Go to another floor: the panel closes, the cards and tags change, the room fades across. */
   let onOffice = () => {};
   function goOffice(o) {
     if (!OFFICES[o]) return;
@@ -530,7 +550,8 @@
   function layout() {
     for (const f of Object.values(OFFICES)) {
       Object.assign(by[f.hub], { side: 0, cx: 0, cz: -20.4, fx: 0, fz: -18.8, lx: 0, ly: 2.75, lz: -18.8 });
-      f.rooms.forEach((id, i) => {
+      f.rooms.forEach((id, n) => {
+        const i = f.slots ? f.slots[n] : n;
         const side = i % 2 ? 1 : -1;
         const row = Math.floor(i / 2);
         const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
@@ -886,7 +907,107 @@
         g.fillText(text, w / 2, h / 2 + 4);
       });
 
-    /* --- the two offices --- */
+    /* --- the cartoon store: shelves, clothes racks, a register and a clock, some with faces --- */
+    function store(grp, rooms) {
+      const bins = {}; // boxes by colour, each colour drawn as one mesh
+      const put = (col, ...b) => (bins[col] = bins[col] || []).push(box(...b));
+      const GOODS = ['#ff7f6e', '#ffc94d', '#5ec8f2', '#7ed39a', '#b79bf0', '#ff9ec4'];
+      const pick = () => GOODS[Math.floor(rnd() * GOODS.length)];
+      const eye = flat(0xffffff);
+      const ink = flat(0x1b2233);
+      // Two round eyes and a flat little mouth on the side of a thing that faces the aisle (dir -1 or 1 along x).
+      const face = (x, y, z, dir, s = 1) => {
+        for (const k of [-1, 1]) {
+          const w = new T.Mesh(new T.SphereGeometry(0.17 * s, 14, 10), eye);
+          w.position.set(x, y, z + k * 0.22 * s);
+          const p = new T.Mesh(new T.SphereGeometry(0.085 * s, 10, 8), ink);
+          p.position.set(x + dir * 0.12 * s, y, z + k * 0.2 * s);
+          grp.add(w, p);
+        }
+        const m = new T.Mesh(new T.BoxGeometry(0.05, 0.05 * s, 0.26 * s), ink);
+        m.position.set(x + dir * 0.02, y - 0.3 * s, z);
+        grp.add(m);
+      };
+      rooms.forEach((i, n) => {
+        const side = i % 2 ? 1 : -1;
+        const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
+        const cz = PLAN.z0 + PLAN.depth * (Math.floor(i / 2) + 0.5);
+        const kind = ['shelf', 'rack', 'register'][n % 3];
+        if (kind === 'shelf') {
+          for (const x of [cx - 2, cx + 2]) {
+            put('#f7f4ec', 1.1, 0.16, 4.4, x, 0.08, cz);
+            put('#f7f4ec', 0.08, 2, 4.4, x, 1, cz);
+            for (const y of [0.16, 0.8, 1.44]) {
+              if (y > 0.2) put('#f7f4ec', 1.1, 0.06, 4.4, x, y - 0.03, cz);
+              for (const s of [-1, 1]) {
+                for (let z = cz - 2; z < cz + 1.8; z += 0.52) {
+                  const h = 0.28 + rnd() * 0.24;
+                  if (rnd() > 0.12) put(pick(), 0.34, h, 0.4, x + s * 0.3, y + h / 2, z + 0.24);
+                }
+              }
+            }
+          }
+        } else if (kind === 'rack') {
+          for (const x of [cx - 2, cx + 2]) {
+            put('#8b93a6', 0.06, 0.06, 4, x, 1.62, cz);
+            for (const s of [-1, 1]) {
+              put('#8b93a6', 0.06, 1.62, 0.06, x, 0.81, cz + s * 2);
+              put('#8b93a6', 0.8, 0.06, 0.06, x, 0.03, cz + s * 2);
+            }
+            for (let z = cz - 1.75; z < cz + 1.8; z += 0.29) {
+              const c = pick();
+              put(c, 0.62, 0.78, 0.1, x, 1.12, z); // the shirt
+              put(c, 1, 0.24, 0.1, x, 1.38, z); // its sleeves
+            }
+          }
+        } else {
+          const x = cx - side * 1.6;
+          put('#ffffff', 1.1, 1, 4, x, 0.5, cz);
+          put('#ff7f6e', 1.2, 0.1, 4.1, x, 1.05, cz);
+          put('#3b4356', 0.7, 0.5, 0.9, x, 1.35, cz + 0.6);
+          put('#5ec8f2', 0.12, 0.7, 0.95, x - side * 0.1, 1.95, cz + 0.6);
+          face(x - side * 0.2, 2.02, cz + 0.6, -side);
+          for (const [k, z] of [[0, -1.3], [1, -0.8]]) put(GOODS[k * 3 + 1], 0.5, 0.55 - k * 0.12, 0.36, x, 1.38 - k * 0.06, cz + z); // shopping bags
+          put('#7ed39a', 1.4, 0.05, 2.2, cx + side * 2.4, 0.03, cz);
+        }
+      });
+      for (const [c, geos] of Object.entries(bins)) grp.add(merge(geos, lam(c)));
+      // the wall clock, forever two minutes to close
+      const dial = canvasTex(256, 256, (g) => {
+        g.translate(128, 128);
+        g.fillStyle = '#ff7f6e';
+        g.beginPath();
+        g.arc(0, 0, 126, 0, 7);
+        g.fill();
+        g.fillStyle = '#fffdf6';
+        g.beginPath();
+        g.arc(0, 0, 106, 0, 7);
+        g.fill();
+        g.strokeStyle = '#1b2233';
+        g.lineCap = 'round';
+        const hand = (turn, len, w) => {
+          g.lineWidth = w;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(Math.sin(turn * 2 * Math.PI) * len, -Math.cos(turn * 2 * Math.PI) * len);
+          g.stroke();
+        };
+        for (let i = 0; i < 12; i++) {
+          g.lineWidth = 8;
+          g.beginPath();
+          g.moveTo(Math.sin((i * Math.PI) / 6) * 84, -Math.cos((i * Math.PI) / 6) * 84);
+          g.lineTo(Math.sin((i * Math.PI) / 6) * 94, -Math.cos((i * Math.PI) / 6) * 94);
+          g.stroke();
+        }
+        hand((8 + 58 / 60) / 12, 50, 14);
+        hand(58 / 60, 76, 9);
+      });
+      const clock = new T.Mesh(new T.CircleGeometry(1.5, 40), flat(0xffffff, { map: dial, transparent: true }));
+      clock.position.set(6.6, 3.4, PLAN.back + 0.6);
+      grp.add(clock, merge([box(0.2, 2.2, 0.2, 6.6, 1.1, PLAN.back + 0.4)], legMat));
+    }
+
+    /* --- the offices --- */
     const offices = {};
     const hitsBy = {};
     let brain = null;
@@ -924,7 +1045,7 @@
           rug.rotation.x = -Math.PI / 2;
           rug.position.y = 0.012;
           room.add(rug);
-          const sign = new T.Mesh(new T.PlaneGeometry(5.2, 1.3), flat(0xffffff, { map: signTex(a.door === 'social' ? 'SOCIAL MEDIA  →' : 'MAIN OFFICE  →', a.col, a.door === 'social' ? '#ffffff' : '#0b1220'), transparent: true }));
+          const sign = new T.Mesh(new T.PlaneGeometry(5.2, 1.3), flat(0xffffff, { map: signTex({ social: 'SOCIAL MEDIA  →', main: 'MAIN OFFICE  →', youtube: 'YOUTUBE  →' }[a.door], a.col, a.door === 'social' ? '#ffffff' : '#0b1220'), transparent: true }));
           sign.position.set(a.cx, 2.1, a.cz + 1.9);
           grp.add(sign);
           room.add(plant(-3.6, -2, 1), plant(-3.6, 2, 1));
@@ -958,8 +1079,11 @@
         hitBox(id, PLAN.wall - PLAN.aisle - 0.4, 3.2, PLAN.depth - 0.4, a.cx, 1.6, a.cz);
         a.v = v;
       });
-      // an empty room becomes a small lounge
-      for (let i = f.rooms.length; i < 12; i++) {
+      // an empty room becomes a small lounge (or, on the YouTube floor, a corner of the cartoon store)
+      const taken = new Set(f.slots || f.rooms.map((id, n) => n));
+      if (o === 'youtube') store(grp, [...Array(12).keys()].filter((i) => !taken.has(i)));
+      else for (let i = 0; i < 12; i++) {
+        if (taken.has(i)) continue;
         const side = i % 2 ? 1 : -1;
         const cz = PLAN.z0 + PLAN.depth * (Math.floor(i / 2) + 0.5);
         const cx = (side * (PLAN.aisle + PLAN.wall)) / 2;
@@ -989,7 +1113,7 @@
         ring.position.set(a.fx, 0.03, a.fz);
         grp.add(ring);
         a.v.pulse = ring;
-        const tex = o === 'main' ? bigScreen('CENTRAL INTEL', 'JARVIS · CHIEF OF STAFF', a.col) : bigScreen('SHARED MEMORY', 'LIBRARIAN · VOICE GUIDE', a.col);
+        const tex = bigScreen(...{ main: ['CENTRAL INTEL', 'JARVIS · CHIEF OF STAFF'], social: ['SHARED MEMORY', 'LIBRARIAN · VOICE GUIDE'], youtube: ['IDEA DUMP', 'SAY IT · IT BECOMES A CARTOON'] }[o], a.col);
         const scr = new T.Mesh(new T.PlaneGeometry(8.4, 3.28), flat(0xffffff, { map: tex }));
         scr.position.set(0, 2.75, PLAN.back + 0.5);
         grp.add(scr, merge([box(8.8, 3.6, 0.2, 0, 2.75, PLAN.back + 0.38), box(0.25, 1.0, 0.25, -3, 0.5, PLAN.back + 0.4), box(0.25, 1.0, 0.25, 3, 0.5, PLAN.back + 0.4)], legMat));
@@ -1002,7 +1126,7 @@
           g.font = `800 120px ${FONT}`;
           g.textAlign = 'center';
           g.textBaseline = 'middle';
-          g.fillText(o === 'main' ? 'MAIN OFFICE' : 'SOCIAL MEDIA', w / 2, h / 2);
+          g.fillText({ main: 'MAIN OFFICE', social: 'SOCIAL MEDIA', youtube: 'YOUTUBE' }[o], w / 2, h / 2);
         });
         const m = new T.Mesh(new T.PlaneGeometry(7, 1.5), flat(0xffffff, { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
         m.rotation.x = -Math.PI / 2;
@@ -1083,7 +1207,7 @@
     }
     function showOffice(o) {
       for (const [k, g] of Object.entries(offices)) g.visible = k === o;
-      floorMat.color.set(o === 'social' ? 0xf3e9ec : 0xe9edf2);
+      floorMat.color.set({ main: 0xe9edf2, social: 0xf3e9ec, youtube: 0xecd9a6 }[o]);
     }
     showOffice(office);
 
@@ -1122,7 +1246,7 @@
     let H = 1;
     const portrait = () => W / H < 0.8;
     // Wide screens look in from the corner across from the door, so the door room stays in view.
-    const home = () => (portrait() ? { yaw: 0, pitch: 1.02, r: 65, look: [0, 0, -1.5] } : { yaw: office === 'social' ? 0.5 : -0.5, pitch: 0.86, r: 61, look: [0, 0, 0.8] });
+    const home = () => (portrait() ? { yaw: 0, pitch: 1.02, r: 65, look: [0, 0, -1.5] } : { yaw: office === 'main' ? -0.5 : 0.5, pitch: 0.86, r: 61, look: [0, 0, 0.8] });
     const view = { yaw: 0, pitch: 0.9, r: 50 };
     const resetView = () => Object.assign(view, home());
     const ENTRY = () => new T.Vector3(0, 46, 78);
@@ -1395,9 +1519,9 @@
       refresh();
     },
     refresh,
-    /** Which floor is showing: 'main' or 'social'. */
+    /** Which floor is showing: 'main', 'social' or 'youtube'. */
     office: () => office,
-    /** Go to the main office or the social office (closes any open panel). */
+    /** Go to one of the floors (closes any open panel). */
     goOffice,
     /** The camera's way into the room, as the intro fades. */
     arrive: () => replay(),

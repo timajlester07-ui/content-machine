@@ -1,4 +1,4 @@
-/* The Studio: Jarvis's home page. Two bright office floors (Main and Social) seen from above at night,
+/* The Studio: Jarvis's home page. Three bright floors (Main, Social and YouTube) seen from above at night,
    name tags over each desk and two rows of desk cards below. Same palette and type as the rest of
    Jarvis. Classes are prefixed st- so they never collide with the dashboard styles in style.css. */
 #st-gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }

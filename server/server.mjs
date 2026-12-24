@@ -96,7 +96,8 @@ await photos.remove(Food.tidy(store.food, new Intl.DateTimeFormat('en-CA', { tim
 // The scheduled jobs use their own token (INBOX_TOKEN). It opens GET and POST /api/inbox, GET /api/brief
 // (a read-only summary for writing next week's scripts), POST /api/scout (adds ideas and notes to
 // Scout, never removes anything), POST /api/scripts (adds or fills in Writer's scripts, never
-// changes one you approved or edited, never deletes), POST /api/lessons (adds what the content loop
+// changes one you approved or edited, never deletes), GET /api/tube/brief and POST /api/tube/run (the
+// YouTube floor: adds ideas and scripts, rewrites only ones you sent back), POST /api/lessons (adds what the content loop
 // learned, never removes anything) and GET /api/fx/week (the PO Bot's weekly results for the Friday
 // phone report, read-only), and nothing else.
 const INBOX_TOKEN = process.env.INBOX_TOKEN || '';
