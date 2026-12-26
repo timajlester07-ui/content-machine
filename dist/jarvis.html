@@ -562,6 +562,7 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Producer, Editor, Reviewer */
 .yt-watchlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.yt-more { width: 100%; justify-content: center; text-align: center; margin-top: 18px; }
 .yt-watch { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .yt-watch video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; }
 .yt-side { display: grid; gap: 10px; }
@@ -8554,10 +8555,13 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const ready = () => st.scripts.filter((s) => s.status === 'ready');
 
   const status = (k) => st.scripts.filter((s) => s.status === k);
-  const toWatch = () => status('review');
+  /** Finished and waiting for him, the newest on top (the oldest ones have no finish time). */
+  const toWatch = () => status('review').sort((a, b) => ((b.done || '') > (a.done || '') ? 1 : (b.done || '') < (a.done || '') ? -1 : 0));
   const saved = () => status('made');
   const posted = () => status('posted');
   const making = () => status('making')[0];
+  /** The one thing that stops new videos: no room for the files. His fixes still go. */
+  const noRoom = () => !!st.full && !making() && !status('fix').length;
   /** Producer's line, in the order the server hands them out: his fixes, ones he moved up, his own ideas, then the oldest. */
   function plan() {
     const rank = (s) => [s.status === 'fix' ? 0 : 1, -(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
@@ -8577,7 +8581,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     /** Every video Editor has worked on, newest first. */
     edited: () => newest(st.scripts.filter((s) => s.cut)),
     reviewerStatus: () => (toWatch().length ? `${plural(toWatch().length, 'video')} to watch` : saved().length ? `${plural(saved().length, 'video')} ready to post` : 'Nothing to watch yet'),
-    producerStatus: () => (making() ? `Making “${making().title}”` : plan().length ? `${plan().length} in line · next run ${nextMake()}` : 'Nothing in line'),
+    producerStatus: () => (making() ? `Making “${making().title}”` : noRoom() ? 'Paused: the disk is full' : plan().length ? `${plan().length} in line · next run ${nextMake()}` : 'Nothing in line'),
     editorStatus: () => (making() && making().making.step === 'editing' ? `Finishing “${making().title}”` : status('fix').length ? `${plural(status('fix').length, 'fix')}`.replace('fixs', 'fixes') + ' from you' : st.scripts.some((s) => s.cut) ? 'All caught up' : 'No videos yet'),
     pull,
     nextRun,
@@ -8865,7 +8869,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels.ytproducer = panel({
     eyebrow: 'YouTube · Cartoon Producer',
-    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. It rests while 3 finished ones are waiting for you.',
+    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. It never waits for you: finished ones line up on the Reviewer desk.',
     status: T.producerStatus,
     summary: () => `Cartoon Producer: ${T.producerStatus()}.`,
     build(el) {
@@ -8876,9 +8880,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     draw($) {
       const m = making();
       const line = plan();
-      const full = !m && !status('fix').length && toWatch().length >= 3;
-      $('ytNext').textContent = m ? '' : full ? 'Resting: 3 videos are waiting for you on the Reviewer desk' : `Next video run: ${nextMake()}`;
-      $('ytNow').innerHTML = m ? progress(m, m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
+      $('ytNext').textContent = m ? '' : noRoom() ? 'Paused: the disk is full. Tap “I posted it” on the ones that are up and it starts again.' : `Next video run: ${nextMake()}`;
+      $('ytNow').innerHTML = m ? progress(m, m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${noRoom() ? 'Nothing right now.' : line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
       $('ytStuckCard').hidden = !status('stuck').length;
       $('ytStuck').innerHTML = status('stuck').map((s) => row(s, s.why || 'It failed twice.', `${see(s)}${act('retry', 'Try again', ' primary')}`)).join('');
       $('ytN').textContent = line.length || '';
@@ -8979,13 +8982,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
         <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div>${postText(s)}</div></div>`;
   };
 
+  const FEW = 6; // videos shown at once, so a long line doesn't load them all on a phone
+  let shown = FEW;
+
   CM.panels.ytreviewer = panel({
     eyebrow: 'YouTube · Cartoon Reviewer',
     sub: 'Finished videos wait here for you, with the title and description for YouTube, TikTok and Instagram under each one. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.',
     status: T.reviewerStatus,
     summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
     build(el) {
-      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul></article>
+      shown = FEW;
+      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul><button class="btn yt-more" id="ytMore" type="button" hidden></button></article>
         <article class="card s12"><header class="card-h"><h3>Being fixed</h3></header><ul class="pr-list" id="ytFixing"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Saved, ready to post</h3></header><ul class="pr-list" id="ytSaved"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Posted</h3></header><ul class="pr-list" id="ytPosted"></ul></article></div>`;
@@ -9001,17 +9008,25 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       $('ytN').textContent = list.length || '';
       // A card that's already up is left alone, so a refresh never stops the video or clears a half-written note.
       const have = new Map([...ul.children].map((li) => [li.dataset.key, li]));
-      const want = list.map((s) => [`${s.id}.${s.cut}`, s]);
+      const want = list.map((s) => [`${s.id}.${s.cut}`, s]).filter(([key], i) => i < shown || have.has(key));
+      const more = list.length - want.length;
+      $('ytMore').hidden = !more;
+      $('ytMore').textContent = `Show ${more} more`;
       if (!want.length) ul.innerHTML = `<li class="empty">Nothing to watch yet. ${making() ? `“${esc(making().title)}” is being made now.` : `The next video run is at ${nextMake()}.`} Your phone buzzes when one is ready.</li>`;
       else {
         for (const [key, li] of have) if (!want.some(([k]) => k === key)) li.remove();
+        // New cards go in around the ones already up, which are never moved: moving a video stops it.
+        let spot = ul.firstElementChild;
         want.forEach(([key, s]) => {
-          if (have.has(key)) return;
+          if (have.has(key)) {
+            spot = have.get(key).nextElementSibling;
+            return;
+          }
           const li = document.createElement('li');
           li.dataset.key = key;
           li.dataset.id = s.id;
           li.innerHTML = watchCard(s);
-          ul.append(li);
+          ul.insertBefore(li, spot);
         });
       }
       const fixing = st.scripts.filter((s) => s.fix);
@@ -9022,6 +9037,10 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       $('ytPosted').innerHTML = newest(posted()).map((s) => row(s, D.rel(s.posted), act('unposted', 'Not posted'), 'w-src')).join('');
     },
     click(b) {
+      if (b.id === 'ytMore') {
+        shown = root.querySelectorAll('#ytWatch > li').length + FEW;
+        return render();
+      }
       const s = found(b);
       const a = b.dataset.act;
       if (!s || !a) return;
@@ -11875,7 +11894,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     { id: 'ytdump', name: 'Idea Dump', role: 'Where your ideas go', col: '#ffc94d', live: true, open: 'ytdump', job: 'Type or say anything funny that happened. Every dump becomes a cartoon script on its own; a rant can become a few.' },
     { id: 'ytscout', name: 'Cartoon Scout', role: 'Finds what annoys everybody', col: '#5ec8f2', live: true, open: 'ytscout', job: 'About ten new relatable ideas a day for the YouTube cartoons. The best ones become scripts on their own; Nah means never again.' },
     { id: 'ytwriter', name: 'Cartoon Writer', role: 'Cartoon scripts', col: '#ff7f6e', live: true, open: 'ytwriter', job: 'Turns every idea into a finished script: who says what, every shot, the twist, and the YouTube title and description. It checks its own work and hands it to Producer.' },
-    { id: 'ytproducer', name: 'Cartoon Producer', role: 'Makes the videos', col: '#7ed39a', live: true, open: 'ytproducer', job: 'Takes the next script and makes the whole video by itself: voices, set, animation. Your fixes go first. It rests while 3 finished videos wait for you.' },
+    { id: 'ytproducer', name: 'Cartoon Producer', role: 'Makes the videos', col: '#7ed39a', live: true, open: 'ytproducer', job: 'Takes the next script and makes the whole video by itself: voices, set, animation. Your fixes go first, and it never waits for you: finished ones line up at Reviewer.' },
     { id: 'yteditor', name: 'Cartoon Editor', role: 'Captions, sound, checks', col: '#ff9ec4', live: true, open: 'yteditor', job: 'Puts the captions and sound on, checks the finished video, and sends it to Reviewer. What you want fixed comes back here.' },
     { id: 'ytreviewer', name: 'Cartoon Reviewer', role: 'You watch, then save or fix', col: '#b79bf0', live: true, open: 'ytreviewer', job: 'Finished videos wait here for you. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.' },
     // The doors between the offices

@@ -76,10 +76,13 @@
   const ready = () => st.scripts.filter((s) => s.status === 'ready');
 
   const status = (k) => st.scripts.filter((s) => s.status === k);
-  const toWatch = () => status('review');
+  /** Finished and waiting for him, the newest on top (the oldest ones have no finish time). */
+  const toWatch = () => status('review').sort((a, b) => ((b.done || '') > (a.done || '') ? 1 : (b.done || '') < (a.done || '') ? -1 : 0));
   const saved = () => status('made');
   const posted = () => status('posted');
   const making = () => status('making')[0];
+  /** The one thing that stops new videos: no room for the files. His fixes still go. */
+  const noRoom = () => !!st.full && !making() && !status('fix').length;
   /** Producer's line, in the order the server hands them out: his fixes, ones he moved up, his own ideas, then the oldest. */
   function plan() {
     const rank = (s) => [s.status === 'fix' ? 0 : 1, -(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
@@ -99,7 +102,7 @@
     /** Every video Editor has worked on, newest first. */
     edited: () => newest(st.scripts.filter((s) => s.cut)),
     reviewerStatus: () => (toWatch().length ? `${plural(toWatch().length, 'video')} to watch` : saved().length ? `${plural(saved().length, 'video')} ready to post` : 'Nothing to watch yet'),
-    producerStatus: () => (making() ? `Making “${making().title}”` : plan().length ? `${plan().length} in line · next run ${nextMake()}` : 'Nothing in line'),
+    producerStatus: () => (making() ? `Making “${making().title}”` : noRoom() ? 'Paused: the disk is full' : plan().length ? `${plan().length} in line · next run ${nextMake()}` : 'Nothing in line'),
     editorStatus: () => (making() && making().making.step === 'editing' ? `Finishing “${making().title}”` : status('fix').length ? `${plural(status('fix').length, 'fix')}`.replace('fixs', 'fixes') + ' from you' : st.scripts.some((s) => s.cut) ? 'All caught up' : 'No videos yet'),
     pull,
     nextRun,
@@ -387,7 +390,7 @@
 
   CM.panels.ytproducer = panel({
     eyebrow: 'YouTube · Cartoon Producer',
-    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. It rests while 3 finished ones are waiting for you.',
+    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. It never waits for you: finished ones line up on the Reviewer desk.',
     status: T.producerStatus,
     summary: () => `Cartoon Producer: ${T.producerStatus()}.`,
     build(el) {
@@ -398,9 +401,8 @@
     draw($) {
       const m = making();
       const line = plan();
-      const full = !m && !status('fix').length && toWatch().length >= 3;
-      $('ytNext').textContent = m ? '' : full ? 'Resting: 3 videos are waiting for you on the Reviewer desk' : `Next video run: ${nextMake()}`;
-      $('ytNow').innerHTML = m ? progress(m, m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
+      $('ytNext').textContent = m ? '' : noRoom() ? 'Paused: the disk is full. Tap “I posted it” on the ones that are up and it starts again.' : `Next video run: ${nextMake()}`;
+      $('ytNow').innerHTML = m ? progress(m, m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${noRoom() ? 'Nothing right now.' : line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
       $('ytStuckCard').hidden = !status('stuck').length;
       $('ytStuck').innerHTML = status('stuck').map((s) => row(s, s.why || 'It failed twice.', `${see(s)}${act('retry', 'Try again', ' primary')}`)).join('');
       $('ytN').textContent = line.length || '';
@@ -501,13 +503,17 @@
         <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div>${postText(s)}</div></div>`;
   };
 
+  const FEW = 6; // videos shown at once, so a long line doesn't load them all on a phone
+  let shown = FEW;
+
   CM.panels.ytreviewer = panel({
     eyebrow: 'YouTube · Cartoon Reviewer',
     sub: 'Finished videos wait here for you, with the title and description for YouTube, TikTok and Instagram under each one. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.',
     status: T.reviewerStatus,
     summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
     build(el) {
-      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul></article>
+      shown = FEW;
+      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul><button class="btn yt-more" id="ytMore" type="button" hidden></button></article>
         <article class="card s12"><header class="card-h"><h3>Being fixed</h3></header><ul class="pr-list" id="ytFixing"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Saved, ready to post</h3></header><ul class="pr-list" id="ytSaved"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Posted</h3></header><ul class="pr-list" id="ytPosted"></ul></article></div>`;
@@ -523,17 +529,25 @@
       $('ytN').textContent = list.length || '';
       // A card that's already up is left alone, so a refresh never stops the video or clears a half-written note.
       const have = new Map([...ul.children].map((li) => [li.dataset.key, li]));
-      const want = list.map((s) => [`${s.id}.${s.cut}`, s]);
+      const want = list.map((s) => [`${s.id}.${s.cut}`, s]).filter(([key], i) => i < shown || have.has(key));
+      const more = list.length - want.length;
+      $('ytMore').hidden = !more;
+      $('ytMore').textContent = `Show ${more} more`;
       if (!want.length) ul.innerHTML = `<li class="empty">Nothing to watch yet. ${making() ? `“${esc(making().title)}” is being made now.` : `The next video run is at ${nextMake()}.`} Your phone buzzes when one is ready.</li>`;
       else {
         for (const [key, li] of have) if (!want.some(([k]) => k === key)) li.remove();
+        // New cards go in around the ones already up, which are never moved: moving a video stops it.
+        let spot = ul.firstElementChild;
         want.forEach(([key, s]) => {
-          if (have.has(key)) return;
+          if (have.has(key)) {
+            spot = have.get(key).nextElementSibling;
+            return;
+          }
           const li = document.createElement('li');
           li.dataset.key = key;
           li.dataset.id = s.id;
           li.innerHTML = watchCard(s);
-          ul.append(li);
+          ul.insertBefore(li, spot);
         });
       }
       const fixing = st.scripts.filter((s) => s.fix);
@@ -544,6 +558,10 @@
       $('ytPosted').innerHTML = newest(posted()).map((s) => row(s, D.rel(s.posted), act('unposted', 'Not posted'), 'w-src')).join('');
     },
     click(b) {
+      if (b.id === 'ytMore') {
+        shown = root.querySelectorAll('#ytWatch > li').length + FEW;
+        return render();
+      }
       const s = found(b);
       const a = b.dataset.act;
       if (!s || !a) return;

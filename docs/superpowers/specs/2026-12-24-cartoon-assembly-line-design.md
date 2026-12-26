@@ -18,7 +18,8 @@ This changes the order and jobs of the last three desks in `2026-12-24-youtube-f
 | Reviewer | saved, with title and description to copy, then **I posted it** | `made`, `posted` |
 
 - **Order:** his fix notes first, then ones he moved up, then his own ideas, then the oldest.
-- **Stops by itself** while 3 finished videos wait for him. A fix is always worked on.
+- **Never stops for him** (changed Dec 26; it used to stop while 3 finished videos waited). Only a full disk pauses new
+  ones, and his phone and the Producer desk say so. A fix is always worked on.
 - **One at a time.** A run takes a video, and nobody else can take one until it's finished, failed, or quiet for 3 hours.
 - **Two failures** park a script as `stuck` with the reason. He taps Try again or tosses it.
 - **Posting stays by hand.** Nothing here touches YouTube.
@@ -33,8 +34,9 @@ This changes the order and jobs of the last three desks in `2026-12-24-youtube-f
 
 ## Files and limits
 
-- Videos live on the Railway disk (`DATA_DIR/tube/<id>.mp4`), 500 MB in all with everything else. Upload limit 60 MB
-  each and 300 MB together. Unposted videos are always kept; of the posted ones, the newest 5.
+- Videos live on the Railway disk (`DATA_DIR/tube/<id>.mp4`), shared with everything else. Upload limit 60 MB each; 50 MB of
+  the disk always stays free for the rest. Unposted videos are always kept; of the posted ones, the newest 5, or none when
+  space is short.
 - Each video's scene file is kept beside it (`<id>.work`, text, 1 MB at most), so a fix edits the scene instead of starting over.
 - iPhones only play video from a server that answers byte ranges, so the video route does.
 

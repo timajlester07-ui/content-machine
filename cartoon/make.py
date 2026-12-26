@@ -339,7 +339,7 @@ def do_finish(path):
     node('frames', folder)
     report(folder, 'editing', 96)
     level_out(folder / 'mix.wav', folder / 'loud.m4a')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(FPS), '-i', str(folder / 'done' / '%04d.jpg'), '-i', str(folder / 'loud.m4a'), '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p',
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(FPS), '-i', str(folder / 'done' / '%04d.jpg'), '-i', str(folder / 'loud.m4a'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p',
                     '-c:a', 'copy', '-shortest', '-movflags', '+faststart', str(folder / 'video.mp4')], check=True)
     proof = checks(folder, plan)
     (folder / 'proof.json').write_text(json.dumps(proof, ensure_ascii=False))

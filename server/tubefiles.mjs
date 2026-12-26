@@ -1,12 +1,13 @@
 // The YouTube floor's files on the server's disk: each finished cartoon (<id>.mp4) and the scene file it was
 // made from (<id>.work). The rules in tube.mjs decide who may add one and which are worth keeping.
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-export const SIZE = { video: 60e6, all: 300e6, work: 1e6 };
+/** The biggest video, what always stays free for everything else Jarvis saves on this disk, and the biggest scene file. */
+export const SIZE = { video: 60e6, spare: 50e6, work: 1e6 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 export function tubeFiles(dataDir) {
@@ -16,19 +17,26 @@ export function tubeFiles(dataDir) {
   const size = (f) => stat(f).then((s) => s.size, () => 0);
   const list = () => readdir(dir).catch(() => []);
 
+  /** Bytes left for videos, by asking the disk itself, so a bigger disk is used without changing anything here. */
+  const room = () => statfs(dataDir).then((d) => d.bavail * d.bsize - SIZE.spare);
+
   return {
+    /** Is there room for another whole video? */
+    hasRoom: async () => (await room()) >= SIZE.video,
+
     /** Take a finished video from a request. It only counts once it's whole, small enough and really an MP4. */
     async saveVideo(id, req) {
       if (!okId(id)) throw fail(404, 'Not found');
       await mkdir(dir, { recursive: true });
-      const others = (await Promise.all((await list()).filter((f) => f !== `${id}.mp4`).map((f) => size(path.join(dir, f))))).reduce((a, b) => a + b, 0);
+      // A new version takes the old one's place, so for a moment it may use that much of the spare room.
+      const max = (await room()) + (await size(file(id, 'mp4')));
       const part = file(id, 'part');
       let got = 0;
       const cap = new Transform({
         transform(chunk, _, next) {
           got += chunk.length;
           if (got > SIZE.video) next(fail(413, 'That video is too big.'));
-          else if (got + others > SIZE.all) next(fail(507, 'The disk is full of videos. Post or toss some first.'));
+          else if (got > max) next(fail(507, 'The disk is full of videos. Post or toss some first.'));
           else next(null, chunk);
         },
       });

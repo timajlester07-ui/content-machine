@@ -28,7 +28,7 @@ own floor with their own desks, separate from the TikTok ones.
 
 ## Rules
 
-- **Pace:** every dump and redo is written on the next run. Scout's ideas: the best 3 a day, pausing while
+- **Pace:** every dump and redo is written on the next run. Scout's ideas: the best 4 a day (3 until Dec 26), pausing while
   20 unmade scripts are waiting, so a pile of unused scripts doesn't burn Claude usage. (Builder's call.)
 - **Voices:** a line is spoken by a `guy` (AI voice Michael) or a `girl` (AI voice Bella).
 - **Never names him or real people:** a script that names an employer on his Career desk, a sponsor brand or

@@ -16,9 +16,10 @@
  *              making { take, step: 'making'|'editing', pct, at, beat } while a run has it, tries, why,
  *              cut (how many videos were made of it), secs, proof [{ name, ok, note }] (Editor's checks),
  *              fix (his open note), fixes [{ note, day, cut }] (the ones already done),
- *              made (day), posted (day), link (https) }]
+ *              done (when the video last came in, ISO), made (day), posted (day), link (https) }]
  *   checks  [{ title, ok, why, script, day }]                       the script checks: what passed, what went back and why
- *   tossed  [title], past [titles of ideas that aged off the list], lastRun }
+ *   tossed  [title], past [titles of ideas that aged off the list], lastRun,
+ *   full (true while the disk has no room for another video) }
  */
 import crypto from 'node:crypto';
 
@@ -29,14 +30,16 @@ const uid = () => crypto.randomBytes(5).toString('hex');
 const same = (x, n = 200) => clip(x, n).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const url = (x) => (/^https:\/\/[^\s<>"']+$/.test(String(x || '')) ? String(x).slice(0, 400) : '');
 
-/** Scout's ideas a day, how many of them become scripts a day, and the pile of unmade scripts that pauses that. */
-export const LIMITS = { ideas: 10, scoutScripts: 3, pile: 20 };
+/** Scout's ideas a day, how many of them become scripts a day (one for each daily video run), and the pile of unmade
+ *  scripts that pauses the writing. */
+export const LIMITS = { ideas: 10, scoutScripts: 4, pile: 20 };
 const KEEP = { dumps: 200, ideas: 60, scripts: 300, titles: 300, checks: 60 };
 const MIN_WORDS = 25;
 const MAX_WORDS = 480; // about 3 minutes, the longest a YouTube Short can be
 const TOO_CLOSE = 0.6; // share of the longer words two scripts have in common
-/** Making stops while this many videos wait for him. A run that goes quiet this long is over; this many tries, then it's parked. */
-export const MAKE = { waiting: 3, quietHours: 3, tries: 2, posted: 5 };
+/** A run that goes quiet this long is over; this many tries, then it's parked; how many posted videos stay on the disk.
+ *  Nothing here counts unwatched videos: making never waits for him (his call, Dec 26). */
+export const MAKE = { quietHours: 3, tries: 2, posted: 5 };
 
 export function rec(store) {
   if (!store.tube || store.tube.v !== 1) store.tube = { v: 1 };
@@ -281,9 +284,11 @@ function backOff(s, why) {
   s.status = s.tries >= MAKE.tries ? 'stuck' : s.fix ? 'fix' : 'ready';
 }
 
-/** The next video to make: his fixes first, then ones he moved up, then his own ideas, then the oldest. */
-export function nextUp(store, now = Date.now()) {
+/** The next video to make: his fixes first, then ones he moved up, then his own ideas, then the oldest. `full` means the
+ *  disk has no room for another video; a fix still goes, since it takes the place of its own file. */
+export function nextUp(store, now = Date.now(), { full: noRoom = false } = {}) {
   const t = rec(store);
+  t.full = noRoom;
   for (const s of t.scripts) if (s.status === 'making' && now - Date.parse(s.making.beat) > MAKE.quietHours * 3600e3) backOff(s, 'The run making it stopped partway.');
   const taste = t.scripts.flatMap((s) => arr(s.fixes)).slice(-20).map((f) => f.note);
   const none = (why) => ({ job: null, why, taste });
@@ -296,7 +301,7 @@ export function nextUp(store, now = Date.now()) {
     })[0];
   };
   let s = first(t.scripts.filter((x) => x.status === 'fix'));
-  if (!s && t.scripts.filter((x) => x.status === 'review').length >= MAKE.waiting) return none(`${MAKE.waiting} videos are waiting for him to watch.`);
+  if (!s && noRoom) return none('The disk is full of videos he hasn’t posted yet.');
   s = s || first(t.scripts.filter((x) => x.status === 'ready'));
   if (!s) return none('Nothing to make.');
   return { job: { ...full(s), kind: s.fix ? 'fix' : 'new', fix: s.fix || '', fixes: arr(s.fixes), cut: s.cut || 0, tries: s.tries || 0, why: s.why || '' }, taste };
@@ -306,11 +311,11 @@ const mine = (t, id, take) => t.scripts.find((s) => s.id === String(id || '') &&
 const notYours = { ok: false, error: 'This run doesn’t have that video.' };
 
 /** The run's side: { op: 'take', id } → { take }, { op: 'stage', id, take, step, pct }, { op: 'fail', id, take, why }. */
-export function make(store, body, now = Date.now()) {
+export function make(store, body, now = Date.now(), room = {}) {
   const t = rec(store);
   const b = body && typeof body === 'object' ? body : {};
   if (b.op === 'take') {
-    const n = nextUp(store, now);
+    const n = nextUp(store, now, room);
     const s = n.job && n.job.id === b.id && t.scripts.find((x) => x.id === b.id);
     if (!s) return { ok: false, error: n.why || 'That one isn’t next.' };
     const at = new Date(now).toISOString();
@@ -341,13 +346,13 @@ export function finish(store, id, take, done, now = Date.now()) {
   if (!s) return notYours;
   if (s.fix) s.fixes = [...arr(s.fixes), { note: s.fix, day: nyDay(now), cut: s.cut || 0 }].slice(-20);
   const proof = arr(done && done.proof).filter((p) => p && p.name).slice(0, 12).map((p) => ({ name: clip(p.name, 60), ok: p.ok !== false, note: clip(p.note, 200) }));
-  Object.assign(s, { status: 'review', making: null, tries: 0, why: '', fix: '', cut: (s.cut || 0) + 1, secs: Math.max(0, Math.min(600, Math.round(Number(done && done.secs) || 0))), proof });
+  Object.assign(s, { status: 'review', making: null, tries: 0, why: '', fix: '', done: new Date(now).toISOString(), cut: (s.cut || 0) + 1, secs: Math.max(0, Math.min(600, Math.round(Number(done && done.secs) || 0))), proof });
   return { ok: true, title: s.title };
 }
 
-/** Whose files stay on the disk: everything not posted yet, and the last few posted. */
-export function keep(store) {
+/** Whose files stay on the disk: everything not posted yet, and the last few posted (0 when the disk is tight). */
+export function keep(store, last = MAKE.posted) {
   const t = rec(store);
   const posted = t.scripts.filter((s) => s.status === 'posted').sort((a, b) => (a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : 0));
-  return [...t.scripts.filter((s) => s.status !== 'posted'), ...posted.slice(-MAKE.posted)].map((s) => s.id);
+  return [...t.scripts.filter((s) => s.status !== 'posted'), ...(last ? posted.slice(-last) : [])].map((s) => s.id);
 }

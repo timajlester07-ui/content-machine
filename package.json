@@ -8,7 +8,7 @@
     "start": "node server/server.mjs",
     "build": "node scripts/build.mjs"
   },
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=18.15" },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0"
   }

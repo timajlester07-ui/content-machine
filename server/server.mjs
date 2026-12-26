@@ -960,12 +960,14 @@ const server = http.createServer(async (req, res) => {
     }
     // Making the videos: the Cartoon maker asks what's next, takes it, reports in, and hands in the MP4 and its scene file.
     if (p === '/api/tube/next' && req.method === 'GET') {
-      const n = Tube.nextUp(store);
+      const was = store.tube && store.tube.full;
+      const n = Tube.nextUp(store, Date.now(), { full: await cartoonsFull() });
+      await tellFull(was);
       if (n.job) n.job.work = await cartoons.hasWork(n.job.id);
       return send(res, 200, n);
     }
     if (p === '/api/tube/make' && req.method === 'POST') {
-      const r = Tube.make(store, JSON.parse((await readBody(req, 5000)) || '{}'));
+      const r = Tube.make(store, JSON.parse((await readBody(req, 5000)) || '{}'), Date.now(), { full: await cartoonsFull() });
       if (r.ok) await writeJSON('store.json', store);
       return send(res, r.ok ? 200 : 400, r);
     }
@@ -1199,6 +1201,21 @@ const server = http.createServer(async (req, res) => {
 }
 const DIGEST_HOUR = Math.min(23, Math.max(0, Number(process.env.CONTENT_DIGEST_HOUR ?? 8) || 0));
 const nyHourNow = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+/** Is the disk out of room for another cartoon? Posted videos are cleared first; ones he hasn't posted are never deleted. */
+async function cartoonsFull() {
+  if (await cartoons.hasRoom()) return false;
+  await cartoons.prune(Tube.keep(store, 0));
+  return !(await cartoons.hasRoom());
+}
+/** A full disk is the one thing that stops the cartoons, so it's never silent: his phone hears once a day, the page all along. */
+async function tellFull(was) {
+  const t = store.tube;
+  const today = nyDay();
+  const tell = t.full && t.fullTold !== today;
+  if (tell) t.fullTold = today;
+  if (tell || t.full !== was) await writeJSON('store.json', store);
+  if (tell) phone('Cartoons paused: no room left', 'The disk is full of videos you haven’t posted yet. Tap “I posted it” on the ones that are up, or make the disk bigger, and it starts again by itself.', 'warning', '/#ytreviewer').catch((e) => console.warn('Cartoon message:', e.message));
+}
 /** A message to his phone (the ntfy app); tapping it opens `hash` on the site. Quiet when no topic is set. */
 async function phone(title, message, tag, hash) {
   const topic = process.env.NTFY_TOPIC || '';

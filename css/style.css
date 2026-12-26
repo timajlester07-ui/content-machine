@@ -550,6 +550,7 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 @media (max-width: 560px) { .ed-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The YouTube floor: Idea Dump, Cartoon Scout, Writer, Producer, Editor, Reviewer */
 .yt-watchlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.yt-more { width: 100%; justify-content: center; text-align: center; margin-top: 18px; }
 .yt-watch { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .yt-watch video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; }
 .yt-side { display: grid; gap: 10px; }
