@@ -564,6 +564,18 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .yt-paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .yt-paste p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 .yt-paste small { display: block; font-size: 12px; color: var(--dim); }
+.yt-channel { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; }
+.yt-channel[hidden], .yt-post[hidden] { display: none; }
+.yt-channel .row { margin: 0; justify-content: space-between; gap: 10px; }
+.yt-channel p, .yt-post p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.yt-channel .row p { flex: 1 1 220px; }
+.yt-channel b, .yt-post b { font-weight: 500; }
+.yt-post { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.yt-channel a.btn, .yt-acts a.btn { text-decoration: none; color: inherit; }
+.yt-channel a.btn.primary { color: var(--void); }
+.yt-post .btn { min-height: 42px; }
+.yt-post .yt-acts { gap: 10px; }
+.yt-why { margin: 0; font-size: 14px; line-height: 1.5; color: var(--warn); }
 .yt-saved { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .yt-saved > b { font-weight: 500; overflow-wrap: anywhere; }
 .yt-now, .yt-proof { display: grid; gap: 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); }

@@ -21,6 +21,9 @@ export function tubeFiles(dataDir) {
   const room = () => statfs(dataDir).then((d) => d.bavail * d.bsize - SIZE.spare);
 
   return {
+    /** Where a finished video is, for the upload to YouTube. Only for an id the record holds. */
+    path: (id) => file(id, 'mp4'),
+
     /** Is there room for another whole video? */
     hasRoom: async () => (await room()) >= SIZE.video,
 

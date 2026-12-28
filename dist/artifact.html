@@ -571,6 +571,18 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .yt-paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .yt-paste p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 .yt-paste small { display: block; font-size: 12px; color: var(--dim); }
+.yt-channel { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; }
+.yt-channel[hidden], .yt-post[hidden] { display: none; }
+.yt-channel .row { margin: 0; justify-content: space-between; gap: 10px; }
+.yt-channel p, .yt-post p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.yt-channel .row p { flex: 1 1 220px; }
+.yt-channel b, .yt-post b { font-weight: 500; }
+.yt-post { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.yt-channel a.btn, .yt-acts a.btn { text-decoration: none; color: inherit; }
+.yt-channel a.btn.primary { color: var(--void); }
+.yt-post .btn { min-height: 42px; }
+.yt-post .yt-acts { gap: 10px; }
+.yt-why { margin: 0; font-size: 14px; line-height: 1.5; color: var(--warn); }
 .yt-saved { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .yt-saved > b { font-weight: 500; overflow-wrap: anywhere; }
 .yt-now, .yt-proof { display: grid; gap: 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); }
@@ -8474,8 +8486,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * The YouTube floor's six desks, all drawn from one record the server keeps (key 'tube', rules in
  * server/tube.mjs): Idea Dump (his raw ideas), Cartoon Scout (new ideas every day), Cartoon Writer (finished
  * scripts), Cartoon Producer (the next video, being made), Cartoon Editor (captions, sound and checks) and
- * Cartoon Reviewer (he watches it, then says what to fix or saves it and posts it by hand).
- * Scheduled runs do the work and pass it along on their own; nothing is uploaded to YouTube from here.
+ * Cartoon Reviewer (he watches it, then says what to fix, posts it to YouTube with a tap, or saves the file).
+ * Scheduled runs do the work and pass it along on their own; nothing goes on YouTube until he taps Post.
  * Changes go through POST /api/tube, one at a time, so a page left open can't wipe what a run added.
  */
 (function () {
@@ -8500,6 +8512,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   let root = null;
   let draw = () => {};
   let msg = '';
+  let yt = { on: false, connected: false, channel: '', posted: 0, error: '' }; // his YouTube channel, as far as the page may know
   const render = () => root && draw();
 
   function pull() {
@@ -8518,8 +8531,9 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   }, 60_000);
 
   /** Send one change; the server's copy replaces ours once nothing else is on its way. Resolves to true if it took. */
-  function change(body, done) {
-    return CM.store.send(KEY, '/api/tube', body).then((j) => {
+  function change(body, done, to = '/api/tube') {
+    return CM.store.send(KEY, to, body).then((j) => {
+      if (j.youtube) yt = j.youtube;
       if (j.last && okState(j.tube)) {
         st = tidy(j.tube);
         CM.store.keep(KEY, st);
@@ -8950,6 +8964,33 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     }
   }
 
+  /* Posting to YouTube: his tap, then the server uploads it and the page follows along. */
+  const channelNow = () =>
+    fetch('/api/youtube')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (v) yt = v;
+        render();
+      })
+      .catch(() => {});
+  let choosing = ''; // the saved video whose Post choices are open
+  let watching = 0; // the timer that follows an upload
+  const uploading = () => saved().some((s) => s.up && s.up.state === 'sending');
+  /** Everyone or just him. Private leads until one has gone up, so the first post is a safe test. */
+  const choices = () => {
+    const first = !yt.posted;
+    return `<p>${first ? `First one on <b>${esc(yt.channel)}</b>: post it as private, check it on YouTube, then make it public there.` : `Goes on <b>${esc(yt.channel)}</b> with the title and description below.`}</p>
+      <div class="row yt-acts">${act('post-private', first ? 'Post as private' : 'Only me (private)', first ? ' primary' : '')}${act('post-public', 'Post for everyone', first ? '' : ' primary')}${act('post-stop', 'Never mind')}</div>`;
+  };
+  const openIt = (link) => `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Open on YouTube</a>`;
+  const savedRow = (s) => {
+    const up = s.up || {};
+    if (up.state === 'sending') return `<li class="yt-now" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><small>Uploading to YouTube${up.privacy === 'private' ? ' as private' : ''}…</small><div class="yt-bar"><i style="width:${Number(up.pct) || 0}%"></i></div></li>`;
+    if (up.state === 'done') return `<li class="yt-saved" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><small>On YouTube as private, only you can see it. To show everyone, open it, tap edit and set it to Public.</small><div class="row yt-acts">${openIt(up.link)}${act('posted', 'It’s public now', ' primary')}</div>${postText(s)}</li>`;
+    const post = yt.connected ? act('post', up.state === 'failed' ? 'Try again' : 'Post to YouTube', ' primary') : '';
+    return `<li class="yt-saved" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><small class="w-src">saved ${esc(D.rel(s.made))}</small>${up.state === 'failed' ? `<p class="yt-why">It didn’t post. ${esc(up.why)}</p>` : ''}<div class="row yt-acts">${post}${act('again', 'Save video')}${act('unsave', 'Watch again')}${act('posted', 'I posted it', post ? '' : ' primary')}</div><div class="yt-post"${choosing === s.id && post ? '' : ' hidden'}>${choosing === s.id ? choices() : ''}</div>${postText(s)}</li>`;
+  };
+
   /** What to paste into each app, made from the title, description and tags the Writer already wrote.
    *  Hashtags can't hold spaces or punctuation, and TikTok and Instagram get five at most. */
   function posts(s) {
@@ -8971,7 +9012,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     const last = (s.fixes || []).slice(-1)[0];
     return `<div class="yt-watch"><video controls playsinline preload="metadata" src="${esc(videoUrl(s))}"></video>
       <div class="yt-side"><h4>${esc(s.title)}</h4><p class="fine">${esc([s.secs && `${s.secs} seconds`, s.cut > 1 && `version ${s.cut}`].filter(Boolean).join(' · '))}</p>${last ? `<p class="fine">You asked: “${esc(last.note)}”</p>` : ''}
-        <div class="row yt-acts">${act('save', 'Save video', ' primary')}${act('fix', 'Fix something')}${see(s)}</div>
+        <div class="row yt-acts"><button class="btn small primary" type="button" data-act="post" hidden>Post to YouTube</button>${act('save', 'Save video', ' primary')}${act('fix', 'Fix something')}${see(s)}</div>
+        <div class="yt-post" hidden></div>
         <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div>${postText(s)}</div></div>`;
   };
 
@@ -8980,12 +9022,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels.ytreviewer = panel({
     eyebrow: 'YouTube · Cartoon Reviewer',
-    sub: 'Finished videos wait here for you, with the title and description for YouTube, TikTok and Instagram under each one. Like it? Save it and post it. Don’t? Say what to fix and it comes back redone.',
+    sub: 'Finished videos wait here for you, with the title and description for YouTube, TikTok and Instagram under each one. Like it? Post it to YouTube from here, or save it for the other apps. Don’t? Say what to fix and it comes back redone.',
     status: T.reviewerStatus,
     summary: () => `Cartoon Reviewer: ${T.reviewerStatus()}.`,
     build(el) {
       shown = FEW;
-      el.innerHTML = `<p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul><button class="btn yt-more" id="ytMore" type="button" hidden></button></article>
+      choosing = '';
+      channelNow();
+      el.innerHTML = `<div class="yt-channel" id="ytChannel" hidden></div><p class="fine" id="ytMsg" aria-live="polite"></p><div class="grid"><article class="card s12"><header class="card-h"><h3>Watch these</h3><span class="fine" id="ytN"></span></header><ul class="yt-watchlist" id="ytWatch"></ul><button class="btn yt-more" id="ytMore" type="button" hidden></button></article>
         <article class="card s12"><header class="card-h"><h3>Being fixed</h3></header><ul class="pr-list" id="ytFixing"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Saved, ready to post</h3></header><ul class="pr-list" id="ytSaved"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Posted</h3></header><ul class="pr-list" id="ytPosted"></ul></article></div>`;
@@ -8996,6 +9040,18 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       }, true);
     },
     draw($) {
+      const top = $('ytChannel');
+      top.hidden = !yt.on;
+      top.innerHTML = `${yt.error ? `<p class="yt-why">${esc(yt.error)}</p>` : ''}<div class="row">${yt.connected ? `<p>Posting to <b>${esc(yt.channel)}</b></p>${uploading() ? '' : act('yt-out', 'Disconnect')}` : '<p>Connect your cartoon channel and posting is one tap. Sign in with the <b>cartoon</b> Google account.</p><a class="btn primary" href="/api/youtube/connect">Connect YouTube</a>'}</div>`;
+      if (uploading() && !watching)
+        watching = setTimeout(() => {
+          watching = 0;
+          if (!root) return;
+          pull().then(() => {
+            if (!uploading()) msg = saved().some((s) => s.up && s.up.state === 'failed') ? 'It didn’t post. Why is under “Saved, ready to post”.' : 'It’s up on YouTube.';
+            channelNow();
+          });
+        }, 2000);
       const list = toWatch();
       const ul = $('ytWatch');
       $('ytN').textContent = list.length || '';
@@ -9022,12 +9078,17 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
           ul.insertBefore(li, spot);
         });
       }
+      for (const li of ul.querySelectorAll('[data-id]')) {
+        li.querySelector('[data-act=post]').hidden = !yt.connected;
+        li.querySelector('[data-act=save]').classList.toggle('primary', !yt.connected);
+        if (!yt.connected) li.querySelector('.yt-post').hidden = true;
+      }
       const fixing = st.scripts.filter((s) => s.fix);
       $('ytFixing').closest('.card').hidden = !fixing.length;
       $('ytFixing').innerHTML = fixing.map((s) => row(s, `“${s.fix}” · ${s.status === 'making' ? 'being fixed now' : s.status === 'stuck' ? 'stuck, see Producer' : `next run ${nextMake()}`}`, '')).join('');
-      $('ytSaved').innerHTML = newest(saved()).map((s) => `<li class="yt-saved" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><small class="w-src">saved ${esc(D.rel(s.made))}</small><div class="row yt-acts">${act('again', 'Save video')}${act('unsave', 'Watch again')}${act('posted', 'I posted it', ' primary')}</div>${postText(s)}</li>`).join('') || '<li class="empty">Videos you save show up here with the title and description to copy.</li>';
+      $('ytSaved').innerHTML = newest(saved()).map(savedRow).join('') || '<li class="empty">Videos you save show up here with the title and description to copy.</li>';
       $('ytPosted').closest('.card').hidden = !posted().length;
-      $('ytPosted').innerHTML = newest(posted()).map((s) => row(s, D.rel(s.posted), act('unposted', 'Not posted'), 'w-src')).join('');
+      $('ytPosted').innerHTML = newest(posted()).map((s) => row(s, D.rel(s.posted), `${s.link ? openIt(s.link) : ''}${act('unposted', 'Not posted')}`, 'w-src')).join('');
     },
     click(b) {
       if (b.id === 'ytMore') {
@@ -9036,9 +9097,21 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       }
       const s = found(b);
       const a = b.dataset.act;
+      if (a === 'yt-out') return change({ op: 'disconnect' }, 'Disconnected. Nothing can post until you connect again.', '/api/youtube');
       if (!s || !a) return;
       const li = b.closest('[data-id]');
-      if (a === 'save' || a === 'again') {
+      if (a === 'post' || a === 'post-stop') {
+        const box = li.querySelector('.yt-post');
+        box.innerHTML = a === 'post' ? choices() : '';
+        box.hidden = a === 'post-stop';
+        choosing = a === 'post' ? s.id : '';
+      } else if (a === 'post-private' || a === 'post-public') {
+        for (const x of li.querySelectorAll('.yt-post button')) x.disabled = true; // one tap, one post
+        choosing = '';
+        change({ op: 'post', id: s.id, privacy: a.slice(5) }, 'Uploading. It’s under “Saved, ready to post” until it’s up.', '/api/youtube').then((ok) => {
+          if (!ok) for (const x of li.querySelectorAll('.yt-post button')) x.disabled = false;
+        });
+      } else if (a === 'save' || a === 'again') {
         b.disabled = true;
         b.textContent = 'Getting it ready…';
         saveFile(s)

@@ -1,6 +1,6 @@
 /*
  * The YouTube floor's rules: Idea Dump and Cartoon Scout → Writer → Producer → Editor → Reviewer. Nothing needs an
- * approval until the finished video reaches him: he says what to fix, or saves it and posts it by hand.
+ * approval until the finished video reaches him: he says what to fix, posts it to YouTube with a tap, or saves the file.
  * The Content loop writes the scripts and the Cartoon maker makes the videos (see the README's "YouTube floor");
  * everything here is plain rules the server applies when data arrives. Every function works on the `store` object passed in and
  * changes `store.tube` in place. Dates are New York days, 'YYYY-MM-DD'.
@@ -16,7 +16,8 @@
  *              making { take, step: 'making'|'editing', pct, at, beat } while a run has it, tries, why,
  *              cut (how many videos were made of it), secs, proof [{ name, ok, note }] (Editor's checks),
  *              fix (his open note), fixes [{ note, day, cut }] (the ones already done),
- *              done (when the video last came in, ISO), made (day), posted (day), link (https) }]
+ *              done (when the video last came in, ISO), made (day), posted (day), link (https),
+ *              up { state: 'sending'|'done'|'failed', privacy, pct, link, why } once he tapped Post to YouTube }]
  *   checks  [{ title, ok, why, script, day }]                       the script checks: what passed, what went back and why
  *   tossed  [title], past [titles of ideas that aged off the list], lastRun,
  *   full (true while the disk has no room for another video) }
@@ -240,6 +241,7 @@ export function op(store, body, today) {
   if (!['redo', 'love', 'next', 'retry', 'fix', 'save', 'posted', 'toss'].includes(b.op)) return { ok: false, error: 'Unknown change' };
   if (!s) return gone;
   const no = (error) => ({ ok: false, error });
+  if (sending(s) && !['love', 'next'].includes(b.op)) return no(UPLOADING);
   if (b.op === 'redo') {
     if (s.status === 'making') return no('It’s being made right now.');
     if (!['ready', 'redo', 'stuck'].includes(s.status)) return no('That one already has a video. Say what to fix on the Reviewer desk.');
@@ -255,7 +257,7 @@ export function op(store, body, today) {
     if (!['review', 'made', 'fix'].includes(s.status)) return no('There’s no finished video for that one yet.');
     const note = clipLines(b.note, 1000);
     if (!note) return no('Say what to fix first.');
-    Object.assign(s, { status: 'fix', fix: note, made: '', tries: 0, why: '' });
+    Object.assign(s, { status: 'fix', fix: note, made: '', tries: 0, why: '', up: null });
   } else if (b.op === 'save') {
     if (s.status !== 'review' && s.status !== 'made') return no('There’s no finished video for that one yet.');
     s.status = b.on === false ? 'review' : 'made';
@@ -264,13 +266,57 @@ export function op(store, body, today) {
     if (s.status !== 'made' && s.status !== 'posted') return no('Save the video first.');
     s.status = b.on === false ? 'made' : 'posted';
     s.posted = b.on === false ? '' : today;
-    s.link = b.on === false ? '' : url(b.link);
+    s.link = b.on === false ? '' : url(b.link) || (s.up && s.up.link) || '';
+    if (b.on === false) s.up = null;
   } else {
     t.scripts = t.scripts.filter((x) => x !== s);
     t.tossed.push(s.title);
     trim(t);
   }
   return { ok: true };
+}
+
+/* ---------- Posting to YouTube, on his tap (the upload itself is in youtube.mjs) ---------- */
+const UPLOADING = 'It’s uploading to YouTube right now.';
+const sending = (s) => !!s.up && s.up.state === 'sending';
+
+/** He tapped Post: mark it uploading, if there's a finished video that isn't up yet. */
+export function startPost(store, id, privacy, today) {
+  const s = rec(store).scripts.find((x) => x.id === String(id || ''));
+  const no = (error) => ({ ok: false, error });
+  if (!s) return no('That one is gone. Reload the page.');
+  if (privacy !== 'private' && privacy !== 'public') return no('Pick private or public.');
+  if (sending(s)) return no(UPLOADING);
+  if (s.status === 'posted' || (s.up && s.up.state === 'done')) return no('That one is already on YouTube.');
+  if (s.status !== 'review' && s.status !== 'made') return no('There’s no finished video for that one yet.');
+  Object.assign(s, { status: 'made', made: s.made || today, up: { state: 'sending', privacy, pct: 0, link: '', why: '' } });
+  return { ok: true };
+}
+
+/** The upload ended: `r` is { video, privacy } or { error }. A public one is posted; a private one waits in Saved. */
+export function endPost(store, id, r, today) {
+  const s = rec(store).scripts.find((x) => x.id === id);
+  if (!s) return;
+  if (r.error) {
+    s.up = { ...s.up, state: 'failed', why: clip(r.error, 300) };
+    return;
+  }
+  const link = `https://www.youtube.com/watch?v=${encodeURIComponent(r.video)}`;
+  s.up = { state: 'done', privacy: r.privacy, pct: 100, link, why: '' };
+  if (r.privacy === 'public') Object.assign(s, { status: 'posted', posted: today, link });
+}
+
+/** What YouTube gets: the Writer's title, description and tags (as hashtags too), inside YouTube's limits. The page shows
+ *  the same text to copy. */
+export function forYouTube(s) {
+  const y = s.yt || {};
+  const ok = (x) => String(x || '').replace(/[<>]/g, '').replace(/ {2,}/g, ' ');
+  const hash = [...new Set(arr(y.tags).map((g) => g.replace(/[^\p{L}\p{N}_]+/gu, '').toLowerCase()).filter(Boolean))].map((g) => '#' + g).join(' ');
+  let room = 500; // YouTube counts every tag, its comma, and quotes around ones with spaces
+  const tags = arr(y.tags).map((g) => clip(ok(g).replace(/,/g, ' '), 40)).filter((g) => g && (room -= g.length + 3) >= 0);
+  let text = [ok(y.description).trim(), hash].filter(Boolean).join('\n\n');
+  while (Buffer.byteLength(text) > 5000) text = text.slice(0, -50);
+  return { title: clip(ok(y.title), 100) || clip(ok(s.title), 100), description: text, tags };
 }
 
 /* ---------- Producer and Editor: the run that makes the videos ---------- */

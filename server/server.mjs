@@ -20,6 +20,7 @@ import { createFxCalls } from './fxcalls.mjs';
 import * as Loop from './content.mjs';
 import * as Tube from './tube.mjs';
 import { tubeFiles, SIZE as TUBE_SIZE } from './tubefiles.mjs';
+import { createYouTube } from './youtube.mjs';
 import { loadMoney } from './money.mjs';
 import { loadCareer, resumeHtml, applyHtml } from './career.mjs';
 import { createLinked } from './linked.mjs';
@@ -580,6 +581,25 @@ await paBot.start();
 const fxBot = createFxCalls({ readJSON, writeJSON });
 await fxBot.start();
 
+// ---- His YouTube channel: finished cartoons go up when he taps Post (see youtube.mjs) ----
+const youtube = createYouTube({ readJSON, writeJSON, publicUrl: PUBLIC_URL });
+await youtube.load();
+/** The upload itself, after the tap has been answered. Also run at start for one a restart cut off: it carries on. */
+async function postCartoon(id) {
+  const s = store.tube.scripts.find((x) => x.id === id);
+  let r;
+  try {
+    r = await youtube.upload({ id, cut: s.cut, file: cartoons.path(id), privacy: s.up.privacy, video: Tube.forYouTube(s) }, (pct) => (s.up.pct = pct));
+  } catch (e) {
+    r = { error: e.message };
+  }
+  Tube.endPost(store, id, r, nyDay());
+  await writeJSON('store.json', store);
+  if (r.error) await phone('A cartoon didn’t post', `“${s.title}”: ${r.error}`, 'warning', '/#ytreviewer');
+  else await cartoons.prune(Tube.keep(store));
+}
+const posting = (id) => postCartoon(id).catch((e) => console.warn('YouTube:', e.message));
+
 // ---- Linked balances: savings and investing, read through Plaid (look-only; see linked.mjs) ----
 const linked = createLinked({
   readJSON,
@@ -817,6 +837,17 @@ const server = http.createServer(async (req, res) => {
     // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
     const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run' || p === '/api/tube/make') && req.method === 'POST') || (p === '/api/tube/next' && req.method === 'GET') || (p.startsWith('/api/tube/video/') && req.method === 'PUT') || (p.startsWith('/api/tube/work/') && (req.method === 'GET' || req.method === 'PUT'))) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
+    // Google sends him back here. A phone may open Google in a browser without his passcode, so the one-time code Jarvis
+    // made for this sign-in is what counts; without it this is locked like everything else.
+    if (p === '/api/youtube/callback' && youtube.asked(url.searchParams)) {
+      const r = await youtube.finish(url.searchParams);
+      if (authed(req)) {
+        res.writeHead(302, { location: '/#ytreviewer' });
+        return res.end();
+      }
+      const text = r.ok ? 'YouTube is connected. Go back to Jarvis and open the Reviewer desk.' : r.error;
+      return send(res, 200, `<!doctype html><meta name="viewport" content="width=device-width"><title>Jarvis</title><p style="font:20px/1.5 system-ui;max-width:26em;margin:20vh auto;padding:0 20px">${text}</p>`, { 'content-type': TYPES['.html'] });
+    }
     if (!job && !authed(req)) return send(res, 401, 'Locked. Open this address with ?key=<your JARVIS_PASSCODE> once on this device.');
 
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, await brief());
@@ -957,6 +988,26 @@ const server = http.createServer(async (req, res) => {
         cartoons.prune(Tube.keep(store)).catch((e) => console.warn('Cartoons:', e.message));
       }
       return send(res, r.ok ? 200 : 400, { ...r, tube: store.tube });
+    }
+    // His YouTube channel (passcode only): what's connected, Google's sign-in, and { op: 'post', id, privacy } | { op: 'disconnect' }.
+    if (p === '/api/youtube' && req.method === 'GET') return send(res, 200, youtube.state());
+    if (p === '/api/youtube/connect' && req.method === 'GET') {
+      if (!youtube.state().on) return send(res, 400, 'Add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET first. See the README.');
+      res.writeHead(302, { location: await youtube.start(), 'cache-control': 'no-store' });
+      return res.end();
+    }
+    if (p === '/api/youtube' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)) || '{}') || {};
+      let r = { ok: false, error: 'Unknown change' };
+      if (b.op === 'disconnect') {
+        await youtube.disconnect();
+        r = { ok: true };
+      } else if (b.op === 'post') r = youtube.state().connected ? Tube.startPost(store, b.id, b.privacy, nyDay()) : { ok: false, error: 'Tap Connect YouTube first.' };
+      if (r.ok && b.op === 'post') {
+        await writeJSON('store.json', store);
+        posting(String(b.id));
+      }
+      return send(res, r.ok ? 200 : 400, { ...r, tube: store.tube, youtube: youtube.state() });
     }
     // Making the videos: the Cartoon maker asks what's next, takes it, reports in, and hands in the MP4 and its scene file.
     if (p === '/api/tube/next' && req.method === 'GET') {
@@ -1267,6 +1318,7 @@ async function pollVideos() {
     /* TikTok unreachable: try again next time */
   }
 }
+for (const s of (store.tube && store.tube.scripts) || []) if (s.up && s.up.state === 'sending') posting(s.id); // a restart cut these off
 setTimeout(morningMessage, 5000).unref();
 setInterval(morningMessage, 60_000).unref();
 setTimeout(pollVideos, 60_000).unref();
@@ -1280,5 +1332,6 @@ server.listen(PORT, HOST, () => {
   console.log('  Copy bot: paper copy-trading of Solana wallets (finding and testing wallets first)');
   console.log(`  PO Bot: ${fxBot.state().configured ? 'paper calls and puts whenever the currency market is open, OANDA practice prices' : 'off (add OANDA_API_KEY and OANDA_ACCOUNT_ID)'}`);
   console.log(`  Linked balances: ${linked.state().on ? 'on (Plaid, look-only)' : 'off (add PLAID_CLIENT_ID and PLAID_SECRET)'}`);
+  console.log(`  YouTube: ${!youtube.state().on ? 'off (add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET)' : youtube.state().connected ? 'connected, posts when you tap Post' : 'ready to connect on the Reviewer desk'}`);
   console.log(`  Price action bot: ${paBot.state().configured ? 'swing and day trades on its own Alpaca paper account' : 'off (add PA_ALPACA_API_KEY_ID and PA_ALPACA_API_SECRET_KEY)'}`);
 });

@@ -22,7 +22,7 @@ This changes the order and jobs of the last three desks in `2026-12-24-youtube-f
   ones, and his phone and the Producer desk say so. A fix is always worked on.
 - **One at a time.** A run takes a video, and nobody else can take one until it's finished, failed, or quiet for 3 hours.
 - **Two failures** park a script as `stuck` with the reason. He taps Try again or tosses it.
-- **Posting stays by hand.** Nothing here touches YouTube.
+- **Posting takes his tap.** Since Dec 28 the Reviewer desk can post to YouTube (README, "Posting to YouTube"); TikTok and Instagram stay by hand.
 - His phone buzzes when a video is ready to watch.
 
 ## Approaches considered

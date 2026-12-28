@@ -35,7 +35,7 @@ own floor with their own desks, separate from the TikTok ones.
   his handle is refused by the server and rewritten in the same run. The names come from the live record,
   never from this repo. Real people are changed enough that nobody can recognise them (the run's rules).
 - **Original:** no other creator's characters, stories or jokes. Written for teens and adults, not kids.
-- Nothing is uploaded from here, and videos are still rendered by Claude on request in chat.
+- Nothing goes up without his tap (posting to YouTube was added Dec 28; see the README).
 
 ## Approaches considered
 
