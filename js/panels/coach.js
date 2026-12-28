@@ -4,6 +4,8 @@
  * The Studio's Coach desk shows today's check-in inline; this page adds the last 14 days and
  * lets you change the habit list.
  *
+ * Body scans (an InBody sheet or similar) live in the same record under `scans`, oldest first, only the boxes he filled.
+ *
  * Food: snap a meal, type it, or enter numbers. Photos and typed meals wait on the server until the content loop
  * (six runs a day) posts an estimate; any number can be fixed. The server keeps the record under 'food'
  * (js/food-rules.js, shared with it): the page sends one change at a time to POST /api/food and takes the copy back.
@@ -73,6 +75,44 @@
       return [t.train === 'trained' ? 'Trained' : 'Rest day', habits].filter(Boolean).join(' · ');
     },
   });
+
+  /* ---------- Body scans ---------- */
+  // key, label, unit
+  const SCAN = [['weight', 'Weight', 'lb'], ['smm', 'Muscle', 'lb'], ['fat', 'Body fat', 'lb'], ['pbf', 'Body fat', '%'], ['score', 'InBody score', ''], ['visceral', 'Visceral level', ''], ['bmr', 'Resting burn', 'cal'], ['ecw', 'Water ratio', '']];
+  const unit = (u) => (u === '%' ? '%' : u ? ` ${u}` : '');
+  function scansHtml() {
+    const list = st.scans || [];
+    if (!list.length) return '<p class="fine">No scans yet.</p>';
+    const last = list[list.length - 1];
+    const prev = list[list.length - 2] || {};
+    const change = (k, u) => {
+      if (prev[k] == null || last[k] == null) return '';
+      const d = Math.round((last[k] - prev[k]) * 1000) / 1000;
+      return d ? `<small>${d > 0 ? '+' : ''}${d}${unit(u)}</small>` : '<small>no change</small>';
+    };
+    const now = SCAN.filter(([k]) => last[k] != null)
+      .map(([k, label, u]) => `<li><span>${label}</span><b>${last[k]}${unit(u)}</b>${change(k, u)}</li>`)
+      .join('');
+    const older = list.slice(0, -1).reverse()
+      .map((x) => `<li>${esc([x.date, x.weight != null && `${x.weight} lb`, x.smm != null && `${x.smm} lb muscle`, x.pbf != null && `${x.pbf}% fat`].filter(Boolean).join(' · '))}</li>`)
+      .join('');
+    return `<p class="fine">Latest: ${esc(last.date)}${list.length > 1 ? ' · change since the scan before' : ''}</p><ul class="co-scan-now">${now}</ul>${older ? `<ul class="co-scan-old">${older}</ul>` : ''}`;
+  }
+  function addScan(form) {
+    const date = form.elements.date.value;
+    const rec = { date };
+    for (const [k] of SCAN) {
+      const raw = form.elements[k].value;
+      const n = Number(raw);
+      if (raw !== '' && Number.isFinite(n) && n >= 0) rec[k] = n;
+    }
+    if (!date || Object.keys(rec).length < 2) return;
+    st.scans = [...(st.scans || []).filter((x) => x.date !== date), rec].sort((a, b) => a.date.localeCompare(b.date));
+    save();
+    form.reset();
+    form.closest('details').open = false;
+    render();
+  }
 
   /* ---------- Food log ---------- */
   const R = CM.foodRules;
@@ -174,6 +214,7 @@
   function render() {
     if (!root) return;
     renderFood();
+    root.querySelector('#coScans').innerHTML = scansHtml();
     const t = C.today();
     const $ = (id) => root.querySelector('#' + id);
     $('coTrain').innerHTML = ['trained', 'rest']
@@ -248,6 +289,7 @@
   function onSubmit(e) {
     e.preventDefault();
     const v = (id) => root.querySelector('#' + id).value;
+    if (e.target.id === 'coScanForm') return addScan(e.target);
     if (e.target.id === 'fdTargets') return foodChange({ op: 'targets.set', cal: v('fdCal'), protein: v('fdPro'), carbs: v('fdCarb'), fat: v('fdFat') });
     if (e.target.id === 'fdText') {
       if (!v('fdTextIn').trim()) return;
@@ -299,6 +341,12 @@
         <article class="card s6"><header class="card-h"><h3>Habits</h3><span class="fine">checked each day</span></header>
           <ul class="co-list" id="coList"></ul>
           <form class="row" id="coAdd"><label class="sr" for="coNew">New habit</label><input id="coNew" class="grow" maxlength="40" placeholder="Add a habit, like 10k steps" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+        </article>
+        <article class="card s12"><header class="card-h"><h3>Body scans</h3><span class="fine">InBody or similar</span></header>
+          <div id="coScans"></div>
+          <details class="co-scan-add" id="coScanBox"><summary class="btn small">Add a scan</summary><form class="fd-targets" id="coScanForm">
+            <label><span>Date</span><input name="date" type="date" required></label>${SCAN.map(([k, label, u]) => `<label><span>${label}${u ? ` (${u})` : ''}</span><input name="${k}" type="number" inputmode="decimal" step="any" min="0"></label>`).join('')}
+            <button class="btn" type="submit">Save scan</button></form></details>
         </article>
         <article class="card s12"><header class="card-h"><h3>Last 14 days</h3><span class="fine">T trained · R rest · habits hit</span></header>
           <div class="co-days" id="coDays"></div>

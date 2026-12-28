@@ -370,6 +370,16 @@ textarea { resize: vertical; }
 .fd-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .fd-er { display: grid; grid-template-columns: 2fr 1.4fr repeat(4, minmax(0, 1fr)); gap: 6px; }
 @media (max-width: 560px) { .fd-er { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 8px; border-bottom: 1px solid var(--line); } }
+.co-scan-now { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.co-scan-now li { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.co-scan-now span, .co-scan-now small { font-size: 11px; color: var(--faint); }
+.co-scan-now b { font-size: 18px; font-weight: 500; }
+.co-scan-old { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--dim); }
+.co-scan-add { margin-top: 12px; }
+.co-scan-add summary { display: inline-block; cursor: pointer; }
+#coScanForm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#coScanForm .btn { grid-column: 1 / -1; }
+@media (max-width: 560px) { #coScanForm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fd-er label, .fd-targets label { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: var(--faint); min-width: 0; }
 .fd-er input, .fd-targets input, .fd-man input[type='number'] { width: 100%; min-width: 0; }
 .fd-man input[type='number'] { flex: 0 1 90px; }
