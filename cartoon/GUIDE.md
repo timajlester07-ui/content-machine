@@ -121,6 +121,27 @@ Open every sheet picture and check each frame. `sheet <folder> offer,months` red
 
 Two or three rounds is normal. Don't film until it's right: filming is the slow part.
 
+## The weekly episode (widescreen)
+
+One long video a week, 8 to 10 minutes, built from about eight sketches on one theme. You never make it in one go.
+
+**A sketch** (the job has `wide: true` and `episode: { title, theme, n, of }`) is made like any cartoon, with these differences:
+
+- **Widescreen, 1920 by 1080.** `make.py` sets that up from the job; write the scene as usual. About **4.5 m** of width shows
+  at 4 m away with a 30 lens, so spread people and props sideways and use both sides of the set. Check the sheets for
+  heads cut off at the top, which happens sooner than in the tall frame.
+- **65 to 75 seconds**, keeping every line. Add reactions and silent gags before you add anything else.
+- **Open with its title**, 1.5 seconds: a shot of a plain set with the sketch's title in big letters (`text`), before the
+  first line (give the first line a pause of 1.8). Sketch 1 shows the episode's title there instead.
+- It isn't sent to him by itself. `send` stores it until the whole episode is ready.
+
+**The join** (the job has `kind: "join"`): no scene to write. `make.py join <folder>`, then `make.py send <folder>`.
+
+**A fix on the episode** is a join job with a `fix`. Read the parts in the job, decide which sketches the note is about,
+and run `make.py reopen <folder> <id,id>`. Then `take` again: each comes back as an ordinary fix with its scene.py. They're
+joined again by a later run. If the note is about the whole episode (the sound, the captions), reopen the sketches it
+really affects, not all of them without need.
+
 ## Fixing one he sent back
 
 The job has `kind: "fix"` and `fix`, his note, in his words. `take` puts the last cut's `scene.py` in the folder. Change

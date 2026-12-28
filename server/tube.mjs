@@ -1,7 +1,8 @@
 /*
  * The YouTube floor's rules: Idea Dump and Cartoon Scout → Writer → Producer → Editor → Reviewer. Nothing needs an
  * approval until the finished video reaches him: he says what to fix, posts it to YouTube with a tap, or saves the file.
- * The Content loop writes the scripts and the Cartoon maker makes the videos (see the README's "YouTube floor");
+ * The Content loop writes the scripts and the Cartoon maker makes the videos (see the README's "YouTube floor"): two
+ * Shorts a day, plus one long widescreen episode a week, filmed a sketch at a time and then joined;
  * everything here is plain rules the server applies when data arrives. Every function works on the `store` object passed in and
  * changes `store.tube` in place. Dates are New York days, 'YYYY-MM-DD'.
  *
@@ -18,9 +19,11 @@
  *              fix (his open note), fixes [{ note, day, cut }] (the ones already done),
  *              done (when the video last came in, ISO), made (day), posted (day), link (https),
  *              up { state: 'sending'|'done'|'failed', privacy, pct, link, why } once he tapped Post to YouTube }]
+ *              An episode's sketch also has ep (the episode's id) and wide, and ends at status 'part'. The episode
+ *              itself is a script too: long, wide, theme, parts [sketch ids], status 'wait' until they're joined.
  *   checks  [{ title, ok, why, script, day }]                       the script checks: what passed, what went back and why
  *   tossed  [title], past [titles of ideas that aged off the list], lastRun,
- *   full (true while the disk has no room for another video) }
+ *   full (true while the disk has no room for another video), tight (true while it's too small for the episode) }
  */
 import crypto from 'node:crypto';
 
@@ -41,6 +44,9 @@ const TOO_CLOSE = 0.6; // share of the longer words two scripts have in common
 /** A run that goes quiet this long is over; this many tries, then it's parked; how many posted videos stay on the disk.
  *  Nothing here counts unwatched videos: making never waits for him (his call, Dec 26). */
 export const MAKE = { quietHours: 3, tries: 2, posted: 5 };
+/** The weekly long video: how many sketches are asked for and the fewest that still make one, the fewest words each (about
+ *  a minute), days between episodes, and how many Shorts come first each day. */
+export const EPISODE = { sketches: 8, least: 6, words: 140, days: 7, shorts: 2 };
 
 export function rec(store) {
   if (!store.tube || store.tube.v !== 1) store.tube = { v: 1 };
@@ -61,13 +67,15 @@ const named = (text, list) => {
 };
 
 const scoutToday = (t, day) => t.scripts.filter((s) => s.from === 'scout' && s.day === day).length;
-const pile = (t) => t.scripts.filter((s) => ['ready', 'redo', 'stuck'].includes(s.status)).length;
+const pile = (t) => t.scripts.filter((s) => !s.ep && !s.long && ['ready', 'redo', 'stuck'].includes(s.status)).length;
+/** One a week, never while the last one is still being made, and only with the disk space for it. */
+const episodeDue = (t, today, big) => !!big && t.scripts.filter((s) => s.long).every((s) => ['review', 'made', 'posted'].includes(s.status) && Date.parse(today) - Date.parse(s.day) >= EPISODE.days * 864e5);
 /** How many of Scout's ideas may still become scripts today. Tossed ones count, so a toss doesn't trigger another. */
 const scoutLeft = (t, day) => (pile(t) >= LIMITS.pile ? 0 : Math.max(0, LIMITS.scoutScripts - Math.max(scoutToday(t, day), t.scoutDay === day ? t.scoutCount || 0 : 0)));
 const full = (s) => ({ id: s.id, title: s.title, lines: s.lines, shots: s.shots, twist: s.twist, yt: s.yt });
 
 /** What a run reads: what to write now, what to stay away from, and what he liked. */
-export function brief(store, today, extra = []) {
+export function brief(store, today, extra = [], room = {}) {
   const t = rec(store);
   const open = t.ideas.filter((i) => !i.script);
   return {
@@ -77,6 +85,7 @@ export function brief(store, today, extra = []) {
     scoutDue: t.ideas.filter((i) => i.day === today).length === 0 && t.scoutIdeasDay !== today,
     ideas: open.map(({ id, title, gag, why, day }) => ({ id, title, gag, why, day })),
     scoutScripts: scoutLeft(t, today),
+    episode: episodeDue(t, today, room.big) ? { sketches: EPISODE.sketches, minWords: EPISODE.words } : null,
     nah: t.nah.slice(-100),
     tossed: t.tossed.slice(-50),
     used: t.scripts.slice(-80).map((s) => s.title),
@@ -97,14 +106,14 @@ function closeTo(lines, others) {
 }
 
 /** The script check: clean and check one script from a run against the others he has. Returns { script } or { why }. */
-function clean(x, avoid, others) {
+function clean(x, avoid, others, least = MIN_WORDS) {
   const title = clip(x.title, 100);
   if (!title) return { why: 'It needs a title.' };
   const raw = arr(x.lines).slice(0, 60).map((l) => ({ who: clip(l && l.who, 40), voice: l && l.voice, say: clip(l && l.say, 600) })).filter((l) => l.say);
   if (!raw.length) return { why: 'It has no spoken lines.' };
   if (raw.some((l) => l.voice !== 'guy' && l.voice !== 'girl')) return { why: 'Every line needs a voice: "guy" or "girl".' };
   const count = raw.map((l) => l.say).join(' ').split(/\s+/).length;
-  if (count < MIN_WORDS) return { why: `Too short: write at least ${MIN_WORDS} spoken words.` };
+  if (count < least) return { why: `Too short: write at least ${least} spoken words.` };
   if (count > MAX_WORDS) return { why: `Too long: ${count} spoken words. Keep it under ${MAX_WORDS} (3 minutes).` };
   const shots = arr(x.shots).map((s) => clip(s, 300)).filter(Boolean).slice(0, 40);
   if (!shots.length) return { why: 'It has no shots.' };
@@ -121,8 +130,37 @@ function clean(x, avoid, others) {
   return { script: { title, lines, shots, twist, yt } };
 }
 
-/** A run's work: { ideas: [{ title, gag, why, source }], scripts: [{ dump | idea | redo: id, title, lines, shots, twist, yt }] }. */
-export function run(store, body, today, extra = []) {
+/** What every new script starts with. */
+const blank = () => ({ note: '', love: false, bump: 0, making: null, tries: 0, why: '', cut: 0, secs: 0, proof: [], fix: '', fixes: [], made: '', posted: '', link: '' });
+
+/** The weekly episode from a run: { title, theme, yt, sketches: [{ title, lines, shots, twist }] }. All of it or nothing. */
+function addEpisode(t, x, today, avoid, big, out) {
+  const no = (title, why) => out.reasons.push({ title: clip(title, 100), why });
+  const title = clip(x.title, 100);
+  if (!big) return no(title, 'The disk is too small for an episode.');
+  if (!episodeDue(t, today, big)) return no(title, 'This week’s episode is already there.');
+  const theme = clip(x.theme, 200);
+  const y = x.yt || {};
+  const yt = { title: clip(y.title, 100) || title, description: clipLines(y.description, 1500), tags: arr(y.tags).map((g) => clip(g, 40).replace(/^#/, '')).filter(Boolean).slice(0, 15) };
+  if (!title || !theme) return no(title, 'The episode needs a title and a theme.');
+  const hit = [title, theme, yt.title, yt.description, ...yt.tags].map((s) => named(s, avoid)).find(Boolean);
+  if (hit) return no(title, `It names ${hit}. Leave real workplaces, brands and his handle out and send it again.`);
+  const good = [];
+  for (const k of arr(x.sketches).slice(0, EPISODE.sketches)) {
+    const c = clean(k || {}, avoid, [...t.scripts, ...good], EPISODE.words);
+    t.checks.push({ title: clip(k && k.title, 100) || 'No title', ok: !c.why, why: c.why || '', script: '', day: today });
+    if (c.why) no(k && k.title, c.why);
+    else good.push(c.script);
+  }
+  if (good.length < EPISODE.least) return no(title, `An episode needs at least ${EPISODE.least} good sketches. Fix the others and send the whole episode again.`);
+  const id = uid();
+  const sketches = good.map((g) => ({ id: uid(), ...g, from: 'episode', dump: '', idea: '', day: today, status: 'ready', ep: id, wide: true, ...blank() }));
+  t.scripts.push({ id, title, theme, lines: [], shots: [], twist: '', yt, from: 'episode', dump: '', idea: '', day: today, status: 'wait', long: true, wide: true, parts: sketches.map((s) => s.id), ...blank() }, ...sketches);
+  out.added += 1 + sketches.length;
+}
+
+/** A run's work: { ideas: [{ title, gag, why, source }], scripts: [{ dump | idea | redo: id, title, lines, shots, twist, yt }], episode }. */
+export function run(store, body, today, extra = [], room = {}) {
   const t = rec(store);
   const b = body && typeof body === 'object' ? body : {};
   const out = { ok: true, ideas: 0, added: 0, redone: 0, reasons: [] };
@@ -165,7 +203,7 @@ export function run(store, body, today, extra = []) {
       no(x, 'A script with that title is already there.');
       continue;
     }
-    const c = clean(x, avoid, t.scripts.filter((s) => s !== old));
+    const c = clean(x, avoid, t.scripts.filter((s) => s !== old), old && old.ep ? EPISODE.words : MIN_WORDS);
     const log = { title: clip(x.title, 100) || 'No title', ok: !c.why, why: c.why || '', script: '', day: today };
     t.checks.push(log);
     if (c.why) {
@@ -178,7 +216,7 @@ export function run(store, body, today, extra = []) {
       out.redone++;
       continue;
     }
-    const s = { id: uid(), ...c.script, from: dump ? 'dump' : 'scout', dump: dump ? dump.id : '', idea: dump ? '' : idea.id, day: today, status: 'ready', note: '', love: false, bump: 0, making: null, tries: 0, why: '', cut: 0, secs: 0, proof: [], fix: '', fixes: [], made: '', posted: '', link: '' };
+    const s = { id: uid(), ...c.script, from: dump ? 'dump' : 'scout', dump: dump ? dump.id : '', idea: dump ? '' : idea.id, day: today, status: 'ready', ...blank() };
     t.scripts.push(s);
     log.script = s.id;
     if (dump) dump.scripts.push(s.id);
@@ -189,10 +227,14 @@ export function run(store, body, today, extra = []) {
     }
     out.added++;
   }
+  if (b.episode && typeof b.episode === 'object') addEpisode(t, b.episode, today, avoid, room.big, out);
   t.lastRun = new Date().toISOString();
   trim(t);
   return out;
 }
+
+/** An episode that hasn't been posted yet: its sketches still matter. */
+const living = (t, id) => t.scripts.some((s) => s.id === id && s.status !== 'posted');
 
 /** Keep the record small: old finished things go first, and a waiting dump or an unmade script is never dropped. */
 function trim(t) {
@@ -203,7 +245,7 @@ function trim(t) {
   t.dumps = drop(t.dumps, KEEP.dumps, (d) => d.scripts.length > 0);
   t.past = [...t.past, ...t.ideas.slice(0, -KEEP.ideas).map((i) => i.title)].slice(-KEEP.titles);
   t.ideas = t.ideas.slice(-KEEP.ideas);
-  t.scripts = drop(t.scripts, KEEP.scripts, (s) => s.status === 'posted');
+  t.scripts = drop(t.scripts, KEEP.scripts, (s) => (s.ep ? !living(t, s.ep) : s.status === 'posted'));
   t.checks = t.checks.slice(-KEEP.checks);
   t.nah = t.nah.slice(-KEEP.titles);
   t.tossed = t.tossed.slice(-KEEP.titles);
@@ -244,6 +286,7 @@ export function op(store, body, today) {
   if (sending(s) && !['love', 'next'].includes(b.op)) return no(UPLOADING);
   if (b.op === 'redo') {
     if (s.status === 'making') return no('It’s being made right now.');
+    if (s.long) return no('Toss the episode, or say what to fix once it’s made.');
     if (!['ready', 'redo', 'stuck'].includes(s.status)) return no('That one already has a video. Say what to fix on the Reviewer desk.');
     s.status = 'redo';
     s.note = clip(b.note, 500);
@@ -252,7 +295,7 @@ export function op(store, body, today) {
     s.bump = Math.max(Date.now(), ...t.scripts.map((q) => (q.bump || 0) + 1));
   } else if (b.op === 'retry') {
     if (s.status !== 'stuck') return no('That one isn’t stuck.');
-    Object.assign(s, { status: s.fix ? 'fix' : 'ready', tries: 0, why: '' });
+    Object.assign(s, { status: waiting(s), tries: 0, why: '' });
   } else if (b.op === 'fix') {
     if (!['review', 'made', 'fix'].includes(s.status)) return no('There’s no finished video for that one yet.');
     const note = clipLines(b.note, 1000);
@@ -269,8 +312,11 @@ export function op(store, body, today) {
     s.link = b.on === false ? '' : url(b.link) || (s.up && s.up.link) || '';
     if (b.on === false) s.up = null;
   } else {
-    t.scripts = t.scripts.filter((x) => x !== s);
-    t.tossed.push(s.title);
+    const whole = t.scripts.find((x) => x.id === s.ep);
+    if (whole) whole.parts = whole.parts.filter((id) => id !== s.id);
+    const gone = [s, ...(s.long ? t.scripts.filter((x) => x.ep === s.id) : []), ...(whole && !whole.parts.length ? [whole] : [])];
+    t.scripts = t.scripts.filter((x) => !gone.includes(x));
+    t.tossed.push(...gone.map((x) => x.title));
     trim(t);
   }
   return { ok: true };
@@ -322,41 +368,62 @@ export function forYouTube(s) {
 /* ---------- Producer and Editor: the run that makes the videos ---------- */
 const nyDay = (now) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(now));
 
+/** The status of one that's waiting for a run. */
+const waiting = (s) => (s.fix ? 'fix' : s.long ? 'wait' : 'ready');
+
 /** Back in line after a failed try, or parked after the last one. */
 function backOff(s, why) {
   s.tries = (s.tries || 0) + 1;
   s.making = null;
   s.why = clip(why, 300);
-  s.status = s.tries >= MAKE.tries ? 'stuck' : s.fix ? 'fix' : 'ready';
+  s.status = s.tries >= MAKE.tries ? 'stuck' : waiting(s);
 }
 
-/** The next video to make: his fixes first, then ones he moved up, then his own ideas, then the oldest. `full` means the
- *  disk has no room for another video; a fix still goes, since it takes the place of its own file. */
-export function nextUp(store, now = Date.now(), { full: noRoom = false } = {}) {
+/** The next video to make: his fixes first, then two Shorts a day, then the episode (a sketch at a time, then the join).
+ *  Within each: ones he moved up, his own ideas, then the oldest. `full` means the disk has no room for another video; a
+ *  fix still goes, since it takes the place of its own file. `big` means there's room for an episode. */
+export function nextUp(store, now = Date.now(), { full: noRoom = false, big = false } = {}) {
   const t = rec(store);
   t.full = noRoom;
   for (const s of t.scripts) if (s.status === 'making' && now - Date.parse(s.making.beat) > MAKE.quietHours * 3600e3) backOff(s, 'The run making it stopped partway.');
   const taste = t.scripts.flatMap((s) => arr(s.fixes)).slice(-20).map((f) => f.note);
+  const part = (id) => t.scripts.find((x) => x.id === id);
+  const joinable = (x) => x.long && x.status === 'wait' && x.parts.every((id) => part(id)?.status === 'part');
+  const sketch = (x) => x.ep && x.status === 'ready';
+  t.tight = !big && t.scripts.some((x) => sketch(x) || (x.long && (x.status === 'fix' || joinable(x))));
   const none = (why) => ({ job: null, why, taste });
   if (t.scripts.some((s) => s.status === 'making')) return none('One is being made right now.');
-  const first = (list) => {
+  const first = (ok) => {
     const rank = (s) => [-(s.bump || 0), s.from === 'dump' ? 0 : 1, t.scripts.indexOf(s)];
-    return list.sort((a, b) => {
+    return t.scripts.filter(ok).sort((a, b) => {
       const [x, y] = [rank(a), rank(b)];
       return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
     })[0];
   };
-  let s = first(t.scripts.filter((x) => x.status === 'fix'));
+  let s = first((x) => x.status === 'fix' && (big || !(x.ep || x.long)));
   if (!s && noRoom) return none('The disk is full of videos he hasn’t posted yet.');
-  s = s || first(t.scripts.filter((x) => x.status === 'ready'));
-  if (!s) return none('Nothing to make.');
-  return { job: { ...full(s), kind: s.fix ? 'fix' : 'new', fix: s.fix || '', fixes: arr(s.fixes), cut: s.cut || 0, tries: s.tries || 0, why: s.why || '' }, taste };
+  if (!s) {
+    const short = first((x) => x.status === 'ready' && !x.ep);
+    const long = big ? first(joinable) || first(sketch) : undefined;
+    const enough = t.scripts.filter((x) => x.born === nyDay(now)).length >= EPISODE.shorts;
+    s = enough ? long || short : short || long;
+  }
+  if (!s) return none(t.tight ? 'The disk is too small for the episode.' : 'Nothing to make.');
+  const state = { fix: s.fix || '', fixes: arr(s.fixes), cut: s.cut || 0, tries: s.tries || 0, why: s.why || '' };
+  if (s.long) {
+    const parts = s.parts.map((id) => part(id)).map((x) => ({ id: x.id, title: x.title, lines: x.lines, shots: x.shots, twist: x.twist, secs: x.secs, cut: x.cut }));
+    return { job: { id: s.id, title: s.title, theme: s.theme, yt: s.yt, kind: 'join', long: true, wide: true, parts, ...state }, taste };
+  }
+  const whole = s.ep && part(s.ep);
+  const episode = whole && { wide: true, episode: { title: whole.title, theme: whole.theme, n: whole.parts.indexOf(s.id) + 1, of: whole.parts.length } };
+  return { job: { ...full(s), kind: s.fix ? 'fix' : 'new', ...episode, ...state }, taste };
 }
 
 const mine = (t, id, take) => t.scripts.find((s) => s.id === String(id || '') && s.status === 'making' && take && s.making.take === take);
 const notYours = { ok: false, error: 'This run doesn’t have that video.' };
 
-/** The run's side: { op: 'take', id } → { take }, { op: 'stage', id, take, step, pct }, { op: 'fail', id, take, why }. */
+/** The run's side: { op: 'take', id } → { take }, { op: 'stage', id, take, step, pct }, { op: 'fail', id, take, why },
+ *  and for an episode he wants changed, { op: 'reopen', id, take, parts: [sketch ids] }: film those again, then join. */
 export function make(store, body, now = Date.now(), room = {}) {
   const t = rec(store);
   const b = body && typeof body === 'object' ? body : {};
@@ -377,6 +444,14 @@ export function make(store, body, now = Date.now(), room = {}) {
     s.making.beat = new Date(now).toISOString();
     return { ok: true };
   }
+  if (b.op === 'reopen') {
+    const again = arr(s.parts).filter((id) => arr(b.parts).includes(id)).map((id) => t.scripts.find((x) => x.id === id && x.status === 'part')).filter(Boolean);
+    if (!s.fix || !again.length) return { ok: false, error: 'Name at least one of this episode’s sketches, for a fix he asked for.' };
+    for (const x of again) Object.assign(x, { status: 'fix', fix: s.fix, tries: 0, why: '' });
+    s.fixes = [...arr(s.fixes), { note: s.fix, day: nyDay(now), cut: s.cut || 0 }].slice(-20);
+    Object.assign(s, { status: 'wait', fix: '', making: null, tries: 0, why: '' });
+    return { ok: true };
+  }
   if (b.op === 'fail') {
     backOff(s, b.why || 'It didn’t say why.');
     return { ok: true };
@@ -392,13 +467,16 @@ export function finish(store, id, take, done, now = Date.now()) {
   if (!s) return notYours;
   if (s.fix) s.fixes = [...arr(s.fixes), { note: s.fix, day: nyDay(now), cut: s.cut || 0 }].slice(-20);
   const proof = arr(done && done.proof).filter((p) => p && p.name).slice(0, 12).map((p) => ({ name: clip(p.name, 60), ok: p.ok !== false, note: clip(p.note, 200) }));
-  Object.assign(s, { status: 'review', making: null, tries: 0, why: '', fix: '', done: new Date(now).toISOString(), cut: (s.cut || 0) + 1, secs: Math.max(0, Math.min(600, Math.round(Number(done && done.secs) || 0))), proof });
-  return { ok: true, title: s.title };
+  if (!s.ep && !s.long && !s.born) s.born = nyDay(now); // one of the day's two Shorts
+  Object.assign(s, { status: s.ep ? 'part' : 'review', making: null, tries: 0, why: '', fix: '', done: new Date(now).toISOString(), cut: (s.cut || 0) + 1, secs: Math.max(0, Math.min(600, Math.round(Number(done && done.secs) || 0))), proof });
+  return { ok: true, title: s.title, sketch: !!s.ep };
 }
 
-/** Whose files stay on the disk: everything not posted yet, and the last few posted (0 when the disk is tight). */
+/** Whose files stay on the disk: everything not posted yet (an episode's sketches until the episode is), the last few
+ *  posted Shorts and the last posted episode. `last` is 0 when the disk is tight. */
 export function keep(store, last = MAKE.posted) {
   const t = rec(store);
   const posted = t.scripts.filter((s) => s.status === 'posted').sort((a, b) => (a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : 0));
-  return [...t.scripts.filter((s) => s.status !== 'posted'), ...(last ? posted.slice(-last) : [])].map((s) => s.id);
+  const old = last ? [...posted.filter((s) => !s.long).slice(-last), ...posted.filter((s) => s.long).slice(-1)] : [];
+  return [...t.scripts.filter((s) => s.status !== 'posted' && (!s.ep || living(t, s.ep))), ...old].map((s) => s.id);
 }

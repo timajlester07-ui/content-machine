@@ -15,7 +15,8 @@ from mathutils import Vector
 from .world import OFFSTAGE, SCENE, Place, R, _linear
 
 FPS = 30
-W, H = 540, 960
+FILM = dict(wide=False, zoom=1.0)   # a sketch for the weekly episode is widescreen (see set_wide)
+WIDE_ZOOM = 1.12                     # the sets are built for a tall frame, so a wide one comes in a little closer
 GLIDE, WHIP = .30, .14
 TAU = 2 * math.pi
 
@@ -108,6 +109,11 @@ def shot(place, at, how='cut', captions=1330):
         SHOTS.append(SimpleNamespace(name=f.__name__, place=place if isinstance(place, Place) else Place.all[place], at=max(0, at), how=how, f=f, captions=captions))
         return f
     return add
+
+
+def set_wide(wide):
+    """Widescreen (1920 by 1080) instead of tall. make.py calls this from the job, before the scene file runs."""
+    FILM.update(wide=wide, zoom=WIDE_ZOOM if wide else 1.0)
 
 
 def camera(loc, target, lens=35):
@@ -396,7 +402,7 @@ def _pose(t, blur=True):
             if max((a[0] - l).length + (a[1] - r).length for a in v) > .004 and all((a[0] - l).length < .8 for a in v):
                 _key_blur(o, v)
     c = [_aim(x[1], x[2]) for x in st]
-    _cd.lens = c[1][2]
+    _cd.lens = c[1][2] * FILM['zoom']
     _cd.dof.use_dof, _cd.dof.focus_distance, _cd.dof.aperture_fstop = True, c[1][3], 2.2
     _cam.location, _cam.rotation_euler = c[1][0], c[1][1]
     if blur:
@@ -404,7 +410,7 @@ def _pose(t, blur=True):
     SCENE.frame_set(1)
 
 
-def render(t, path, width=W, height=H, samples=6, blur=True):
+def render(t, path, width, height, samples=6, blur=True):
     _pose(t, blur)
     SCENE.render.resolution_x, SCENE.render.resolution_y = width, height
     SCENE.cycles.samples = samples

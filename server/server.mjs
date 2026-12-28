@@ -833,9 +833,10 @@ const server = http.createServer(async (req, res) => {
     // everything else needs the passcode cookie (including /api/wallet and /api/career: the token can't undo or change
     // Wallet or Career beyond what /api/inbox applies, and it can't open the résumé or apply pages).
     // The YouTube floor: GET /api/tube/brief (look) and POST /api/tube/run (adds ideas and scripts, rewrites only ones he sent back);
-    // GET /api/tube/next, POST /api/tube/make, PUT /api/tube/video/<id> and /api/tube/work/<id> (makes the next video; it can't watch, save or post one).
+    // GET /api/tube/next, POST /api/tube/make, PUT /api/tube/video/<id> and /api/tube/work/<id> (makes the next video; it can't
+    // watch, save or post one). The one video it may fetch is an episode's sketch, to join them.
     // Coach's food log: GET /api/food/pending and /api/food/photo/<id> (look) and POST /api/food/estimates (fills waiting meals only).
-    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run' || p === '/api/tube/make') && req.method === 'POST') || (p === '/api/tube/next' && req.method === 'GET') || (p.startsWith('/api/tube/video/') && req.method === 'PUT') || (p.startsWith('/api/tube/work/') && (req.method === 'GET' || req.method === 'PUT'))) && inboxAuthed(req);
+    const job = (p === '/api/inbox' || ((p === '/api/brief' || p === '/api/fx/week' || p === '/api/career/brief' || p === '/api/food/pending' || p === '/api/tube/brief' || p.startsWith('/api/food/photo/')) && req.method === 'GET') || ((p === '/api/scout' || p === '/api/scripts' || p === '/api/lessons' || p === '/api/career/jobs' || p === '/api/career/roadmap' || p === '/api/food/estimates' || p === '/api/tube/run' || p === '/api/tube/make') && req.method === 'POST') || (p === '/api/tube/next' && req.method === 'GET') || (p.startsWith('/api/tube/video/') && (req.method === 'PUT' || (req.method === 'GET' && isSketch(p)))) || (p.startsWith('/api/tube/work/') && (req.method === 'GET' || req.method === 'PUT'))) && inboxAuthed(req);
     if (p === '/api/taps' && req.method === 'POST' && bearerIs(req, LINKS_KEY)) return send(res, 200, await tapsAdd(JSON.parse((await readBody(req, 5000)) || '{}')));
     // Google sends him back here. A phone may open Google in a browser without his passcode, so the one-time code Jarvis
     // made for this sign-in is what counts; without it this is locked like everything else.
@@ -974,9 +975,9 @@ const server = http.createServer(async (req, res) => {
 
     // The YouTube floor: a content loop run reads the brief and sends ideas and scripts (job token or passcode); the page
     // makes one change at a time (passcode only) and gets the whole record back. See tube.mjs.
-    if (p === '/api/tube/brief' && req.method === 'GET') return send(res, 200, Tube.brief(store, nyDay(), [HANDLE]));
+    if (p === '/api/tube/brief' && req.method === 'GET') return send(res, 200, Tube.brief(store, nyDay(), [HANDLE], { big: await cartoons.hasEpisodeRoom() }));
     if (p === '/api/tube/run' && req.method === 'POST') {
-      const r = Tube.run(store, JSON.parse((await readBody(req, 400_000)) || '{}'), nyDay(), [HANDLE]);
+      const r = Tube.run(store, JSON.parse((await readBody(req, 400_000)) || '{}'), nyDay(), [HANDLE], { big: await cartoons.hasEpisodeRoom() });
       if (job) loopRec().lastRun = new Date().toISOString();
       await writeJSON('store.json', store);
       return send(res, 200, r);
@@ -1012,13 +1013,13 @@ const server = http.createServer(async (req, res) => {
     // Making the videos: the Cartoon maker asks what's next, takes it, reports in, and hands in the MP4 and its scene file.
     if (p === '/api/tube/next' && req.method === 'GET') {
       const was = store.tube && store.tube.full;
-      const n = Tube.nextUp(store, Date.now(), { full: await cartoonsFull() });
+      const n = Tube.nextUp(store, Date.now(), await cartoonRoom());
       await tellFull(was);
       if (n.job) n.job.work = await cartoons.hasWork(n.job.id);
       return send(res, 200, n);
     }
     if (p === '/api/tube/make' && req.method === 'POST') {
-      const r = Tube.make(store, JSON.parse((await readBody(req, 5000)) || '{}'), Date.now(), { full: await cartoonsFull() });
+      const r = Tube.make(store, JSON.parse((await readBody(req, 5000)) || '{}'), Date.now(), await cartoonRoom());
       if (r.ok) await writeJSON('store.json', store);
       return send(res, r.ok ? 200 : 400, r);
     }
@@ -1042,11 +1043,11 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return send(res, 400, { ok: false, error: 'proof isn’t JSON' });
       }
-      await cartoons.saveVideo(cartoon.id, req);
+      await cartoons.saveVideo(cartoon.id, req, cartoon.long ? TUBE_SIZE.episode : TUBE_SIZE.video);
       const r = Tube.finish(store, cartoon.id, take, { secs: url.searchParams.get('secs'), proof });
       if (r.ok) {
         await writeJSON('store.json', store);
-        phone(cartoon.cut > 1 ? 'Fixed and ready to watch' : 'New cartoon ready to watch', `“${cartoon.title}” is done. Save it, or say what to fix.`, 'clapper', '/#ytreviewer').catch((e) => console.warn('Cartoon message:', e.message));
+        if (!r.sketch) phone(cartoon.cut > 1 ? 'Fixed and ready to watch' : 'New cartoon ready to watch', `“${cartoon.title}” is done. Save it, or say what to fix.`, 'clapper', '/#ytreviewer').catch((e) => console.warn('Cartoon message:', e.message));
       }
       return send(res, r.ok ? 200 : 400, r);
     }
@@ -1258,6 +1259,10 @@ async function cartoonsFull() {
   await cartoons.prune(Tube.keep(store, 0));
   return !(await cartoons.hasRoom());
 }
+/** What the disk can take right now: `full` (not even one Short) and `big` (an episode). */
+const cartoonRoom = async () => ({ full: await cartoonsFull(), big: await cartoons.hasEpisodeRoom() });
+/** Is this the video of an episode's sketch? */
+const isSketch = (p) => !!store.tube && store.tube.scripts.some((s) => s.ep && p === `/api/tube/video/${s.id}`);
 /** A full disk is the one thing that stops the cartoons, so it's never silent: his phone hears once a day, the page all along. */
 async function tellFull(was) {
   const t = store.tube;

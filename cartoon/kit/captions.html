@@ -48,9 +48,9 @@ function caption(t) {
   X.lineJoin = 'round';
   const words = now.map((i) => q.words[i]), wide = words.map((x) => X.measureText(x).width);
   const all = wide.reduce((a, b) => a + b, 0) + 24 * (words.length - 1);
-  const f = Math.min(1.08, 940 / all) * (.75 + .25 * pop((t - began + .05) / .15));
+  const f = Math.min(1.08, (P.w - 140) / all) * (.75 + .25 * pop((t - began + .05) / .15));
   X.save();
-  X.translate(540, shot.captions);
+  X.translate(P.w / 2, shot.captions);
   X.scale(f, f);
   let x = -all / 2;
   words.forEach((w, i) => {
@@ -64,17 +64,17 @@ function caption(t) {
   });
   X.restore();
 }
-window.boot = async (plan) => { P = plan; await document.fonts.load('80px Lil'); };
+window.boot = async (plan) => { P = { w: 1080, h: 1920, ...plan }; c.width = P.w; c.height = P.h; await document.fonts.load('80px Lil'); };
 async function draw(url, t) {
   X.setTransform(1, 0, 0, 1, 0, 0);
   X.imageSmoothingQuality = 'high';
-  X.drawImage(await pic(url), 0, 0, 1080, 1920);
+  X.drawImage(await pic(url), 0, 0, P.w, P.h);
   caption(t);
 }
 window.frame = async (url, t) => { await draw(url, t); return c.toDataURL('image/jpeg', .94).slice(23); };
 // A contact sheet: small finished frames in rows, each labeled with its shot and time.
 window.sheet = async (list, across) => {
-  const w = 270, h = 480, top = 30, s = document.createElement('canvas'), rows = Math.ceil(list.length / across);
+  const w = P.w / 4, h = P.h / 4, top = 30, s = document.createElement('canvas'), rows = Math.ceil(list.length / across);
   s.width = across * w;
   s.height = rows * (h + top);
   const Y = s.getContext('2d');

@@ -14,6 +14,11 @@
   python3 make.py looks                       new pictures of everything in the kit (after changing the kit)
   python3 make.py fail   <scene.py> "why"     give the job back
 
+For the weekly episode (the job says "wide" or "join"; see GUIDE.md):
+  python3 make.py join   <folder>             puts the filmed sketches together into video.mp4, with proof.json
+  python3 make.py send   <folder>             hands the episode in
+  python3 make.py reopen <folder> <ids>       for a fix he asked for: film these sketches again (ids, comma-separated)
+
 Jarvis's address comes from JARVIS_URL. JARVIS_TOKEN is only needed where the network doesn't add the key itself.
 """
 import ast
@@ -77,6 +82,17 @@ def report(folder, step, pct):
     return code != 400
 
 
+def wide(folder):
+    """Is this one widescreen: a sketch of the weekly episode, or the episode itself?"""
+    return bool((job_of(folder) or {}).get('wide'))
+
+
+def shape(folder, size):
+    """(width, height) turned to suit the video: given tall, returned wide for the episode."""
+    w, h = size
+    return (h, w) if wide(folder) else (w, h)
+
+
 # ---------- the scene file ----------
 def read_scene(path):
     """LINES and TAIL out of the scene file without running it."""
@@ -110,11 +126,15 @@ def load(path):
     t = timing(path)
     from kit import film, sound
     film.load_time(str(folder / 'time.json'))
+    film.set_wide(wide(folder))
     exec(compile(path.read_text(encoding='utf-8'), str(path), 'exec'), {'__name__': 'scene', '__file__': str(path)})
     whole, moving = film.ready()
     sound.check(film.SOUNDS, film.MUSIC)
-    plan = dict(fps=FPS, frames=int(t['end'] * FPS), end=t['end'], cues=[{k: c[k] for k in ('id', 'who', 'text', 't', 'd')} for c in t['cues']],
-                shots=[dict(name=s.name, at=s.at, end=s.end, how=s.how, captions=s.captions) for s in film.SHOTS], sounds=film.SOUNDS, music=film.MUSIC)
+    w, h = shape(folder, (1080, 1920))
+    # A shot says how far down its words sit out of 1920; on a wide picture that lands lower in proportion.
+    low = lambda y: min(1000, round(y * .69)) if wide(folder) else y
+    plan = dict(fps=FPS, w=w, h=h, frames=int(t['end'] * FPS), end=t['end'], cues=[{k: c[k] for k in ('id', 'who', 'text', 't', 'd')} for c in t['cues']],
+                shots=[dict(name=s.name, at=s.at, end=s.end, how=s.how, captions=low(s.captions)) for s in film.SHOTS], sounds=film.SOUNDS, music=film.MUSIC)
     (folder / 'plan.json').write_text(json.dumps(plan))
     print(f'{t["end"]:.1f} seconds, {len(plan["shots"])} shots, {whole} pieces ({moving} of them move)', flush=True)
     return film, plan
@@ -171,6 +191,10 @@ def do_take():
         if code == 200 and not (folder / 'scene.py').exists():
             (folder / 'scene.py').write_text(old, encoding='utf-8')
     print(json.dumps({**j, 'taste': r.get('taste', [])}, indent=1, ensure_ascii=False))
+    if j.get('kind') == 'join':
+        print(f'\nIt’s yours: the whole episode. Folder {folder}. No scene to write: run make.py join, then make.py send.'
+              + (' He asked for a change first: see "fix", and use make.py reopen.' if j.get('fix') else ''))
+        return
     print(f'\nIt’s yours. Work in {folder}' + ('; the last cut’s scene.py is already there.' if (folder / 'scene.py').exists() else '; write scene.py there.'))
 
 
@@ -246,7 +270,7 @@ def _small(path, part, film=None, of=3):
         film, _ = load(path)
     for i, t in enumerate(json.loads((path.parent / 'times.json').read_text())):
         if i % int(of) == int(part):
-            film.render(t, path.parent / 'small' / f'{i:03}.png', 270, 480, 4)
+            film.render(t, path.parent / 'small' / f'{i:03}.png', *shape(path.parent, (270, 480)), 4)
 
 
 def do_film(path):
@@ -272,7 +296,8 @@ def _film(path):
     frames.mkdir(exist_ok=True)
     note.write_text(key)
     todo = [i for i in range(plan['frames']) if not (frames / f'{i:04}.png').exists()]
-    size = [int(x) for x in os.environ.get('CARTOON_SIZE', '540x960x6').split('x')]  # smaller only for trying the kit out
+    *tall, samples = [int(x) for x in os.environ.get('CARTOON_SIZE', '540x960x6').split('x')]  # smaller only for trying the kit out
+    size = (*shape(folder, tall), samples)
     began = beat = time.time()
     for n, i in enumerate(todo, 1):
         tmp = folder / 'now.png'
@@ -339,7 +364,9 @@ def do_finish(path):
     node('frames', folder)
     report(folder, 'editing', 96)
     level_out(folder / 'mix.wav', folder / 'loud.m4a')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(FPS), '-i', str(folder / 'done' / '%04d.jpg'), '-i', str(folder / 'loud.m4a'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p',
+    # A sketch is joined into a video of several minutes, so it's squeezed harder to keep the episode a size Jarvis takes.
+    crf, rate, buf = ('21', '3500k', '7M') if wide(folder) else ('20', '9M', '18M')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(FPS), '-i', str(folder / 'done' / '%04d.jpg'), '-i', str(folder / 'loud.m4a'), '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-maxrate', rate, '-bufsize', buf, '-pix_fmt', 'yuv420p',
                     '-c:a', 'copy', '-shortest', '-movflags', '+faststart', str(folder / 'video.mp4')], check=True)
     proof = checks(folder, plan)
     (folder / 'proof.json').write_text(json.dumps(proof, ensure_ascii=False))
@@ -379,7 +406,7 @@ def checks(folder, plan):
     pic = next(s for s in i['streams'] if s['codec_type'] == 'video')
     secs, size = float(i['format']['duration']), int(i['format']['size']) / MB
     say('Length', 8 <= secs <= 180 and abs(secs - plan['end']) < .3, f'{secs:.1f} seconds')
-    say('Picture', (pic['width'], pic['height'], pic['r_frame_rate']) == (1080, 1920, '30/1'), f'{pic["width"]} by {pic["height"]}, {pic["r_frame_rate"].split("/")[0]} frames a second')
+    say('Picture', (pic['width'], pic['height'], pic['r_frame_rate']) == (*shape(folder, (1080, 1920)), '30/1'), f'{pic["width"]} by {pic["height"]}, {pic["r_frame_rate"].split("/")[0]} frames a second')
     say('File size', size < 58, f'{size:.0f} MB')
     r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(v), '-vf', 'blackdetect=d=0.05:pix_th=0.06,freezedetect=n=-62dB:d=1.6', '-an', '-f', 'null', '-'], capture_output=True, text=True).stderr
     black = re.findall(r'black_start:([\d.]+)', r)
@@ -414,6 +441,53 @@ def heard(folder, plan):
     return not quiet, f'all {len(plan["cues"])} lines come through clearly' if not quiet else 'too quiet: ' + ', '.join(quiet)
 
 
+def do_join(path):
+    """The episode: its sketches' finished videos, end to end. They were all made the same way, so nothing is re-encoded."""
+    folder, j = path.parent, job_of(path.parent)
+    if not j or j.get('kind') != 'join':
+        stop('This folder isn’t an episode to join.')
+    base, names = os.environ['JARVIS_URL'].rstrip('/'), []
+    for n, part in enumerate(j['parts'], 1):
+        file = folder / f'part{n}.mp4'
+        cmd = ['curl', '-sSf', '--retry', '3', '--max-time', '600', '-o', str(file), f'{base}/api/tube/video/{part["id"]}']
+        if os.environ.get('JARVIS_TOKEN'):
+            cmd += ['-H', 'Authorization: Bearer ' + os.environ['JARVIS_TOKEN']]
+        if subprocess.run(cmd).returncode:
+            stop(f'Could not fetch the sketch “{part["title"]}”.')
+        names.append(file.name)
+        print(f'{n}/{len(j["parts"])} {part["title"]}', flush=True)
+    (folder / 'parts.txt').write_text(''.join(f"file '{x}'\n" for x in names))
+    report(folder, 'editing', 50)
+    v = folder / 'video.mp4'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-i', str(folder / 'parts.txt'), '-c', 'copy', '-movflags', '+faststart', str(v)], check=True)
+    report(folder, 'editing', 80)
+    seconds = lambda f: float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)], capture_output=True, text=True, check=True).stdout)
+    pic = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(v)], capture_output=True, text=True, check=True).stdout.strip()
+    secs, whole, size = seconds(v), sum(seconds(folder / x) for x in names), v.stat().st_size / MB
+    level, peak = measure(v)
+    proof = [dict(name=name, ok=bool(ok), note=note) for name, ok, note in (
+        ('Length', abs(secs - whole) < 2, f'{secs:.1f} seconds, {len(names)} sketches'),
+        ('Picture', pic == '1920,1080', pic.replace(',', ' by ')),
+        ('File size', size < 380, f'{size:.0f} MB'),
+        ('Loudness', -16 <= level <= -12.5 and peak <= -.3, f'{level:.1f} LUFS (YouTube plays at -14), peak {peak:.1f} dB'))]
+    (folder / 'proof.json').write_text(json.dumps(proof, ensure_ascii=False))
+    for p in proof:
+        print('OK  ' if p['ok'] else 'BAD ', p['name'], '|', p['note'])
+    print(v)
+    if not all(p['ok'] for p in proof):
+        stop('Something needs fixing before it’s sent.')
+
+
+def do_reopen(path, ids):
+    j = job_of(path.parent)
+    if not j:
+        stop('This folder isn’t one of Jarvis’s jobs.')
+    code, r = ask('POST', '/api/tube/make', dict(op='reopen', id=j['id'], take=j['take'], parts=[x.strip() for x in ids.split(',')]))
+    if code != 200:
+        stop(f'Jarvis didn’t do that ({code}): {r}')
+    print('Reopened. This job is over: run make.py take again for the first of those sketches.')
+
+
 def do_send(path):
     folder, j = path.parent, job_of(path.parent)
     if not j:
@@ -421,11 +495,12 @@ def do_send(path):
     proof = json.loads((folder / 'proof.json').read_text())
     if not all(p['ok'] for p in proof):
         stop('A check failed. Fix it and run finish again.')
-    if (folder / 'video.mp4').stat().st_mtime < path.stat().st_mtime:
-        stop('The scene changed after the video was finished. Film and finish it again.')
-    code, r = ask('PUT', f'/api/tube/work/{j["id"]}', file=path, kind='text/plain; charset=utf-8')
-    if code != 200:
-        stop(f'Jarvis didn’t take the scene file ({code}): {r}')
+    if j.get('kind') != 'join':
+        if (folder / 'video.mp4').stat().st_mtime < path.stat().st_mtime:
+            stop('The scene changed after the video was finished. Film and finish it again.')
+        code, r = ask('PUT', f'/api/tube/work/{j["id"]}', file=path, kind='text/plain; charset=utf-8')
+        if code != 200:
+            stop(f'Jarvis didn’t take the scene file ({code}): {r}')
     secs = next(p['note'] for p in proof if p['name'] == 'Length').split()[0]
     for n in range(4):
         code, r = ask('PUT', f'/api/tube/video/{j["id"]}?take={quote(j["take"])}&secs={secs}&proof={quote(json.dumps(proof, ensure_ascii=False))}', file=folder / 'video.mp4', kind='video/mp4')
@@ -463,13 +538,13 @@ def main():
     sys.path.insert(0, str(ROOT))
     if what in ('next', 'take', 'ready', 'looks'):
         return {'next': do_next, 'take': do_take, 'ready': do_ready, 'looks': do_looks}[what]()
-    steps = dict(voices=do_voices, sheet=do_sheet, film=do_film, _film=_film, _small=_small, wait=do_wait, redo=do_redo, finish=do_finish, send=do_send, fail=do_fail)
+    steps = dict(voices=do_voices, sheet=do_sheet, film=do_film, _film=_film, _small=_small, wait=do_wait, redo=do_redo, finish=do_finish, send=do_send, fail=do_fail, join=do_join, reopen=do_reopen)
     if what not in steps or not rest:
         stop(__doc__)
     path = Path(rest[0]).resolve()
     if path.is_dir():
         path = path / 'scene.py'
-    if what != 'fail' and not path.exists():
+    if what not in ('fail', 'join', 'send', 'reopen') and not path.exists():
         stop(f'{path} isn’t there.')
     steps[what](path, *rest[1:])
 

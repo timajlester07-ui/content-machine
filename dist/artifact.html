@@ -560,6 +560,8 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .yt-more { width: 100%; justify-content: center; text-align: center; margin-top: 18px; }
 .yt-watch { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .yt-watch video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; }
+.yt-watch.wide { grid-template-columns: minmax(0, 1fr); }
+.yt-watch.wide video { aspect-ratio: 16 / 9; width: 100%; height: auto; max-width: 760px; }
 .yt-side { display: grid; gap: 10px; }
 .yt-side h4, .yt-side p { margin: 0; }
 .yt-side h4 { font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
@@ -8489,6 +8491,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
  * Cartoon Reviewer (he watches it, then says what to fix, posts it to YouTube with a tap, or saves the file).
  * Scheduled runs do the work and pass it along on their own; nothing goes on YouTube until he taps Post.
  * Changes go through POST /api/tube, one at a time, so a page left open can't wipe what a run added.
+ * The weekly episode is one script marked `long` with its sketches (`ep`): the sketches are written and made like the
+ * rest but never reach Reviewer; the joined episode does.
  */
 (function () {
   'use strict';
@@ -8560,6 +8564,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const waiting = () => st.dumps.filter((d) => !d.scripts.length);
   const fresh = () => st.ideas.filter((i) => !i.script);
   const ready = () => st.scripts.filter((s) => s.status === 'ready');
+  const episodeOf = (s) => st.scripts.find((x) => x.long && x.id === s.ep);
+  const sketches = (e) => e.parts.map((id) => st.scripts.find((x) => x.id === id)).filter(Boolean);
+  const joinable = (e) => e.status === 'wait' && sketches(e).every((s) => s.status === 'part');
+  const nyDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
+  const mins = (n) => (n >= 90 ? `${Math.floor(n / 60)} min ${Math.round(n % 60)} s` : `${Math.round(n)} seconds`);
 
   const status = (k) => st.scripts.filter((s) => s.status === k);
   /** Finished and waiting for him, the newest on top (the oldest ones have no finish time). */
@@ -8569,16 +8578,30 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   const making = () => status('making')[0];
   /** The one thing that stops new videos: no room for the files. His fixes still go. */
   const noRoom = () => !!st.full && !making() && !status('fix').length;
-  /** Producer's line, in the order the server hands them out: his fixes, ones he moved up, his own ideas, then the oldest. */
+  /** Producer's line, in the order the server hands them out (nextUp in server/tube.mjs): his fixes, then two Shorts a day,
+   *  then the episode. Within each: ones he moved up, his own ideas, then the oldest. */
   function plan() {
-    const rank = (s) => [s.status === 'fix' ? 0 : 1, -(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
-    return [...status('fix'), ...status('ready')].sort((a, b) => {
+    const rank = (s) => [-(s.bump || 0), s.from === 'dump' ? 0 : 1, st.scripts.indexOf(s)];
+    const order = (list) => list.sort((a, b) => {
       const [x, y] = [rank(a), rank(b)];
       const i = x.findIndex((v, n) => v !== y[n]);
       return i < 0 ? 0 : x[i] - y[i];
     });
+    const fixes = order(status('fix').filter((s) => !st.tight || !(s.ep || s.long)));
+    const short = order(ready().filter((s) => !s.ep));
+    const long = st.tight ? [] : [...st.scripts.filter((s) => s.long && joinable(s)), ...order(ready().filter((s) => s.ep))];
+    const left = Math.max(0, 2 - st.scripts.filter((s) => s.born === nyDay()).length);
+    return [...fixes, ...short.slice(0, left), ...long, ...short.slice(left)];
   }
   const sentBack = () => st.checks.filter((c) => !c.ok);
+  /** Where this week's episode is, while it's still being made. */
+  function episodeLine() {
+    const e = st.scripts.find((s) => s.long && ['wait', 'making', 'fix', 'stuck'].includes(s.status));
+    if (!e) return '';
+    const done = sketches(e).filter((s) => s.status === 'part').length;
+    const then = st.tight ? 'Paused: it needs a bigger disk (jarvis-volume in Railway, 5 GB).' : e.status === 'stuck' ? 'Joining them failed, see below.' : joinable(e) || e.status !== 'wait' ? 'Next: joining the sketches.' : 'Two Shorts come first each day.';
+    return `This week’s episode: “${e.title}”, ${done} of ${e.parts.length} sketches filmed. ${then}`;
+  }
 
   const T = (CM.tube = {
     plan,
@@ -8597,7 +8620,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     waiting,
     ideas: () => newest(st.ideas),
     fresh,
-    scripts: () => newest(st.scripts),
+    scripts: () => newest(st.scripts.filter((s) => !s.long)),
     ready,
     secs,
     dumpStatus: () => (waiting().length ? `${waiting().length} waiting · next run ${nextRun()}` : 'Type or say anything funny'),
@@ -8767,16 +8790,21 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   let jump = ''; // the script to scroll to (tapped on another desk)
   let noting = ''; // the script whose redo note is being typed
   let tossing = ''; // the script waiting for the second Toss tap
-  const FLAGS = { redo: 'Being redone', making: 'Being made', stuck: 'Stuck', review: 'Ready to watch', fix: 'Being fixed', made: 'Saved', posted: 'Posted' };
+  const FLAGS = { redo: 'Being redone', making: 'Being made', stuck: 'Stuck', review: 'Ready to watch', fix: 'Being fixed', made: 'Saved', posted: 'Posted', part: 'Filmed' };
+  /** Where a script came from, or which part of the episode it is. */
+  const from = (s) => {
+    const e = s.ep && episodeOf(s);
+    if (e) return `sketch ${e.parts.indexOf(s.id) + 1} of ${e.parts.length} for the episode`;
+    return s.from === 'dump' ? 'your idea' : 'Scout’s idea';
+  };
   const plainText = (s) => [s.title, '', ...s.lines.map((l) => `${l.who} (${VOICE[l.voice]}): ${l.say}`), '', 'Shots:', ...s.shots.map((x, n) => `${n + 1}. ${x}`), '', `Twist: ${s.twist}`, '', `YouTube title: ${s.yt.title}`, s.yt.description, s.yt.tags.map((g) => '#' + g).join(' ')].join('\n');
 
   function card(s) {
     const id = esc(s.id);
     const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
     const flag = FLAGS[s.status] ? `<span class="wr-flag${s.status === 'redo' || s.status === 'making' || s.status === 'fix' ? ' work' : s.status === 'stuck' ? ' fix' : ''}">${FLAGS[s.status]}</span>` : s.love ? '<span class="wr-flag ok">Loved</span>' : '';
-    const from = s.from === 'dump' ? 'your idea' : 'Scout’s idea';
     return `<li class="pr-post wr-row" data-id="${id}"><details${open.has(s.id) ? ' open' : ''}>
-      <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(`${D.rel(s.day)} · from ${from} · about ${secs(s)} seconds`)}</small></span>${flag}</summary>
+      <summary><span class="wr-sum"><b>${esc(s.title)}</b><small>${esc(`${D.rel(s.day)} · ${s.ep ? '' : 'from '}${from(s)} · about ${secs(s)} seconds`)}</small></span>${flag}</summary>
       ${s.status === 'redo' ? `<p class="fine">The next run (${nextRun()}) rewrites this${s.note ? `: “${esc(s.note)}”` : ''}.</p>` : ''}
       <div class="wr-sec"><h4>Who says what</h4><div class="yt-lines">${s.lines.map((l) => `<p class="yt-line ${l.voice === 'girl' ? 'girl' : 'guy'}"><span>${esc(l.who)}<small>${VOICE[l.voice]}</small></span>${esc(l.say)}</p>`).join('')}</div></div>
       <div class="wr-sec"><h4>What you see</h4><ol class="yt-shots">${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
@@ -8803,8 +8831,8 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       // A note being typed survives a redraw.
       const old = root.querySelector('.yt-note input');
       const note = old ? { v: old.value, on: document.activeElement === old } : null;
-      const list = newest(st.scripts).filter((s) => !over(s));
-      const made = newest(st.scripts).filter(over);
+      const list = newest(st.scripts).filter((s) => !s.long && !over(s));
+      const made = newest(st.scripts).filter((s) => !s.long && over(s));
       $('ytN').textContent = ready().length ? `${ready().length} with Producer` : '';
       $('ytScripts').innerHTML = list.map(card).join('') || `<li class="empty">No scripts yet. Dump an idea and the next run (${nextRun()}) writes it.</li>`;
       $('ytMade').hidden = !made.length;
@@ -8862,7 +8890,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
   /* ---------- Cartoon Producer ---------- */
   const row = (s, sub, acts, cls = '') => `<li class="w-mail" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><small${cls ? ` class="${cls}"` : ''}>${esc(sub)}</small></div><div class="row yt-acts">${acts}</div></li>`;
   const act = (a, label, cls = '') => `<button class="btn small${cls}" type="button" data-act="${a}">${label}</button>`;
-  const see = (s) => `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>`;
+  const see = (s) => (s.long ? '' : `<button class="btn small" type="button" data-script="${esc(s.id)}">See script</button>`);
   const found = (b) => {
     const li = b.closest('[data-id]');
     return li && st.scripts.find((x) => x.id === li.dataset.id);
@@ -8876,11 +8904,11 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
 
   CM.panels.ytproducer = panel({
     eyebrow: 'YouTube · Cartoon Producer',
-    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. It never waits for you: finished ones line up on the Reviewer desk.',
+    sub: 'Takes the next script and makes the whole video by itself: the voices, the set, the acting. A video takes an hour or two. Two Shorts a day come first, then the weekly long video, one sketch at a time. It never waits for you: finished ones line up on the Reviewer desk.',
     status: T.producerStatus,
     summary: () => `Cartoon Producer: ${T.producerStatus()}.`,
     build(el) {
-      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Making now</h3><span class="fine" id="ytNext"></span></header><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytNow"></ul></article>
+      el.innerHTML = `<div class="grid"><article class="card s12"><header class="card-h"><h3>Making now</h3><span class="fine" id="ytNext"></span></header><p class="fine" id="ytEp"></p><p class="fine" id="ytMsg" aria-live="polite"></p><ul class="pr-list" id="ytNow"></ul></article>
         <article class="card s12" id="ytStuckCard" hidden><header class="card-h"><h3>Couldn’t make these</h3></header><ul class="pr-list" id="ytStuck"></ul></article>
         <article class="card s12"><header class="card-h"><h3>Next up</h3><span class="fine" id="ytN"></span></header><ul class="pr-list" id="ytPlan"></ul></article></div>`;
     },
@@ -8888,11 +8916,12 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       const m = making();
       const line = plan();
       $('ytNext').textContent = m ? '' : noRoom() ? 'Paused: the disk is full. Tap “I posted it” on the ones that are up and it starts again.' : `Next video run: ${nextMake()}`;
-      $('ytNow').innerHTML = m ? progress(m, m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${noRoom() ? 'Nothing right now.' : line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
+      $('ytEp').textContent = episodeLine();
+      $('ytNow').innerHTML = m ? progress(m, m.long ? 'Joining the sketches' : m.making.step === 'editing' ? 'With Editor' : m.fix ? 'Remaking it with your note' : 'Making the video') : `<li class="empty">${noRoom() ? 'Nothing right now.' : line.length ? 'Nothing right now. The next run starts the first one below.' : 'Nothing to make yet. Dump an idea and it ends up here by itself.'}</li>`;
       $('ytStuckCard').hidden = !status('stuck').length;
       $('ytStuck').innerHTML = status('stuck').map((s) => row(s, s.why || 'It failed twice.', `${see(s)}${act('retry', 'Try again', ' primary')}`)).join('');
       $('ytN').textContent = line.length || '';
-      $('ytPlan').innerHTML = line.map((s, n) => row(s, s.status === 'fix' ? `your fix: “${s.fix}”` : `${s.from === 'dump' ? 'your idea' : 'Scout’s idea'} · about ${secs(s)} seconds`, `${n && s.status !== 'fix' ? act('next', 'Move up') : ''}${see(s)}`, 'w-src')).join('') || '<li class="empty">Every finished script lands here by itself.</li>';
+      $('ytPlan').innerHTML = line.map((s, n) => row(s, s.status === 'fix' ? `your fix: “${s.fix}”` : s.long ? 'the episode · joining the sketches' : `${from(s)} · about ${secs(s)} seconds`, `${n && s.status !== 'fix' && !s.long ? act('next', 'Move up') : ''}${see(s)}`, 'w-src')).join('') || '<li class="empty">Every finished script lands here by itself.</li>';
     },
     click(b) {
       const s = found(b);
@@ -8921,7 +8950,7 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
       $('ytFixN').textContent = fixes.length || '';
       $('ytFix').innerHTML = fixes.map((s) => row(s, `“${s.fix}” · ${s.status === 'making' ? 'being fixed now' : `goes first in the ${nextMake()} run`}`, see(s))).join('') || '<li class="empty">Nothing to fix. Say what’s wrong on the Reviewer desk and it lands here.</li>';
       $('ytDoneN').textContent = done.length || '';
-      $('ytDone').innerHTML = done.map((s) => `<li class="yt-proof"><b>${esc(s.title)}</b><small>${esc([`version ${s.cut}`, s.secs && `${s.secs} seconds`].filter(Boolean).join(' · '))}</small><ul>${(s.proof || []).map((q) => `<li class="${q.ok ? 'ok' : 'no'}"><b>${esc(q.name)}</b> ${esc(q.note)}</li>`).join('')}</ul></li>`).join('') || '<li class="empty">No videos yet.</li>';
+      $('ytDone').innerHTML = done.map((s) => `<li class="yt-proof"><b>${esc(s.title)}</b><small>${esc([`version ${s.cut}`, s.secs && mins(s.secs)].filter(Boolean).join(' · '))}</small><ul>${(s.proof || []).map((q) => `<li class="${q.ok ? 'ok' : 'no'}"><b>${esc(q.name)}</b> ${esc(q.note)}</li>`).join('')}</ul></li>`).join('') || '<li class="empty">No videos yet.</li>';
     },
   });
 
@@ -9005,13 +9034,14 @@ OANDA_ACCOUNT_ID=101-001-1234567-001</pre></li>
     ];
   }
   const postText = (s) => `<div class="yt-posts">${posts(s)
+    .filter((p) => !s.long || p.app === 'YouTube') // the long video is for YouTube only
     .map((p, i) => `<section><h5>${p.app}</h5>${p.parts.filter(([, v]) => v).map(([k, v]) => `<div class="yt-paste"><p><small>${k}</small>${esc(v)}</p><button class="btn small" type="button" data-act="paste" data-paste="${i}.${k}" aria-label="Copy the ${p.app} ${k.toLowerCase()}">Copy</button></div>`).join('')}</section>`)
     .join('')}</div>`;
 
   const watchCard = (s) => {
     const last = (s.fixes || []).slice(-1)[0];
-    return `<div class="yt-watch"><video controls playsinline preload="metadata" src="${esc(videoUrl(s))}"></video>
-      <div class="yt-side"><h4>${esc(s.title)}</h4><p class="fine">${esc([s.secs && `${s.secs} seconds`, s.cut > 1 && `version ${s.cut}`].filter(Boolean).join(' · '))}</p>${last ? `<p class="fine">You asked: “${esc(last.note)}”</p>` : ''}
+    return `<div class="yt-watch${s.long ? ' wide' : ''}"><video controls playsinline preload="metadata" src="${esc(videoUrl(s))}"></video>
+      <div class="yt-side"><h4>${esc(s.title)}</h4><p class="fine">${esc([s.long && 'Weekly episode', s.secs && mins(s.secs), s.cut > 1 && `version ${s.cut}`].filter(Boolean).join(' · '))}</p>${last ? `<p class="fine">You asked: “${esc(last.note)}”</p>` : ''}
         <div class="row yt-acts"><button class="btn small primary" type="button" data-act="post" hidden>Post to YouTube</button>${act('save', 'Save video', ' primary')}${act('fix', 'Fix something')}${see(s)}</div>
         <div class="yt-post" hidden></div>
         <div class="yt-fix" hidden><label class="yt-lab" for="fix-${esc(s.id)}">What should change?</label><textarea id="fix-${esc(s.id)}" rows="3" maxlength="1000" placeholder="She walks in too slow, and make his face angrier at the end"></textarea><div class="row yt-acts">${act('fix-send', 'Send it back', ' primary')}${act('fix-stop', 'Never mind')}</div></div>${postText(s)}</div></div>`;

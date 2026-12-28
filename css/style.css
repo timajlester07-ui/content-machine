@@ -553,6 +553,8 @@ input[type='time'] { min-width: 0; width: 100%; padding: 8px 10px; border-radius
 .yt-more { width: 100%; justify-content: center; text-align: center; margin-top: 18px; }
 .yt-watch { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .yt-watch video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; }
+.yt-watch.wide { grid-template-columns: minmax(0, 1fr); }
+.yt-watch.wide video { aspect-ratio: 16 / 9; width: 100%; height: auto; max-width: 760px; }
 .yt-side { display: grid; gap: 10px; }
 .yt-side h4, .yt-side p { margin: 0; }
 .yt-side h4 { font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }

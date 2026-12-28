@@ -6,8 +6,9 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-/** The biggest video, what always stays free for everything else Jarvis saves on this disk, and the biggest scene file. */
-export const SIZE = { video: 60e6, spare: 50e6, work: 1e6 };
+/** The biggest Short and the biggest episode, what always stays free for everything else Jarvis saves on this disk, the
+ *  biggest scene file, and the free space an episode needs (its sketches and the joined video together). */
+export const SIZE = { video: 60e6, episode: 400e6, spare: 50e6, work: 1e6, forEpisode: 1e9 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 export function tubeFiles(dataDir) {
@@ -26,9 +27,10 @@ export function tubeFiles(dataDir) {
 
     /** Is there room for another whole video? */
     hasRoom: async () => (await room()) >= SIZE.video,
+    hasEpisodeRoom: async () => (await room()) >= SIZE.forEpisode,
 
     /** Take a finished video from a request. It only counts once it's whole, small enough and really an MP4. */
-    async saveVideo(id, req) {
+    async saveVideo(id, req, most = SIZE.video) {
       if (!okId(id)) throw fail(404, 'Not found');
       await mkdir(dir, { recursive: true });
       // A new version takes the old one's place, so for a moment it may use that much of the spare room.
@@ -38,7 +40,7 @@ export function tubeFiles(dataDir) {
       const cap = new Transform({
         transform(chunk, _, next) {
           got += chunk.length;
-          if (got > SIZE.video) next(fail(413, 'That video is too big.'));
+          if (got > most) next(fail(413, 'That video is too big.'));
           else if (got > max) next(fail(507, 'The disk is full of videos. Post or toss some first.'));
           else next(null, chunk);
         },
